@@ -894,7 +894,7 @@ public class ZaloAutoService {
     public boolean reopen(String by, boolean checked) {
         String reviewedHalt = cfg.haltToReview();
         if (cfg.tripped() && !checked && needsCheck(cfg.trippedReason())) {
-            throw new ImportException("Bộ nối dừng vì: " + new ZaloLabels().reason(cfg.trippedReason())
+            throw new ImportException("Hệ thống Zalo đang dừng vì: " + new ZaloLabels().reason(cfg.trippedReason())
                     + ". Hãy đọc nhật ký, kiểm tra nhóm trên Zalo bằng mắt rồi tick ô xác nhận trước khi mở lại.");
         }
         boolean ok = session.resume();

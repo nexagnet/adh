@@ -51,19 +51,18 @@
             <span th:if="${trippedAt != null}">· từ <span th:text="${#temporals.format(trippedAt, 'HH:mm dd/MM/yyyy')}">10:00 22/11/2026</span></span>.
             Hệ thống tự dừng như vậy để bảo vệ tài khoản phụ; không có tin nào bị gửi lại.</p>
         <p><strong>Bạn cần làm:</strong> <span th:text="${@zaloLabels.reasonAdvice(trippedReason)}">Việc cần làm.</span></p>
-        <p class="muted small" th:if="${sharedHaltSource != null and sharedHaltSource != account}">
-            Tất cả tài khoản đang dừng vì tài khoản khác báo lỗi. Xem và mở lại ở <a th:href="@{/zalo(account=${sharedHaltSource})}"
-                th:text="'tài khoản phụ ' + ${sharedHaltSource}">tài khoản báo lỗi</a>.
-        </p>
+        <p th:if="${haltAccount != account}">Vì vậy <strong>tất cả tài khoản phụ cùng dừng</strong>. Việc mở lại làm một lần ở
+            <strong th:text="${haltAccountLabel}">Tài khoản phụ 2</strong> (tài khoản đã báo lỗi), nút ngay bên dưới.</p>
         <th:block th:with="last=${log.?[action == 'DUNG'].isEmpty() ? null : log.?[action == 'DUNG'][0]}">
             <p class="muted small" th:if="${last != null}">Dòng nhật ký lúc dừng: <span th:text="${#temporals.format(last.at, 'HH:mm dd/MM')}">10:00</span>
                 · <span th:text="${@zaloLabels.reason(last.code)}">Lý do</span>. Xem đầy đủ ở tab
                 <a th:href="@{/zalo(tab='thu', account=${account})}">Thử và nhật ký</a>.</p>
         </th:block>
-        <form class="stack" th:if="${sharedHaltSource == null or sharedHaltSource == account}" th:action="@{/zalo/reopen(account=${account})}" method="post">
+        <form class="stack" th:action="@{/zalo/reopen(account=${haltAccount})}" method="post">
             <label class="field"><input type="checkbox" name="checked" value="true">
                 Tôi đã xem nhật ký và đã kiểm tra trên Zalo bằng mắt (bắt buộc nếu hệ thống dừng vì Zalo cảnh báo, lỗi lạ hoặc không biết kết quả).</label>
-            <div><button type="submit" class="btn sm">Mở lại</button></div>
+            <div><button type="submit" class="btn sm"
+                         th:text="${haltAccount == account} ? 'Mở lại' : 'Mở lại ở ' + ${haltAccountLabel}">Mở lại</button></div>
         </form>
     </div>
 
@@ -182,7 +181,7 @@
         <p class="muted" th:if="${healthOpen.isEmpty()}">Chưa thấy dấu hiệu bất thường: không bị đăng xuất, không có lỗi lạ, tỷ lệ tin lỗi thấp.</p>
         <div class="notice" th:each="h : ${healthOpen}" th:classappend="${h.critical} ? 'bad' : 'warn'">
             <strong th:text="${@zaloLabels.healthTitle(h.kind)}">Zalo có dấu hiệu hạn chế tài khoản phụ</strong>
-            <span th:if="${h.detail != null}">(mã: <code th:text="${h.detail}">SYSTEM_ERROR</code>)</span>
+            <span th:if="${h.detail != null}" th:text="'(' + ${@zaloLabels.healthDetail(h.detail)} + ')'">(lý do)</span>
             từ <span th:text="${#temporals.format(h.openedAt, 'dd/MM/yyyy HH:mm')}">22/11/2026 10:00</span>.
             <span th:text="${@zaloLabels.healthAdvice(h.kind)}">Việc cần làm.</span>
         </div>
