@@ -111,6 +111,11 @@ public class ZaloAutoController {
         model.addAttribute("tripped", cfg.tripped());
         model.addAttribute("trippedReason", cfg.trippedReason());
         model.addAttribute("sharedHaltSource", cfg.sharedHaltSource());
+        // Tài khoản đang giữ lệnh dừng (mở lại phải bấm ở đó): chính tài khoản đang xem, hoặc tài khoản khác đã báo lỗi
+        Long haltAccount = cfg.sharedHaltSource() == null ? (Long) ZaloAccountContext.current() : cfg.sharedHaltSource();
+        model.addAttribute("haltAccount", haltAccount);
+        model.addAttribute("haltAccountLabel", accountViews.stream().filter(v -> v.id() == haltAccount)
+                .findFirst().map(ZaloAccountRegistry.View::label).orElse("Tài khoản phụ " + haltAccount));
         model.addAttribute("trippedAt", cfg.trippedAt() == null ? null
                 : LocalDateTime.ofInstant(cfg.trippedAt(), cfg.clock().getZone()));
         model.addAttribute("props", cfg.props());
