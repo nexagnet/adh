@@ -41,7 +41,7 @@
             </form>
             <form th:action="@{/campaigns/{id}/attention/auto-retry(id=${campaign.id})}" method="post" class="actions">
                 <input type="hidden" name="on" th:value="${!autoRetry}">
-                <span th:text="${autoRetry ? 'Đang BẬT tự gửi lại Tin 1 (một lần mỗi khách) cho khách đã đối chiếu mà chưa thấy tin nào.' : 'Tự gửi lại Tin 1 đang TẮT: chỉ gửi lại khi bạn bấm.'}">Tự gửi lại đang tắt</span>
+                <span th:text="${autoRetry ? 'Đang BẬT tự gửi lại Tin 1 (một lần mỗi khách) cho MỌI chiến dịch: khách đã đối chiếu mà chưa thấy tin nào. Nút gửi lại tay luôn dùng được, không phụ thuộc công tắc này.' : 'Tự gửi lại Tin 1 đang TẮT: chỉ gửi lại khi bạn bấm.'}">Tự gửi lại đang tắt</span>
                 <button type="submit" class="btn secondary" th:text="${autoRetry ? 'Tắt tự gửi lại' : 'Bật tự gửi lại'}">Bật tự gửi lại</button>
             </form>
         </div>

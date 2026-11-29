@@ -40,7 +40,6 @@ public final class SafeZaloLink implements ZaloLink {
         return inner.friendEvents(afterSeq);
     }
 
-    /** Chỉ đọc; ở chế độ thử chỉ hỏi về các mã thuộc số thử (lớp chặn thứ hai sau bộ lọc ở nơi gọi). */
     /** Chỉ đọc lịch sử; ở chế độ thử không đọc (chưa có lý do hỏi về khách thật khi chưa chạy thật). */
     @Override
     public SentHistory sentHistory(List<SentWindow> windows) {
@@ -50,6 +49,7 @@ public final class SafeZaloLink implements ZaloLink {
         return inner.sentHistory(windows);
     }
 
+    /** Chỉ đọc; ở chế độ thử chỉ hỏi về các mã thuộc số thử (lớp chặn thứ hai sau bộ lọc ở nơi gọi). */
     @Override
     public FriendCheck friendsAmong(List<String> uids) {
         List<String> allowed = uids == null ? List.of() : uids.stream().filter(mode::uidAllowed).toList();

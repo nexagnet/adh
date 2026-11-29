@@ -110,7 +110,7 @@ class Tin1HistoryTest extends AbstractPostgresTest {
         assertThat(fake.historyAsked).hasSize(1);
         var w = fake.historyAsked.getFirst().getFirst();
         assertThat(w.id()).isEqualTo(invitation);
-        assertThat(Duration.between(w.from(), w.to())).isEqualTo(Duration.ofSeconds(100));
+        assertThat(Duration.between(w.from(), w.to())).isEqualTo(Duration.ofSeconds(160));
         var sentAt = jdbc.sql("SELECT sent_at FROM invitation WHERE id = :i").param("i", invitation).query(java.time.OffsetDateTime.class).single();
         assertThat(sentAt.toInstant().minus(Duration.ofSeconds(10))).isEqualTo(w.from());
     }

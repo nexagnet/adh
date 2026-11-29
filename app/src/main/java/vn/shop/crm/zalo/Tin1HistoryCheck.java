@@ -40,7 +40,8 @@ public class Tin1HistoryCheck implements ZaloTickHook {
     private static final Duration UNREADABLE_GAP = Duration.ofHours(1);
     /** Tin 1 đi ngay sau khi giành chỗ; cửa sổ ngắn hơn khoảng nghỉ 120 giây giữa hai khách để không nhầm tin của khách kế bên. */
     private static final Duration BEFORE = Duration.ofSeconds(10);
-    private static final Duration AFTER = Duration.ofSeconds(90);
+    /** Chờ tối đa 90 giây ở cầu nối cộng khoảng nghỉ giữa các phần tin và dư: tin có thể tới muộn sau lúc ghi sent_at. */
+    private static final Duration AFTER = Duration.ofSeconds(150);
     private static final int LIMIT = 50;
 
     public record Outcome(boolean ok, String code, int sent, int none, int unreadable) {
