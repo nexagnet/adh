@@ -73,7 +73,7 @@ public class ZaloAutoController {
     }
 
     static final java.util.List<Tab> TABS = java.util.List.of(
-            new Tab("tinh-trang", "Tình trạng"), new Tab("cau-hinh", "Cấu hình"),
+            new Tab("tinh-trang", "Tình trạng"), new Tab("cau-hinh", "Tài khoản"),
             new Tab("gioi-han", "Giới hạn"), new Tab("nhom", "Nhóm"),
             new Tab("thu", "Thử và nhật ký"));
 
@@ -146,7 +146,7 @@ public class ZaloAutoController {
             model.addAttribute("welcomeTemplate", gs.welcomeTemplate());
             model.addAttribute("welcomeLink", gs.shopLink());
             model.addAttribute("welcomeMax", ZaloGroupSettings.MAX_WELCOME);
-            if ("nhom".equals(activeTab) || "cau-hinh".equals(activeTab)) {
+            if ("nhom".equals(activeTab) || "cau-hinh".equals(activeTab) || "tinh-trang".equals(activeTab)) {
                 model.addAttribute("deputyCurrent", deputy.current());
                 model.addAttribute("deputyReconcileEnabled", deputyReconcile.enabled());
                 model.addAttribute("deputyConfigBlocker", deputyReconcile.configurationBlocker());
