@@ -232,8 +232,9 @@ public class ZaloDeputyReconcileService implements ZaloTickHook {
 
     /**
      * Zalo không cho đọc đủ danh sách thành viên nên chưa biết mẹ đã trong nhóm chưa. Không để nhóm kẹt mãi ở "chưa đọc được":
-     * nếu mẹ đã là bạn của tài khoản này thì thử MỘT lần thêm mẹ rồi đặt phó nhóm (cầu nối tự bỏ qua bước thêm khi mẹ đã trong nhóm),
-     * dùng chung trần {@link #MAX_WRITES} lần và nghỉ {@link #WRITE_GAP} giữa hai lần. Mẹ chưa là bạn thì không gọi gì cho Zalo, chỉ ghi lý do.
+     * nếu mẹ đã là bạn của tài khoản này thì thử MỘT lần thêm mẹ rồi đặt phó nhóm. Gọi theo đường có dấu tài khoản ({@code allowUnknownRole}):
+     * cầu nối vẫn ghim phiên, kiểm lại chủ nhóm và đúng nhóm, lỗi hệ thống vẫn dừng cầu dao chung; lỗi thêm riêng người
+     * (ví dụ mẹ đã có mặt) không chặn bước đặt phó nhóm. Dùng chung trần {@link #MAX_WRITES} lần và nghỉ {@link #WRITE_GAP} giữa hai lần. Mẹ chưa là bạn thì không gọi gì cho Zalo, chỉ ghi lý do.
      */
     private void unknownRole(Job job, String diag) {
         auto.log(ZaloGroupSettings.A_GROUP, null, null, "PHO_NHOM_VAI_TRO_CHUA_RO", "GROUP_" + job.group().id() + (diag == null ? "" : " " + diag), "system");
@@ -260,7 +261,7 @@ public class ZaloDeputyReconcileService implements ZaloTickHook {
         }
         if (!stillEligible(job) || claimWrite(job) != 1) return;
         auto.log(ZaloGroupSettings.A_GROUP, null, null, "PHO_NHOM_GOI_THU", "GROUP_" + job.group().id(), "system");
-        afterWrite(job, link.setDeputy(job.group().groupCode(), job.config().uid()));
+        afterWrite(job, link.reconcileDeputyUnknownRole(job.group().groupCode(), job.config().uid(), job.config().tag(), () -> stillEligible(job)));
     }
 
     private void apply(Job job, boolean member) {

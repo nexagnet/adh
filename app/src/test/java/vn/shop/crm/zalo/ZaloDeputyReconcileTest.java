@@ -160,7 +160,7 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
         assertThat(status(2, group).status()).isEqualTo("BLOCKED");
         assertThat(status(2, group).code()).isEqualTo("MOTHER_NOT_FRIEND");
         assertThat(bridges.second().friendChecks).isEqualTo(1);
-        assertThat(bridges.second().deputyCalls).isEmpty();
+        assertThat(bridges.second().unknownRoleWrites).isEmpty();
         assertThat(bridges.second().writes).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM zalo_auto_log WHERE result = 'PHO_NHOM_VAI_TRO_CHUA_RO' AND code LIKE '%hasMore=1 total=7%'")
                 .query(Long.class).single()).isEqualTo(1L);
@@ -175,21 +175,21 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
         tick(2);
 
         assertThat(status(2, group).status()).isEqualTo("PENDING_VERIFY");
-        assertThat(bridges.second().deputyCalls).hasSize(1);
-        assertThat(bridges.second().deputyCalls.get(0).groupId()).isEqualTo("6201");
+        assertThat(bridges.second().unknownRoleWrites).hasSize(1);
+        assertThat(bridges.second().unknownRoleWrites.get(0)).isEqualTo(new Write("6201", SECONDARY_UID, false));
         assertThat(bridges.second().writes).isEmpty();
 
         // trong một giờ sau lần gọi thì chỉ chờ đọc lại, không gọi thêm
         clock.advance(Duration.ofMinutes(20));
         tick(2);
-        assertThat(bridges.second().deputyCalls).hasSize(1);
+        assertThat(bridges.second().unknownRoleWrites).hasSize(1);
 
         // mỗi lần cách nhau ít nhất một giờ và tối đa ba lần
         for (int i = 0; i < 6; i++) {
             clock.advance(Duration.ofMinutes(70));
             tick(2);
         }
-        assertThat(bridges.second().deputyCalls).hasSize(3);
+        assertThat(bridges.second().unknownRoleWrites).hasSize(3);
         assertThat(status(2, group).status()).isEqualTo("LIMIT_REACHED");
 
         // khi Zalo đọc lại thấy mẹ đã là quản trị thì xác minh xong, không gọi thêm
@@ -197,7 +197,7 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
         clock.advance(Duration.ofDays(2));
         tick(2);
         assertThat(status(2, group).status()).isEqualTo("VERIFIED");
-        assertThat(bridges.second().deputyCalls).hasSize(3);
+        assertThat(bridges.second().unknownRoleWrites).hasSize(3);
     }
 
     @Test
@@ -210,7 +210,7 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
 
         assertThat(status(2, group).status()).isEqualTo("CHECK_FAILED");
         assertThat(status(2, group).code()).isEqualTo("WINDOW");
-        assertThat(bridges.second().deputyCalls).isEmpty();
+        assertThat(bridges.second().unknownRoleWrites).isEmpty();
     }
 
     @Test
@@ -346,6 +346,7 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
         bridge.observed.clear();
         bridge.reads.clear();
         bridge.writes.clear();
+        bridge.unknownRoleWrites.clear();
         bridge.onRead = () -> {};
         bridge.writeResult = new ZaloGroupMaker.DeputyResult(ZaloGroupMaker.GroupOutcome.OK, null, "OK");
         bridge.status = new ZaloGateway.Status(ZaloGateway.State.LISTENING, null, true, null,
@@ -375,6 +376,19 @@ class ZaloDeputyReconcileTest extends AbstractPostgresTest {
             reads.add(new Read(groupId, deputyUid));
             onRead.run();
             return observed.getOrDefault(groupId, evidence(groupId, true, "UNKNOWN"));
+        }
+
+        final List<Write> unknownRoleWrites = new ArrayList<>();
+
+        @Override
+        public DeputyResult reconcileDeputyUnknownRole(String groupId, String deputyUid, String accountTag,
+                                                       java.util.function.BooleanSupplier stillEligible) {
+            assertThat(accountTag).isEqualTo(status.accountTag());
+            if (!stillEligible.getAsBoolean()) {
+                return DeputyResult.of(GroupOutcome.UNREACHABLE, "STALE_TARGET");
+            }
+            unknownRoleWrites.add(new Write(groupId, deputyUid, false));
+            return writeResult;
         }
 
         @Override

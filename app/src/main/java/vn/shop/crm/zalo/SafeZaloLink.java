@@ -178,6 +178,16 @@ public final class SafeZaloLink implements ZaloLink {
         return inner.reconcileDeputy(groupId, deputyUid, alreadyMember, accountTag, stillEligible);
     }
 
+    @Override
+    public DeputyResult reconcileDeputyUnknownRole(String groupId, String deputyUid, String accountTag,
+                                                    java.util.function.BooleanSupplier stillEligible) {
+        if (!mode.live()) {
+            mode.noteBlocked("PHO_NHOM");
+            return DeputyResult.of(GroupOutcome.UNREACHABLE, CODE);
+        }
+        return inner.reconcileDeputyUnknownRole(groupId, deputyUid, accountTag, stillEligible);
+    }
+
     // ---------- ZaloPersonFinder ----------
 
     @Override

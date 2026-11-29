@@ -140,7 +140,8 @@ export function createServer({ bridge, config, fake = null }) {
           return send(409, { error: 'account_unverified' });
         }
         return send(200, await bridge.setDeputy({
-          groupId: decodeURIComponent(dep[1]), uid: body.uid, alreadyMember: body.alreadyMember, accountTag,
+          groupId: decodeURIComponent(dep[1]), uid: body.uid, alreadyMember: body.alreadyMember,
+          allowUnknownRole: body.allowUnknownRole, accountTag,
         }));
       }
       if (route === 'POST /messages') {

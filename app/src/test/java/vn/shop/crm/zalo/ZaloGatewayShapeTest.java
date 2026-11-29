@@ -110,7 +110,7 @@ class ZaloGatewayShapeTest {
 
     @Test
     void chiTaoNhomVaBoNhiemPhoNhom() {
-        assertThat(names(ZaloGroupMaker.class)).containsExactly("createGroup", "reconcileDeputy", "setDeputy");
+        assertThat(names(ZaloGroupMaker.class)).containsExactly("createGroup", "reconcileDeputy", "reconcileDeputyUnknownRole", "setDeputy");
         for (Class<?> c : List.of(ZaloGroupMaker.class, ZaloGroupCreationService.class, ZcaBridgeGateway.class)) {
             for (Method m : c.getDeclaredMethods()) {
                 String n = m.getName().toLowerCase();

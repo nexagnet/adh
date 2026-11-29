@@ -541,6 +541,25 @@ class ZcaBridgeGatewayTest {
         assertThat(gateway.setDeputy("9876", "900").outcome()).isEqualTo(ZaloGroupMaker.GroupOutcome.UNREACHABLE);
     }
 
+    @Test
+    void datPhoNhomKhiVaiTroChuaRoGuiCoDauTaiKhoanVaCoRoRang() {
+        assertThat(gateway.reconcileDeputyUnknownRole("9876", "900", null, () -> true).code()).isEqualTo("ACCOUNT_UNVERIFIED");
+        assertThat(gateway.reconcileDeputyUnknownRole("9876", "900", "bad", () -> true).code()).isEqualTo("ACCOUNT_UNVERIFIED");
+        assertThat(requests).isEmpty();
+        var guarded = new ZcaBridgeGateway("http://127.0.0.1:" + server.getAddress().getPort(), "khoa-chung",
+                () -> "0123456789ab", true);
+        reply.set("{\"outcome\":\"OK\",\"deputy\":\"OK\",\"accountTag\":\"0123456789ab\"}");
+        assertThat(guarded.reconcileDeputyUnknownRole("9876", "900", "0123456789ab", () -> true).ok()).isTrue();
+        assertThat(requests).contains("POST /groups/9876/deputy");
+        String sent = bodies.get(requests.indexOf("POST /groups/9876/deputy"));
+        assertThat(sent).contains("\"alreadyMember\":false").contains("\"allowUnknownRole\":true");
+        // đường đối chiếu thường không bao giờ mang cờ này
+        bodies.clear();
+        requests.clear();
+        guarded.reconcileDeputy("9876", "900", false, "0123456789ab", () -> true);
+        assertThat(bodies.get(requests.indexOf("POST /groups/9876/deputy"))).doesNotContain("allowUnknownRole");
+    }
+
     // ---------- tra người để xác nhận mẹ (D19) ----------
 
     private static final String AVATAR = "data:image/png;base64,iVBORw0KGgo=";

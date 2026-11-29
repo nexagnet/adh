@@ -1112,19 +1112,25 @@ export class Bridge {
    * để ghi nhật ký. Chỉ dùng từ createGroup và setDeputy.
    * @returns {Promise<{deputy: 'OK'|'FAILED', code: string|null}>}
    */
-  async #makeDeputy(groupId, deputy, needAdd, after, canPromote = null) {
+  async #makeDeputy(groupId, deputy, needAdd, after, canPromote = null, tolerateAddPersonError = false) {
     let addCode = null;
     if (needAdd) {
       try {
         const added = await withTimeout(this.adapter.addUserToGroup(deputy, groupId), this.config.addTimeoutMs);
         if (canPromote) {
           const result = classifyResult(added, deputy, this.config.groupErrorCodes);
-          if (result.outcome !== 'OK') return { deputy: 'FAILED', code: 'ADD-' + result.code, failure: result };
+          if (result.outcome === 'PERSON_ERROR' && tolerateAddPersonError) {
+            // Chưa biết mẹ đã trong nhóm chưa: thêm lại có thể bị Zalo từ chối vì đã có mặt. Ghi mã rồi vẫn thử đặt phó nhóm một lần.
+            addCode = result.code;
+          } else if (result.outcome !== 'OK') {
+            return { deputy: 'FAILED', code: 'ADD-' + result.code, failure: result };
+          }
         }
       } catch (e) {
-        addCode = after(e).code ?? 'UNKNOWN';
-        // Khi đối chiếu, đợi lần đọc sau nếu không rõ đã thêm được hay chưa.
-        if (canPromote) return { deputy: 'FAILED', code: `ADD-${addCode}` };
+        const thrown = after(e);
+        addCode = thrown.code ?? 'UNKNOWN';
+        // Khi đối chiếu, đợi lần đọc sau nếu không rõ đã thêm được hay chưa (trừ lỗi riêng người khi chưa rõ vai trò, xem trên).
+        if (canPromote && !(tolerateAddPersonError && thrown.outcome === 'PERSON_ERROR')) return { deputy: 'FAILED', code: `ADD-${addCode}` };
       }
     }
     if (canPromote && !canPromote()) return { deputy: 'FAILED', code: 'SESSION_CHANGED' };
@@ -1149,6 +1155,9 @@ export class Bridge {
     if (!ZALO_ID.test(groupId) || !ZALO_ID.test(uid)) return { outcome: 'PERSON_ERROR', code: 'BAD_ID' };
     const scoped = m.alreadyMember !== undefined;
     if (scoped && typeof m.alreadyMember !== 'boolean') return { outcome: 'PERSON_ERROR', code: 'BAD_INPUT' };
+    // Chỉ chế độ đối chiếu (có tag tài khoản) mới được cho phép "vai trò chưa rõ"; cờ chỉ nhận đúng true.
+    if (m.allowUnknownRole !== undefined && (m.allowUnknownRole !== true || !scoped)) return { outcome: 'PERSON_ERROR', code: 'BAD_INPUT' };
+    const allowUnknown = m.allowUnknownRole === true;
     if (this.state === 'LOGIN_REQUIRED') return { outcome: 'SESSION_LOST', code: 'LOGIN_REQUIRED' };
     if (this.state === 'TRIPPED' || this.state === 'STOPPED') return { outcome: 'RESTRICTED', code: 'NOT_ACTIVE' };
     if (this.state !== 'LISTENING') return { outcome: 'SYSTEM_ERROR', code: 'NOT_CONNECTED' };
@@ -1167,7 +1176,7 @@ export class Bridge {
     try {
       let needAdd = true;
       if (scoped) {
-        const checked = await this.#checkDeputyTarget(groupId, uid, m.alreadyMember, active);
+        const checked = await this.#checkDeputyTarget(groupId, uid, m.alreadyMember, active, allowUnknown);
         if ('outcome' in checked) return checked;
         needAdd = checked.needAdd;
         if (!inWindow(this.now(), this.config.windowStartMin, this.config.windowEndMin)) {
@@ -1184,7 +1193,7 @@ export class Bridge {
         }
         return c;
       };
-      const r = await this.#makeDeputy(groupId, uid, needAdd, after, scoped ? active : null);
+      const r = await this.#makeDeputy(groupId, uid, needAdd, after, scoped ? active : null, allowUnknown);
       if (scoped && r.failure && ['SYSTEM_ERROR', 'RESTRICTED', 'SESSION_LOST'].includes(r.failure.outcome)) {
         stopped = r.failure;
         this.trip(stopped.code ? `${stopped.outcome}:${stopped.code}` : stopped.outcome);
@@ -1197,7 +1206,7 @@ export class Bridge {
     }
   }
 
-  async #checkDeputyTarget(groupId, uid, alreadyMember, active) {
+  async #checkDeputyTarget(groupId, uid, alreadyMember, active, allowUnknown = false) {
     let observed;
     try {
       observed = await withTimeout(this.adapter.inspectGroup(groupId, uid), Math.min(this.config.addTimeoutMs, 8000));
@@ -1209,12 +1218,13 @@ export class Bridge {
       return { outcome: 'PERSON_ERROR', code: 'NO_OWNER' };
     }
     if (observed?.present !== true || observed.groupId !== groupId || observed.owner !== true
-      || !DEPUTY_ROLES.has(observed.deputyRole) || observed.deputyRole === 'UNKNOWN') {
+      || !DEPUTY_ROLES.has(observed.deputyRole) || (observed.deputyRole === 'UNKNOWN' && !allowUnknown)) {
       return { outcome: 'PERSON_ERROR', code: 'ROLE_UNVERIFIED' };
     }
     if (observed.deputyRole === 'ADMIN') return { outcome: 'OK', deputy: 'OK' };
     if (alreadyMember && observed.deputyRole === 'ABSENT') return { outcome: 'PERSON_ERROR', code: 'MEMBERSHIP_CHANGED' };
-    return { needAdd: observed.deputyRole === 'ABSENT' };
+    // Vai trò chưa rõ (chỉ khi được cho phép và tài khoản đã xác minh là trưởng nhóm): thử thêm rồi đặt phó nhóm.
+    return { needAdd: observed.deputyRole === 'ABSENT' || observed.deputyRole === 'UNKNOWN' };
   }
 
   // ---------- đọc danh sách nhóm (chỉ đọc) ----------
