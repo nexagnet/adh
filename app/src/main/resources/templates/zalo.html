@@ -166,6 +166,8 @@
 
     <section class="panel stack" id="dang-nhap">
         <h2>Đăng nhập tài khoản phụ</h2>
+        <details class="more" th:attr="open=${bridge.state.name() == 'LOGIN_REQUIRED'} ? 'open'">
+        <summary th:text="${bridge.state.name() == 'LOGIN_REQUIRED'} ? 'Chưa đăng nhập: quét mã QR' : 'Quét lại mã QR hoặc đăng xuất'">Quét lại mã QR hoặc đăng xuất</summary>
         <p th:if="${bridge.state.name() == 'LOGIN_REQUIRED'}">Chưa có phiên Zalo hoặc phiên đã hết hạn. Bấm nút dưới rồi dùng
             <strong>điện thoại của tài khoản phụ</strong> quét mã QR. Không cần mật khẩu hay mã OTP, hệ thống không hỏi những thứ đó.</p>
         <p th:if="${bridge.state.name() == 'TRIPPED' or bridge.state.name() == 'STOPPED'}">Tài khoản phụ vẫn còn đăng nhập, nhưng Zalo đang dừng (xem khung đỏ ở đầu trang). Không cần quét lại mã QR.</p>
@@ -175,6 +177,7 @@
                   th:classappend="${bridge.state.name() != 'LOGIN_REQUIRED'} ? 'secondary'">Quét mã QR</button></form>
             <form th:action="@{/zalo/logout(account=${account})}" method="post"><button type="submit" class="btn secondary danger">Đăng xuất tài khoản phụ</button></form>
         </div>
+        </details>
     </section>
 
     <section th:if="${tab == 'tinh-trang'}" class="panel stack" id="suc-khoe">
@@ -338,8 +341,6 @@
     </th:block>
 
     <th:block th:if="${enabled and tab == 'nhom'}">
-    <section th:replace="~{zalo-deputy :: deputyPanel}"></section>
-
     <h2 class="group-title">Việc cần làm hằng ngày</h2>
     <section th:if="${tab == 'nhom'}" id="cho-vao-nhom">
         <h2>Khách chờ vào nhóm</h2>
@@ -403,6 +404,7 @@
     </section>
 
     <h2 class="group-title">Nhóm Zalo và cách thêm khách vào nhóm</h2>
+    <section th:replace="~{zalo-deputy :: deputyPanel}"></section>
     <section th:if="${tab == 'nhom'}" class="panel stack">
         <h2>Gán mã nhóm Zalo</h2>
         <p class="hint">Mỗi nhóm của Adh cần gắn với một nhóm thật trên Zalo thì hệ thống mới thêm khách vào được. Chọn từ danh sách các nhóm tài khoản phụ đang tham gia, không cần tự đi tìm mã.</p>
@@ -410,6 +412,7 @@
     </section>
     <section th:if="${tab == 'nhom'}" class="panel stack">
         <h2>Cách thêm khách vào nhóm</h2>
+        <details class="more"><summary th:text="'Đổi cách thêm khách vào nhóm (đang: ' + ${chosen.label()} + ')'">Đổi cách thêm khách vào nhóm</summary>
         <form class="stack" th:action="@{/zalo/mode(account=${account})}" method="post">
             <label class="field" th:each="m : ${modes}">
                 <input type="radio" name="mode" th:value="${m.name()}" th:checked="${m == chosen}">
@@ -423,6 +426,7 @@
                 Tôi đã chạy thử xong ở mức "Bạn duyệt từng người" và thấy hoạt động đúng (bắt buộc để bật mức tự thêm).</label>
             <div><button type="submit" class="btn">Lưu cách thêm</button></div>
         </form>
+        </details>
     </section>
     <section th:if="${tab == 'nhom'}" class="panel stack" id="tao-nhom">
         <h2>Tự tạo nhóm Zalo theo khu vực</h2>
@@ -433,6 +437,7 @@
             <p class="hint">Lấy tối đa <span th:text="${groupProps.maxMembers}">5</span> khách kết bạn sớm nhất. Xét mười phút một lần, chỉ trong khung giờ <span th:text="${groupProps.windowStart}">08:00</span>–<span th:text="${groupProps.windowEnd}">20:00</span>,
             nghỉ cố định <span th:text="${groupProps.gapMinutes}">60</span> phút giữa hai lần tạo. Zalo cảnh báo hoặc có lỗi lạ thì <strong>tự dừng</strong> chung với gửi tin và không tự thử lại. Hệ thống không làm gì để né Zalo.</p>
         </details>
+        <details class="more"><summary th:text="'Đổi cách tạo nhóm (đang: ' + ${groupChosen.label()} + ')'">Đổi cách tạo nhóm</summary>
         <form class="stack" th:action="@{/zalo/group-mode(account=${account})}" method="post">
             <label class="field" th:each="m : ${groupModes}">
                 <input type="radio" name="mode" th:value="${m.name()}" th:checked="${m == groupChosen}">
@@ -445,6 +450,7 @@
                 Tôi đã thử tay một nhóm thật (1 nhóm, 2 số của tôi) và thấy hoạt động đúng (bắt buộc để bật mức tự động).</label>
             <div><button type="submit" class="btn">Lưu cách tạo nhóm</button></div>
         </form>
+        </details>
         <details class="more"><summary>Số khách mỗi nhóm và thời gian chờ</summary>
         <form class="formrow" th:action="@{/zalo/group-limits(account=${account})}" method="post">
             <label class="field">Khách chờ tối thiểu để tạo nhóm <input type="number" name="minCustomers" th:value="${groupMin}" min="2" th:max="${groupProps.maxMembers}"></label>
