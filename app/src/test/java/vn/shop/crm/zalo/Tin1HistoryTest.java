@@ -130,6 +130,20 @@ class Tin1HistoryTest extends AbstractPostgresTest {
     }
 
     @Test
+    void coLanGuiKhacGanGioDoThiKhongKetLuanDaGui() {
+        // Lịch sử chỉ cho biết "có tin tự gửi trong cửa sổ": tin của khách kế bên (hoặc tin trả lời) không được tính cho khách này.
+        jdbc.sql("INSERT INTO zalo_msg_log (at, scope, kind, ref_id, outcome) SELECT sent_at + interval '60 seconds', 'REAL', 'WELCOME', 999, 'OK' FROM invitation WHERE id = :i")
+                .param("i", invitation).update();
+        fake.historyResult = new ZaloGateway.SentHistory(true, null, true, Set.of(invitation));
+        var r = history.checkCampaign(campaign, "mẹ");
+        assertThat(r.sent()).isZero();
+        assertThat(r.unreadable()).isEqualTo(1);
+        assertThat(state()).isEqualTo("FAILED");
+        assertThat(historyState()).isEqualTo("UNREADABLE");
+        assertThat(attention.retryInviteCount(campaign)).isZero(); // cũng không gửi lại
+    }
+
+    @Test
     void docDuMaKhongThayThiChoGuiLaiMotLanQuaCongGui() {
         fake.historyResult = new ZaloGateway.SentHistory(true, null, true, Set.of());
         assertThat(history.checkCampaign(campaign, "mẹ").none()).isEqualTo(1);

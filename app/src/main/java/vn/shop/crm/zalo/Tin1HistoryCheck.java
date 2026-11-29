@@ -38,7 +38,7 @@ public class Tin1HistoryCheck implements ZaloTickHook {
     private static final Duration TICK_GAP = Duration.ofMinutes(20);
     private static final Duration FAIL_GAP = Duration.ofMinutes(40);
     private static final Duration UNREADABLE_GAP = Duration.ofHours(1);
-    /** Tin 1 đi ngay sau khi giành chỗ; cửa sổ ngắn hơn khoảng nghỉ 120 giây giữa hai khách để không nhầm tin của khách kế bên. */
+    /** Tin 1 đi sau khi giành chỗ, bộ nối chờ tối đa 90 giây. Cửa sổ dài hơn khoảng nghỉ 120 giây giữa hai khách nên {@link #contested} loại trường hợp nhầm tin của khách kế bên. */
     private static final Duration BEFORE = Duration.ofSeconds(10);
     /** Chờ tối đa 90 giây ở cầu nối cộng khoảng nghỉ giữa các phần tin và dư: tin có thể tới muộn sau lúc ghi sent_at. */
     private static final Duration AFTER = Duration.ofSeconds(150);
@@ -119,7 +119,8 @@ public class Tin1HistoryCheck implements ZaloTickHook {
     private void requestRetries(String by) {
         List<Long> ids = jdbc.sql("""
                         UPDATE invitation i SET tin1_retry_requested_at = :now, tin1_retry_by = :by
-                        WHERE\s""" + ZaloAccountContext.sql("i.account_id") + " AND " + ManualAttention.RETRY_INVITE_ELIGIBLE + " RETURNING i.id")
+                        WHERE\s""" + ZaloAccountContext.sql("i.account_id")
+                        + " AND EXISTS (SELECT 1 FROM invitation_campaign k WHERE k.id = i.campaign_id AND k.auto_send_approved_at IS NOT NULL) AND " + ManualAttention.RETRY_INVITE_ELIGIBLE + " RETURNING i.id")
                 .param("now", OffsetDateTime.now(clock)).param("by", by).query(Long.class).list();
         ids.forEach(id -> messages.audit("GUI_LAI_TIN_1_KHONG_RO", id, by));
     }
@@ -197,7 +198,10 @@ public class Tin1HistoryCheck implements ZaloTickHook {
         int unreadable = 0;
         for (Row r : rows) {
             if (found.contains(r.id())) {
-                if (markDelivered(r)) {
+                if (contested(r)) {
+                    // Lịch sử chỉ biết "có tin tự gửi trong khoảng giờ", không biết tin của khách nào: có tin khác gần giờ đó thì không dám kết luận.
+                    unreadable += mark(r, "UNREADABLE");
+                } else if (markDelivered(r)) {
                     sent++;
                 }
             } else if (h.complete()) {
@@ -208,6 +212,21 @@ public class Tin1HistoryCheck implements ZaloTickHook {
         }
         messages.audit("DOI_CHIEU_TIN_1_XONG", rows.size(), "system");
         return new Outcome(true, h.complete() ? null : "INCOMPLETE", sent, none, unreadable);
+    }
+
+    /**
+     * Có lần gửi KHÁC của cùng tài khoản (sổ gửi, hoặc lần gửi Tin 1 của khách khác) rơi vào cửa sổ giờ của khách này không. Bộ nối chỉ trả "có tin tự gửi
+     * trong cửa sổ" chứ không biết tin tới khách nào, nên chỉ khi cửa sổ không dính lần gửi nào khác thì mới coi tin đó là của khách này.
+     */
+    private boolean contested(Row r) {
+        OffsetDateTime from = r.sentAt().minus(BEFORE);
+        OffsetDateTime to = r.sentAt().plus(AFTER);
+        Long others = jdbc.sql("SELECT (SELECT count(*) FROM zalo_msg_log l WHERE " + ZaloAccountContext.sql("l.account_id")
+                        + " AND l.at BETWEEN :from AND :to AND NOT (l.kind = 'INVITE' AND l.ref_id = :id))"
+                        + " + (SELECT count(*) FROM invitation o WHERE " + ZaloAccountContext.sql("o.account_id")
+                        + " AND o.id <> :id AND o.sent_at BETWEEN :from AND :to)")
+                .param("from", from).param("to", to).param("id", r.id()).query(Long.class).single();
+        return others != null && others > 0;
     }
 
     private int mark(Row r, String state) {
