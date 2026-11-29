@@ -12,6 +12,7 @@ import vn.shop.crm.geo.Province;
 import vn.shop.crm.geo.Region;
 import vn.shop.crm.geo.VnGeo;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -84,6 +85,9 @@ public class WeatherService {
     private final ExecutorService manualRefresh = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("weather-refresh").factory());
     private volatile RefreshStatus refreshStatus = new RefreshStatus(RefreshState.IDLE, 0);
+    private volatile Instant refreshFinishedAt = Instant.EPOCH;
+    /** Thông báo kết quả cập nhật tay chỉ hiện trong khoảng này, sau đó trang bản đồ không còn nhắc nữa. */
+    private static final java.time.Duration RESULT_VISIBLE = java.time.Duration.ofMinutes(10);
 
     /** Chỉ hỏi những tỉnh đang có khách (không hỏi tỉnh khác). */
     public WeatherService(JdbcClient jdbc, WeatherClient client, CustomerService customers, boolean enabled,
@@ -153,21 +157,29 @@ public class WeatherService {
         try {
             manualRefresh.execute(this::runManualRefresh);
         } catch (RejectedExecutionException e) {
+            refreshFinishedAt = Instant.now();
             refreshStatus = new RefreshStatus(RefreshState.FAILED, 0);
         }
     }
 
     public RefreshStatus refreshStatus() {
-        return refreshStatus;
+        RefreshStatus status = refreshStatus;
+        if ((status.state() == RefreshState.COMPLETE || status.state() == RefreshState.FAILED)
+                && refreshFinishedAt.plus(RESULT_VISIBLE).isBefore(Instant.now())) {
+            return new RefreshStatus(RefreshState.IDLE, 0);
+        }
+        return status;
     }
 
     private void runManualRefresh() {
         try {
             int updated = refresh(true);
             RefreshState state = Thread.currentThread().isInterrupted() ? RefreshState.FAILED : RefreshState.COMPLETE;
+            refreshFinishedAt = Instant.now();
             refreshStatus = new RefreshStatus(state, updated);
         } catch (RuntimeException e) {
             log.warn("Cập nhật thời tiết không hoàn tất: {}", e.getClass().getSimpleName());
+            refreshFinishedAt = Instant.now();
             refreshStatus = new RefreshStatus(RefreshState.FAILED, 0);
         }
     }
