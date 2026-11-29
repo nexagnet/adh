@@ -30,6 +30,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -223,18 +224,11 @@ class TodayQueueTest extends AbstractPostgresTest {
     }
 
     @Test
-    void trangLoNhacHomNayHienTinVaNutDaNhan() throws Exception {
+    void duongDanCuTodayVaFriendsChuyenHuongSangTrangMoi() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var owner = user("admin").roles("OWNER");
-        mvc.perform(get("/today").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Lô nhắn hôm nay")))
-                .andExpect(content().string(containsString("Đã nhắn")))
-                .andExpect(content().string(containsString("Dạ em chào bác Khach ")));
-        long inv = jdbc.sql("SELECT min(id) FROM invitation").query(Long.class).single();
-        mvc.perform(post("/today/" + inv + "/messaged").with(owner).with(csrf()).param("campaign", String.valueOf(campaign)))
-                .andExpect(status().is3xxRedirection());
-        assertThat(jdbc.sql("SELECT status FROM invitation WHERE id = :i").param("i", inv).query(String.class).single())
-                .isEqualTo("SENT");
+        mvc.perform(get("/today").with(owner)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campaigns"));
+        mvc.perform(get("/friends").with(owner)).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=nhom"));
         mvc.perform(get("/zalo").param("tab", "thu").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tạm dừng và nhật ký gửi")));
     }

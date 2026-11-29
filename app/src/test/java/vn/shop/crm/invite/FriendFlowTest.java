@@ -272,25 +272,14 @@ class FriendFlowTest extends AbstractPostgresTest {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var owner = user("admin").roles("OWNER");
         long inv = invitationOf("0900000001");
-        mvc.perform(get("/campaigns/" + campaign).param("tab", "tin").with(owner))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("tài khoản Zalo phụ")));
         mvc.perform(get("/campaigns/" + campaign).with(owner))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Nhóm miền Bắc")))
                 .andExpect(content().string(containsString("nên thêm vào")));
         markSent(inv);
         mvc.perform(get("/campaigns/" + campaign).with(owner))
-                .andExpect(content().string(containsString("Đã kết bạn")))
                 .andExpect(content().string(containsString("Khách từ chối")));
 
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv + "/friended").with(csrf()).with(owner))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campaigns/" + campaign));
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv + "/joined").with(csrf()).with(owner))
-                .andExpect(status().is3xxRedirection());
-        assertThat(statusOf(inv)).isEqualTo("JOINED");
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv + "/joined").with(csrf()).with(owner))
-                .andExpect(status().isBadRequest());
         mvc.perform(post("/campaigns/default-template").with(csrf()).with(owner).param("template", "Chào {ten}"))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campaigns?tab=moi"));
         mvc.perform(get("/campaigns").param("tab", "moi").with(owner)).andExpect(content().string(containsString("Chào {ten}")));

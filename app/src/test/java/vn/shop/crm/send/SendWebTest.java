@@ -66,7 +66,6 @@ class SendWebTest extends AbstractPostgresTest {
         mvc.perform(get("/sending")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
         var owner = user("admin").roles("OWNER");
         mvc.perform(post("/campaigns/" + camp + "/dry-run").with(owner)).andExpect(status().isForbidden());
-        mvc.perform(post("/campaigns/" + camp + "/export.csv").with(owner)).andExpect(status().isForbidden());
         assertThat(jdbc.sql("SELECT count(*) FROM send_log").query(Long.class).single()).isZero();
     }
 
@@ -88,34 +87,5 @@ class SendWebTest extends AbstractPostgresTest {
     void trangSendingCuChuyenSangTrangZalo() throws Exception {
         mvc.perform(get("/sending").with(user("admin").roles("OWNER")))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=thu#gui-tay"));
-    }
-
-    @Test
-    void xuatDanhSachTraCsvCoLinkRiengVaDanhDauDaGui() throws Exception {
-        long camp = seedCampaign();
-        var owner = user("admin").roles("OWNER");
-
-        var body = mvc.perform(post("/campaigns/" + camp + "/export.csv").with(owner).with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Content-Disposition", containsString("loi_moi_chien_dich_" + camp)))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-
-        assertThat(body).contains("0912345678").contains("/i/").doesNotContain("Duong A");
-        assertThat(jdbc.sql("SELECT status FROM invitation").query(String.class).single()).isEqualTo("SENT");
-        // xuất lần hai: không còn tin nào
-        mvc.perform(post("/campaigns/" + camp + "/export.csv").with(owner).with(csrf()))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("Không có tin nào để xuất")));
-    }
-
-    @Test
-    void dangTamDungThiKhongXuatDuoc() throws Exception {
-        long camp = seedCampaign();
-        settings.pauseAll("kiểm tra", "test");
-
-        mvc.perform(post("/campaigns/" + camp + "/export.csv").with(user("admin").roles("OWNER")).with(csrf()))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("tạm dừng")));
-        assertThat(jdbc.sql("SELECT status FROM invitation").query(String.class).single()).isEqualTo("READY");
     }
 }

@@ -40,7 +40,7 @@
                 <li th:if="${friend.readyToAdd > 0}">
                     <span><span class="todo-num" th:classappend="${friend.overdue > 0} ? 'red'" th:text="${friend.readyToAdd}">0</span><th:block
                         th:text="${friend.overdue > 0} ? 'khách đã kết bạn đang chờ thêm vào nhóm (' + ${friend.overdue} + ' khách quá ' + ${overdueDays} + ' ngày)' : 'khách đã kết bạn đang chờ thêm vào nhóm'">khách đã kết bạn đang chờ thêm vào nhóm</th:block></span>
-                    <a class="btn" th:href="@{/friends}">Thêm vào nhóm</a>
+                    <a class="btn" th:href="@{/zalo(tab=nhom)}">Thêm vào nhóm</a>
                 </li>
                 <li th:if="${friend.waitingGroup > 0}">
                     <span><span class="todo-num red" th:text="${friend.waitingGroup}">0</span>khách đã kết bạn mà chưa có nhóm hợp khu vực. Hãy mở nhóm Zalo mới ở khu vực đó, khách sẽ hiện thành việc thêm vào nhóm</span>
@@ -48,7 +48,6 @@
                 </li>
                 <li th:if="${friend.noReply > 0}">
                     <span><span class="todo-num" th:text="${friend.noReply}">0</span><th:block th:text="'khách đã nhắn quá ' + ${noReplyDays} + ' ngày chưa kết bạn (không nhắn lại)'">khách đã nhắn lâu chưa kết bạn</th:block></span>
-                    <a class="btn secondary" th:href="@{/friends}">Xem</a>
                 </li>
                 <li th:if="${proposalsOpen > 0}">
                     <span><span class="todo-num blue" th:text="${proposalsOpen}">0</span>đề xuất chiến dịch của AI đang chờ bạn xem (AI chỉ đề xuất, bạn bấm duyệt mới tạo chiến dịch)</span>

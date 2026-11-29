@@ -34,7 +34,7 @@
     <div class="notice" th:if="${!waiting.isEmpty()}">
         <strong>Khách đang chờ nhóm hợp khu vực (quét mã chọn tỉnh trong 30 ngày qua, hoặc đã kết bạn mà chưa có nhóm)</strong>
         <span th:each="w, st : ${waiting}"><span th:text="${w.provinceName} + ' (' + ${w.count} + ')'">Hà Nội (3)</span><span th:unless="${st.last}">, </span></span>.
-        Hãy mở thêm nhóm cho khu vực này. Khách đã kết bạn sẽ hiện thành việc thêm vào nhóm ở mục Chờ vào nhóm; khách quét lại mã sẽ được xếp vào nhóm mới.
+        Hãy mở thêm nhóm cho khu vực này. Khách đã kết bạn sẽ được hệ thống tự thêm vào nhóm mới khi có chỗ; khách quét lại mã sẽ được xếp vào nhóm mới.
     </div>
 
     <div class="table-wrap" th:if="${!groups.isEmpty()}">
