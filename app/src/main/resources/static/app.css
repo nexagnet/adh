@@ -842,3 +842,10 @@ fieldset.field > legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .template-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .template-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .template-list .hint { flex: 1 1 240px; }
+
+/* Trang /zalo: tiêu đề nhóm việc trong một tab (việc hằng ngày, cài đặt) */
+.group-title { margin: 28px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line, #d9ddd8); font-size: 20px; }
+.group-title:first-of-type { margin-top: 8px; }
+
+/* Lựa chọn dạng radio/tick: câu giải thích nằm dòng riêng dưới nhãn, thụt vào thẳng hàng với chữ */
+label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--muted); font-weight: 400; font-size: 15px; }

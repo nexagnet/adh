@@ -104,7 +104,7 @@ public class ZaloAutoSettings {
             throw new ImportException("Bộ nối Zalo chưa được bật ở cấu hình triển khai (APP_ZALO_AUTO_ENABLED).");
         }
         if (mode == ZaloMode.AUTO && !confirmedTestedAuto) {
-            throw new ImportException("Muốn bật nấc tự thêm, hãy tick xác nhận đã chạy thử xong ở nấc mẹ duyệt.");
+            throw new ImportException("Muốn bật mức tự thêm, hãy tick xác nhận đã chạy thử xong ở mức \"Bạn duyệt từng người\".");
         }
         ZaloMode old = chosenMode();
         if (old == mode) {

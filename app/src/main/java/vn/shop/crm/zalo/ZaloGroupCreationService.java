@@ -736,7 +736,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
 
     public static String stateLabel(String state) {
         return switch (state) {
-            case "PROPOSED" -> "Chờ mẹ duyệt";
+            case "PROPOSED" -> "Chờ bạn duyệt";
             case "APPROVED" -> "Đã duyệt, chờ tới lượt";
             case "CREATING" -> "Đã gọi Zalo, chưa rõ kết quả";
             case "DONE" -> "Đã tạo";

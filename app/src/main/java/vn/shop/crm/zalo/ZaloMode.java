@@ -8,7 +8,7 @@ package vn.shop.crm.zalo;
 public enum ZaloMode {
     OFF("Tắt"),
     LISTEN_ONLY("Chỉ nghe, người thêm tay"),
-    CONFIRM("Mẹ duyệt từng người"),
+    CONFIRM("Bạn duyệt từng người"),
     AUTO("Tự thêm trong hạn mức");
 
     private final String label;

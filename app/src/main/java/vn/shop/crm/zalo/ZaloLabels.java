@@ -17,7 +17,7 @@ public class ZaloLabels {
             "LOGIN_REQUIRED", "Cần quét mã QR để đăng nhập",
             "CONNECTING", "Đang nối lại",
             "LISTENING", "Đang nghe",
-            "TRIPPED", "Cầu nối tự dừng",
+            "TRIPPED", "Đã tự dừng để an toàn",
             "STOPPED", "Đã dừng tay");
 
     private static final Map<String, String> REASON = Map.ofEntries(
@@ -65,7 +65,7 @@ public class ZaloLabels {
     private static final Map<String, String> RESULT = Map.ofEntries(
             Map.entry("DA_THANH_BAN", "Đã thành bạn"),
             Map.entry("AI_GHI_TU_CHOI", "Trợ lý AI ghi sổ khách từ chối"),
-            Map.entry("AI_TAM_DUNG", "Tạm dừng tin cho khách, chờ mẹ xem"),
+            Map.entry("AI_TAM_DUNG", "Tạm dừng tin cho khách, chờ người thật xem"),
             Map.entry("AI_BO_QUA", "Không phải từ chối, bỏ qua"),
             Map.entry("KHONG_PHAI_KHACH", "Không phải khách đang được mời, bỏ qua"),
             Map.entry("KHONG_CO_SO", "Không có số, chuyển hàng đợi tay"),
@@ -85,10 +85,10 @@ public class ZaloLabels {
             Map.entry("SAI_TAI_KHOAN", "Sai tài khoản"),
             Map.entry("DOI_TUONG_THU", "Số của chiến dịch thử (không ghép khách thật)"),
             Map.entry("YEU_CAU", "Yêu cầu"),
-            Map.entry("DE_XUAT", "Đề xuất tạo nhóm, chờ mẹ duyệt"),
+            Map.entry("DE_XUAT", "Đề xuất tạo nhóm, chờ bạn duyệt"),
             Map.entry("DE_XUAT_TU_DONG", "Đề xuất tạo nhóm (nấc tự động)"),
-            Map.entry("DUYET", "Mẹ duyệt tạo nhóm"),
-            Map.entry("TU_CHOI", "Mẹ từ chối đề xuất"),
+            Map.entry("DUYET", "Bạn duyệt tạo nhóm"),
+            Map.entry("TU_CHOI", "Bạn từ chối đề xuất"),
             Map.entry("DA_KIEM_TRA", "Người đã kiểm tra trên Zalo"),
             Map.entry("HET_HAN", "Đề xuất hết hạn (không còn đủ khách)"),
             Map.entry("PERSON_ERROR", "Đầu vào bị từ chối, chưa tạo"),
@@ -97,7 +97,7 @@ public class ZaloLabels {
             Map.entry("SYSTEM_ERROR", "Lỗi lạ hoặc không biết kết quả"));
 
     private static final Map<String, String> ADD_STATE = Map.of(
-            "WAITING_APPROVAL", "Chờ mẹ duyệt",
+            "WAITING_APPROVAL", "Chờ bạn duyệt",
             "QUEUED", "Đã duyệt, chờ tới lượt trong hạn mức",
             "FAILED", "Lỗi, cần người xem");
 
@@ -153,6 +153,52 @@ public class ZaloLabels {
         return REASON.getOrDefault(head, "Lý do chưa có nhãn");
     }
 
+    /** Mã lỗi Zalo đi kèm lý do dừng (ví dụ {@code SYSTEM_ERROR:Z216} cho "Z216"); không có thì rỗng. */
+    public String reasonCode(String code) {
+        if (code == null) {
+            return "";
+        }
+        int colon = code.indexOf(':');
+        if (colon < 0 || colon == code.length() - 1) {
+            return "";
+        }
+        String tail = code.substring(colon + 1).trim();
+        return tail.matches("[A-Za-z0-9_]{1,24}") ? tail : "";
+    }
+
+    private static final Map<String, String> REASON_ADVICE = Map.ofEntries(
+            Map.entry("DUNG_TAY", "Có người đã bấm Dừng ngay. Nếu bạn chủ ý thì cứ bấm Mở lại khi sẵn sàng."),
+            Map.entry("DANG_XUAT", "Tài khoản phụ đã bị đăng xuất. Vào tab Tình trạng, bấm Quét mã QR và quét bằng điện thoại của tài khoản phụ, rồi mới bấm Mở lại."),
+            Map.entry("SESSION_LOST", "Phiên Zalo đã hết hạn. Vào tab Tình trạng, bấm Quét mã QR và quét bằng điện thoại của tài khoản phụ, rồi mới bấm Mở lại."),
+            Map.entry("ACCOUNT_MISMATCH", "Đã quét nhầm tài khoản. Quét lại bằng đúng điện thoại của tài khoản phụ đã khai báo."),
+            Map.entry("RESTRICTED", "Đừng bấm Mở lại ngay. Mở Zalo trên điện thoại của tài khoản phụ xem có yêu cầu xác minh hay thông báo hạn chế không, chờ ít nhất một ngày rồi mở lại với hạn mức thấp hơn."),
+            Map.entry("DUPLICATE_CONNECTION", "Zalo của tài khoản phụ đang mở ở nơi khác. Đăng xuất ở nơi đó hoặc quét lại mã QR, rồi mới bấm Mở lại."),
+            Map.entry("KICKED", "Zalo đã ngắt kết nối. Quét lại mã QR nếu hệ thống yêu cầu, rồi bấm Mở lại."),
+            Map.entry("LIMIT", "Đã chạm trần của cầu nối trong ngày. Chờ sang ngày mới, không cần làm gì thêm."),
+            Map.entry("MSG_LIMIT", "Đã chạm trần số tin trong ngày. Chờ sang ngày mới, không cần làm gì thêm."));
+
+    private static final String ADVICE_DEFAULT = "Hệ thống không tự gửi lại để tránh gửi trùng. "
+            + "Xem dòng nhật ký bên dưới, mở Zalo trên điện thoại của tài khoản phụ kiểm tra xem tin hay nhóm đã được xử lý chưa "
+            + "và tài khoản có bị hạn chế không. Nếu mọi thứ bình thường thì bấm Mở lại; nếu lỗi quay lại, báo cho Việt cùng mã lỗi ghi ở trên.";
+
+    private static final String ADVICE_UNKNOWN_CODE = "Zalo trả về một mã lỗi mà hệ thống chưa biết là lỗi của riêng một khách hay của cả tài khoản, "
+            + "nên dừng lại cho an toàn (không tự gửi lại). Mở Zalo trên điện thoại của tài khoản phụ xem có bị hạn chế không. "
+            + "Nếu bình thường, bấm Mở lại; nếu lỗi quay lại, gửi mã lỗi ở trên cho Việt để xác định.";
+
+    /** Việc nên làm sau một lần dừng, nói bằng lời thường; mã lạ (ví dụ Z216) có lời giải thích riêng. */
+    public String reasonAdvice(String code) {
+        if (code == null || code.isBlank()) {
+            return ADVICE_DEFAULT;
+        }
+        String c = code.startsWith("BRIDGE_") ? code.substring("BRIDGE_".length()) : code;
+        int colon = c.indexOf(':');
+        String head = colon > 0 ? c.substring(0, colon) : c;
+        if (REASON_ADVICE.containsKey(head)) {
+            return REASON_ADVICE.get(head);
+        }
+        return "SYSTEM_ERROR".equals(head) && colon > 0 ? ADVICE_UNKNOWN_CODE : ADVICE_DEFAULT;
+    }
+
     public String action(String code) {
         return ACTION.getOrDefault(code, "Khác");
     }
@@ -184,7 +230,7 @@ public class ZaloLabels {
         return switch (code) {
             case "KHONG_DU_DIEU_KIEN" -> "Khách không còn đủ điều kiện";
             case "NHOM_KHAC_TAI_KHOAN" -> "Nhóm đã gán thuộc tài khoản khác. Hãy kiểm tra trên Zalo trước khi xử lý tay.";
-            case "DANG_GOI" -> "Đang gọi Zalo thì bị gián đoạn, chưa biết đã thêm chưa: hãy xem nhóm trên Zalo rồi chọn Mẹ tự thêm tay hoặc Cho thử lại";
+            case "DANG_GOI" -> "Đang gọi Zalo thì bị gián đoạn, chưa biết đã thêm chưa: hãy xem nhóm trên Zalo rồi chọn Tự thêm tay hoặc Cho thử lại";
             case "LOI_NGUOI" -> "Zalo không thêm được người này (đã trong nhóm, nhóm đầy hoặc chỉ quản trị viên được thêm)";
             default -> "Zalo báo lỗi, xem nhật ký";
         };

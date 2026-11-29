@@ -75,3 +75,17 @@ Chủ dự án thấy các trang cấu hình rối, không tập trung. Kế ho�
 - Menu dùng chung có dấu mục đang mở và liên kết bàn phím tới nội dung. Điện thoại dùng menu thu gọn. Các màn hình quản trị dùng cùng kiểu bảng, nút và trạng thái. Trang in vẫn dùng quy tắc riêng của từng khổ giấy.
 - Tổng quan ưu tiên việc cần làm. Chiến dịch đưa trạng thái gửi, tài khoản gửi, đối chiếu và khách lên trước thiết lập. Zalo giữ lựa chọn tài khoản cạnh các điều khiển dừng. Màn nhóm đưa chủ nhóm và quyền dùng chung lên danh sách.
 - Màn khách giữ tìm kiếm và phân loại ở đầu. Nhập đơn ưu tiên tải file. Đề xuất AI ưu tiên tiến độ và đề xuất đang chờ. Cài đặt trợ lý trả lời đưa chế độ trả lời lên đầu tab bật/tắt.
+
+## Làm lại trang `/zalo` cho dễ hiểu (29/11/2026)
+
+Chủ dự án thấy trang `/zalo` vẫn khó hiểu, nhất là khi cầu dao dừng (ví dụ lỗi Z216 mà không biết làm gì). Chỉ đổi cách hiển thị và chữ, không đổi hạn mức, cầu dao, chế độ thử, đường POST hay khóa `?tab=`.
+
+- **Khi cầu dao dừng:** khối đỏ nói rõ "Hệ thống đã dừng mọi việc gửi tin và thêm nhóm trên Zalo", lý do bằng lời thường kèm **mã lỗi Zalo** (trước đây mã bị bóc đi), mục **"Bạn cần làm"** theo từng loại lý do (`ZaloLabels.reasonAdvice`; mã lạ kiểu Z216 có lời giải thích riêng: hệ thống chưa biết là lỗi riêng một khách hay cả tài khoản nên dừng cho an toàn, kiểm tra Zalo điện thoại rồi Mở lại, nếu lỗi quay lại thì gửi mã cho người quản hệ thống), dòng nhật ký lúc dừng và nút Mở lại. Không còn chữ "bộ nối" và "cầu dao" trong khối này.
+- **Thanh an toàn:** mỗi nút có một dòng giải thích khác nhau giữa "Dừng ngay" (ngắt toàn bộ Zalo, phải Mở lại) và "Tạm dừng tất cả chiến dịch" (chỉ ngừng việc mời khách mới).
+- **Tab Tình trạng:** mở bằng một câu tóm tắt (chưa đăng nhập, đang chạy, hay tự gửi đang tắt); bốn thẻ số đổi nhãn thành "Khách đã được nhắn hôm nay", "Lời mời kết bạn đã gửi hôm nay", "Khách đã thêm vào nhóm hôm nay" (kèm cách thêm và số trong 1 giờ), thay cho "nấc đang có hiệu lực"; đăng nhập đưa lên trước sức khỏe.
+- **Tab "Cấu hình" đổi tên "Tài khoản"** (khóa `cau-hinh` giữ nguyên); bỏ tên biến môi trường khỏi trang.
+- **Tab Giới hạn:** mỗi hạn mức một khối có tên theo việc (Nhắn tin cho khách, Lời mời kết bạn, Thêm khách vào nhóm, Trần tổng); sửa chỗ nhắc nhầm tab "Hạn mức".
+- **Tab Nhóm:** việc hằng ngày (khách chờ vào nhóm, kết bạn chưa biết là khách nào) lên đầu; cài đặt phía sau; các ô số và tin chào gập lại.
+- **Chữ:** "Mẹ duyệt" thành "Bạn duyệt", "nấc" thành "mức/cách" ở các nhãn trên trang này. Mục "Mẹ làm phó nhóm" giữ nguyên vì đó đúng là vai trò của mẹ.
+- Radio và tick: câu giải thích nằm dòng riêng dưới nhãn (`label.field > .sub-line`).
+- **Lỗi nhập liệu ở `/zalo` không còn đẩy sang trang lỗi chung:** thao tác lỗi (số mẹ sai, hạn mức vượt trần, thiếu ô tick xác nhận, ...) được chuyển hướng về đúng tab và tài khoản vừa dùng, báo lỗi ngay trên trang (khung đỏ "Chưa lưu được" ở đầu trang; riêng tra số mẹ thì ngay trong mục Mẹ làm phó nhóm, giữ nguyên số đã gõ). Làm trong `ErrorAdvice` (tab suy ra từ địa chỉ form vì app đặt Referrer-Policy no-referrer). Thao tác ngoài danh sách đã biết vẫn dùng trang lỗi chung, trang này giờ có nút "Quay lại trang vừa làm" khi biết trang cũ. Mã trạng thái HTTP của các lần lỗi này đổi từ 400 sang 302; kiểm tra lại các test đã cập nhật.

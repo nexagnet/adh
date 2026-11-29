@@ -2,7 +2,7 @@
     <h2>Mẹ làm phó nhóm</h2>
     <p class="hint">Nhập số điện thoại để xem tên và ảnh đại diện trên Zalo, rồi xác nhận đúng người.
         Số điện thoại không được lưu. Mẹ cần cho phép tìm bằng số điện thoại và kết bạn tài khoản phụ với mẹ trên Zalo nếu chưa kết bạn.</p>
-    <div class="notice" th:if="${deputyMsg}" th:classappend="${deputyStatus == 'FOUND'} ? 'ok' : (${deputyStatus == 'STOPPED'} ? 'bad')"
+    <div class="notice" th:if="${deputyMsg}" th:classappend="${deputyStatus == 'FOUND'} ? 'ok' : (${deputyStatus == 'STOPPED' or deputyStatus == 'ERROR'} ? 'bad')"
          th:text="${deputyMsg}" role="status">Đã tìm thấy.</div>
     <div class="person" th:if="${deputyCurrent.person != null}">
         <img class="avatar" th:if="${deputyCurrent.person.avatar != null}" th:src="${deputyCurrent.person.avatar}" alt="Ảnh đại diện của mẹ" width="64" height="64">
@@ -33,7 +33,7 @@
         <form th:action="@{/zalo/deputy/cancel(account=${account})}" method="post"><button type="submit" class="btn secondary sm">Không phải</button></form>
     </div>
     <form class="inline" th:action="@{/zalo/deputy/lookup(account=${account})}" method="post" autocomplete="off">
-        <input type="tel" name="phone" inputmode="tel" maxlength="20" placeholder="Số điện thoại của mẹ" aria-label="Số điện thoại của mẹ" required>
+        <input type="tel" name="phone" inputmode="tel" maxlength="20" placeholder="Số điện thoại của mẹ" aria-label="Số điện thoại của mẹ" th:value="${deputyPhone}" required>
         <button type="submit" class="btn secondary">Tra tên và ảnh</button>
     </form>
 
