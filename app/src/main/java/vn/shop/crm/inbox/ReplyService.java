@@ -99,7 +99,9 @@ public class ReplyService {
         AI_LOI("Chưa nhờ được AI đọc tin này"),
         AI_SAI_KHUON("AI trả lời không đúng khuôn"),
         QUA_HAN("Quá 23 giờ chưa gửi được nên không trả lời tự động được nữa"),
-        GUI_LOI("Gửi tin trả lời không được");
+        GUI_LOI("Gửi tin trả lời không được"),
+        /** Tin có thể đã tới khách (sập hoặc hết giờ giữa chừng): không gửi lại, người thật xem Zalo trước khi trả lời. */
+        GUI_CHUA_RO("Chưa rõ tin trả lời đã tới khách chưa");
 
         private final String label;
 
@@ -536,13 +538,21 @@ public class ReplyService {
                 .param("id", id).param("acct", ZaloAccountContext.current()).update();
     }
 
-    /** Không gửi được (hoặc không rõ đã gửi chưa): KHÔNG tự gửi lại, chuyển người thật kèm mã lỗi. */
+    /** Chắc chắn chưa gửi được tin: KHÔNG tự gửi lại, chuyển người thật kèm mã lỗi. */
     public void failed(long id, String code) {
+        failed(id, code, false);
+    }
+
+    /**
+     * Không gửi được. {@code maybeSent = true} khi không biết tin đã tới khách chưa (sập, hết giờ, lỗi lạ): việc ghi
+     * rõ "chưa rõ" để người thật xem Zalo trước khi trả lời, tránh trả lời trùng. Hệ thống không bao giờ tự gửi lại.
+     */
+    public void failed(long id, String code, boolean maybeSent) {
         jdbc.sql("""
                         UPDATE reply_draft SET state = 'HANDOFF', reason = :r, detail = :d, updated_at = now()
                         WHERE id = :id AND state = 'SENDING' AND account_id = :acct""")
-                .param("r", Reason.GUI_LOI.name()).param("d", code, java.sql.Types.VARCHAR).param("id", id)
-                .param("acct", ZaloAccountContext.current()).update();
+                .param("r", (maybeSent ? Reason.GUI_CHUA_RO : Reason.GUI_LOI).name()).param("d", code, java.sql.Types.VARCHAR)
+                .param("id", id).param("acct", ZaloAccountContext.current()).update();
     }
 
     /** Chuyển hàng chờ quá hạn và lần gửi bị gián đoạn cho người thật xử lý. */
@@ -556,7 +566,7 @@ public class ReplyService {
                             updated_at = now()
                         WHERE account_id = :acct AND state = 'SENDING'
                           AND updated_at <= now() - make_interval(mins => :m)""")
-                .param("r", Reason.GUI_LOI.name()).param("m", SENDING_TIMEOUT_MINUTES)
+                .param("r", Reason.GUI_CHUA_RO.name()).param("m", SENDING_TIMEOUT_MINUTES)
                 .param("acct", ZaloAccountContext.current()).update();
     }
 
