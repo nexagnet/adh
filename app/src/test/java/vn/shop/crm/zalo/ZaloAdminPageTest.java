@@ -280,10 +280,10 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     @Test
     void canhBaoDungHienTrenTongQuanVaLoHomNay() throws Exception {
         cfg.setMode(ZaloMode.CONFIRM, false, "mẹ");
-        mvc.perform(get("/").with(owner())).andExpect(content().string(not(containsString("Bộ nối Zalo đã DỪNG"))));
+        mvc.perform(get("/").with(owner())).andExpect(content().string(not(containsString("Hệ thống Zalo đang dừng"))));
         cfg.trip("DUNG_TAY", "mẹ");
-        mvc.perform(get("/").with(owner())).andExpect(content().string(containsString("Bộ nối Zalo đã DỪNG")));
-        mvc.perform(get("/today").with(owner())).andExpect(content().string(containsString("Bộ nối Zalo đã DỪNG")));
+        mvc.perform(get("/").with(owner())).andExpect(content().string(containsString("Hệ thống Zalo đang dừng")));
+        mvc.perform(get("/today").with(owner())).andExpect(content().string(containsString("Hệ thống Zalo đang dừng")));
     }
 
     @Test

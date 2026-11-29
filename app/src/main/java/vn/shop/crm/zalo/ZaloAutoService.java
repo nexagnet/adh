@@ -986,7 +986,10 @@ public class ZaloAutoService {
     }
 
     /** Một dòng cảnh báo cho trang Tổng quan và Lô nhắn hôm nay. */
-    public record Alert(String level, String text) {
+    public record Alert(String level, String text, Long sharedHaltSource) {
+        public Alert(String level, String text) {
+            this(level, text, null);
+        }
     }
 
     /**
@@ -998,14 +1001,14 @@ public class ZaloAutoService {
             return java.util.Optional.empty();
         }
         if (cfg.tripped()) {
-            return java.util.Optional.of(new Alert("bad", "Bộ nối Zalo đã DỪNG"));
+            return java.util.Optional.of(new Alert("bad", "Hệ thống Zalo đang dừng vì: " + new ZaloLabels().reason(cfg.trippedReason()), cfg.sharedHaltSource()));
         }
         ZaloGateway.Status st = lastBridgeStatus();
         if (st != null && st.state() == ZaloGateway.State.LOGIN_REQUIRED) {
             return java.util.Optional.of(new Alert("bad", "Phiên Zalo của tài khoản phụ hết hạn, cần quét mã QR lại"));
         }
         if (st != null && st.state() == ZaloGateway.State.UNREACHABLE) {
-            return java.util.Optional.of(new Alert("warn", "Không gọi được tới cầu nối Zalo"));
+            return java.util.Optional.of(new Alert("warn", "Chưa nối được tới Zalo của tài khoản phụ. Hệ thống sẽ tự thử lại; nếu quá 15 phút vẫn vậy, báo cho người quản máy chủ"));
         }
         long n = attentionCount();
         if (n > 0) {
