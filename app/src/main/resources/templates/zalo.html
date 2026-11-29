@@ -13,6 +13,7 @@
 
     <div th:if="${tab != 'thu'}"><div th:replace="~{fragments :: testModeAlert}"></div></div>
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
+    <div class="notice bad" role="alert" th:if="${flashError}"><strong>Chưa lưu được.</strong> <span th:text="${flashError}">Thông báo lỗi.</span> Nội dung trang vẫn như cũ, bạn sửa rồi thử lại.</div>
 
     <nav class="tabs" aria-label="Chọn tài khoản Zalo phụ" th:if="${multi}">
         <a th:each="a : ${accounts}" th:href="@{/zalo(account=${a.id}, tab=${tab})}"

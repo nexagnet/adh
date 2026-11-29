@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Trang quản trị "Zalo tài khoản phụ" (D16, bộ nối GIẢ): chỉ admin, QR không lọt ra ngoài, nấc/hạn mức/dừng/mở lại. */
@@ -163,8 +164,8 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
                 .andExpect(status().is3xxRedirection());
         assertThat(cfg.chosenMode()).isEqualTo(ZaloMode.CONFIRM);
         mvc.perform(post("/zalo/mode").with(owner()).with(csrf()).param("mode", "AUTO"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("tick xác nhận")));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=nhom"))
+                .andExpect(flash().attribute("flashError", containsString("tick xác nhận")));
         assertThat(cfg.chosenMode()).isEqualTo(ZaloMode.CONFIRM);
         mvc.perform(post("/zalo/mode").with(owner()).with(csrf()).param("mode", "AUTO").param("confirmedTested", "true"))
                 .andExpect(status().is3xxRedirection());
@@ -174,7 +175,8 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     @Test
     void hanMucKhongVuotTranCung() throws Exception {
         mvc.perform(post("/zalo/limits").with(owner()).with(csrf()).param("daily", "301").param("hourly", "5").param("gap", "2"))
-                .andExpect(status().isBadRequest()).andExpect(content().string(containsString("từ 1 đến 300")));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=gioi-han"))
+                .andExpect(flash().attribute("flashError", containsString("từ 1 đến 300")));
         mvc.perform(post("/zalo/limits").with(owner()).with(csrf()).param("daily", "40").param("hourly", "4").param("gap", "3"))
                 .andExpect(status().is3xxRedirection());
         assertThat(cfg.limits()).isEqualTo(new ZaloAutoSettings.Limits(40, 4, 3));
@@ -183,7 +185,7 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     @Test
     void hanMucLoiMoiKetBanKhongVuotTranCungVaDatKhongLaTat() throws Exception {
         mvc.perform(post("/zalo/messages/friend-limit").with(owner()).with(csrf()).param("daily", "51"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=gioi-han"));
         mvc.perform(post("/zalo/messages/friend-limit").with(owner()).with(csrf()).param("daily", "7"))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get("/zalo").param("tab", "gioi-han").with(owner())).andExpect(status().isOk()).andExpect(content().string(containsString("tự gửi lời mời kết bạn")));
@@ -204,8 +206,8 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
 
     @Test
     void soNgayThuHoiLoiMoiChinhDuocVaKhongVuotKhoang() throws Exception {
-        mvc.perform(post("/zalo/messages/friend-withdraw").with(owner()).with(csrf()).param("days", "91")).andExpect(status().isBadRequest());
-        mvc.perform(post("/zalo/messages/friend-withdraw").with(owner()).with(csrf()).param("days", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(post("/zalo/messages/friend-withdraw").with(owner()).with(csrf()).param("days", "91")).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
+        mvc.perform(post("/zalo/messages/friend-withdraw").with(owner()).with(csrf()).param("days", "-1")).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
         mvc.perform(post("/zalo/messages/friend-withdraw").with(owner()).with(csrf()).param("days", "5")).andExpect(status().is3xxRedirection());
         assertThat(messages.friendWithdrawDays()).isEqualTo(5);
         mvc.perform(get("/zalo").param("tab", "gioi-han").with(owner())).andExpect(status().isOk())
@@ -236,6 +238,20 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     }
 
     @Test
+    void loiNhapLieuQuayVeDungTrangVaGiuNoiDungDaGo() throws Exception {
+        var flash = mvc.perform(post("/zalo/deputy/lookup").param("phone", "abc").param("account", "1").with(owner()).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=nhom&account=1#pho-nhom")).andReturn().getFlashMap();
+        mvc.perform(get("/zalo").param("tab", "nhom").flashAttrs(flash).with(owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Số điện thoại chưa đúng")))
+                .andExpect(content().string(containsString("value=\"abc\"")));
+        var limitFlash = mvc.perform(post("/zalo/limits").with(owner()).with(csrf()).param("daily", "301").param("hourly", "5").param("gap", "2"))
+                .andReturn().getFlashMap();
+        mvc.perform(get("/zalo").param("tab", "gioi-han").flashAttrs(limitFlash).with(owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa lưu được.")))
+                .andExpect(content().string(containsString("từ 1 đến 300")));
+    }
+
+    @Test
     void cauDaoDungVoiMaLoiLaHienMaVaViecCanLam() throws Exception {
         cfg.setMode(ZaloMode.CONFIRM, false, "người thật");
         cfg.trip("SYSTEM_ERROR:Z216", "system");
@@ -252,8 +268,9 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     void moLaiSauLyDoNghiemTrongPhaiTickXacNhan() throws Exception {
         cfg.setMode(ZaloMode.CONFIRM, false, "mẹ");
         cfg.trip("RESTRICTED", "system");
-        mvc.perform(post("/zalo/reopen").with(owner()).with(csrf())).andExpect(status().isBadRequest())
-                .andExpect(content().string(containsString("tick")));
+        mvc.perform(post("/zalo/reopen").with(owner()).with(csrf())).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/zalo?tab=tinh-trang"))
+                .andExpect(flash().attribute("flashError", containsString("tick")));
         assertThat(cfg.tripped()).isTrue();
         assertThat(fake.resumes).isZero();
         mvc.perform(post("/zalo/reopen").with(owner()).with(csrf()).param("checked", "true")).andExpect(status().is3xxRedirection());
@@ -327,9 +344,9 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/group-mode").param("mode", "CONFIRM").with(owner()).with(csrf()))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(post("/zalo/group-mode").param("mode", "AUTO").with(owner()).with(csrf())) // thiếu tick đã thử tay
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/zalo/group-proposals/999/approve").with(owner()).with(csrf())).andExpect(status().isBadRequest());
-        mvc.perform(post("/zalo/group-proposals/999/deputy-retry").with(owner()).with(csrf())).andExpect(status().isBadRequest());
+                .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
+        mvc.perform(post("/zalo/group-proposals/999/approve").with(owner()).with(csrf())).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
+        mvc.perform(post("/zalo/group-proposals/999/deputy-retry").with(owner()).with(csrf())).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
     }
 
     @Test
@@ -342,7 +359,10 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/deputy/lookup").param("phone", "0912345678")).andExpect(status().isForbidden()); // thiếu CSRF
         mvc.perform(post("/zalo/deputy/confirm").with(staff).with(csrf())).andExpect(status().isForbidden());
         assertThat(fake.finds).isEmpty();
-        mvc.perform(post("/zalo/deputy/lookup").param("phone", "abc").with(owner()).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(post("/zalo/deputy/lookup").param("phone", "abc").with(owner()).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=nhom#pho-nhom"))
+                .andExpect(flash().attribute("deputyMsg", containsString("Số điện thoại chưa đúng")))
+                .andExpect(flash().attribute("deputyPhone", "abc"));
         var flash = mvc.perform(post("/zalo/deputy/lookup").param("phone", "0912345678").with(owner()).with(csrf()))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=nhom#pho-nhom")).andReturn().getFlashMap();
         String html = mvc.perform(get("/zalo").param("tab", "nhom").flashAttrs(flash).with(owner())).andExpect(status().isOk())

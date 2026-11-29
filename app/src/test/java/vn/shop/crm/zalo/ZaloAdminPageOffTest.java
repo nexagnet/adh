@@ -17,6 +17,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Mặc định (bộ nối TẮT): không ai thấy mục Zalo ở menu, trang chỉ báo "đang tắt", mọi thao tác bị từ chối. */
@@ -49,8 +50,8 @@ class ZaloAdminPageOffTest extends AbstractPostgresTest {
     void moiThaoTacBiTuChoiKhiChuaBat() throws Exception {
         var owner = user("admin").roles("OWNER");
         for (String path : new String[]{"/zalo/stop", "/zalo/reopen", "/zalo/logout", "/zalo/login/start"}) {
-            mvc.perform(post(path).with(owner).with(csrf())).andExpect(status().isBadRequest())
-                    .andExpect(content().string(containsString("APP_ZALO_AUTO_ENABLED")));
+            mvc.perform(post(path).with(owner).with(csrf())).andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("flashError", containsString("APP_ZALO_AUTO_ENABLED")));
         }
         mvc.perform(get("/zalo/login").with(owner)).andExpect(status().isBadRequest());
         assertThat(cfg.tripped()).isFalse();

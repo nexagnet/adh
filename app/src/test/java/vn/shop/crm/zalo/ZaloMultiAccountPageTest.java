@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** D23, PR 7: trang Zalo chọn tài khoản để xem và chỉnh; nút bấm áp dụng cho tài khoản đang chọn; trần tổng; tạm ngưng tài khoản thêm. */
@@ -141,7 +142,8 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/deputy/reconcile/switch?account=2").param("on", "false")
                         .with(owner())).andExpect(status().isForbidden());
         mvc.perform(post("/zalo/deputy/reconcile/switch").param("on", "false")
-                        .with(owner()).with(csrf())).andExpect(status().isBadRequest());
+                        .with(owner()).with(csrf())).andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("deputyMsg"));
         mvc.perform(post("/zalo/deputy/reconcile/switch?account=2").param("on", "false")
                         .with(owner()).with(csrf())).andExpect(redirectedUrl("/zalo?tab=nhom&account=2#pho-nhom"));
     }
@@ -186,7 +188,7 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
         for (String query : new String[]{"", "?account=7", "?account=abc", "?account=1&account=2"}) {
             mvc.perform(post("/zalo/messages/limits" + query).with(owner()).with(csrf()).session(session)
                             .param("daily", "5").param("gap", "150"))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
         }
         assertThat(jdbc.sql("SELECT count(*) FROM app_setting WHERE key IN ('zalo.msg.daily', 'acct2.zalo.msg.daily')")
                 .query(Long.class).single()).isZero();
@@ -252,7 +254,7 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/accounts/2/enabled").with(owner()).with(csrf()).param("on", "true")).andExpect(status().is3xxRedirection());
         assertThat(registry.active()).containsExactly(1L, 2L);
         // tài khoản 1 không tạm ngưng được
-        mvc.perform(post("/zalo/accounts/1/enabled").with(owner()).with(csrf()).param("on", "false")).andExpect(status().is4xxClientError());
+        mvc.perform(post("/zalo/accounts/1/enabled").with(owner()).with(csrf()).param("on", "false")).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashError"));
         assertThat(registry.active()).contains(1L);
     }
 
