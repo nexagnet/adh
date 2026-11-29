@@ -283,7 +283,6 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
         mvc.perform(get("/").with(owner())).andExpect(content().string(not(containsString("Hệ thống Zalo đang dừng"))));
         cfg.trip("DUNG_TAY", "mẹ");
         mvc.perform(get("/").with(owner())).andExpect(content().string(containsString("Hệ thống Zalo đang dừng")));
-        mvc.perform(get("/today").with(owner())).andExpect(content().string(containsString("Hệ thống Zalo đang dừng")));
     }
 
     @Test
@@ -291,7 +290,7 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
         mvc.perform(get("/groups").with(owner())).andExpect(content().string(containsString("Zalo tài khoản phụ")));
         int before = fake.statusCalls;
         mvc.perform(get("/").with(owner())).andExpect(status().isOk());
-        mvc.perform(get("/today").with(owner())).andExpect(status().isOk());
+        mvc.perform(get("/campaigns").with(owner())).andExpect(status().isOk());
         assertThat(fake.statusCalls).isEqualTo(before);
     }
 

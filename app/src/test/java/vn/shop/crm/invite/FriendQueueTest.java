@@ -228,20 +228,6 @@ class FriendQueueTest extends AbstractPostgresTest {
     }
 
     @Test
-    void trangChienDichCoONhonChonNhomVaNhanDuocNhomChon() throws Exception {
-        sent(1);
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        mvc.perform(get("/campaigns/" + campaign).with(user("admin").roles("ADMIN")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("name=\"groupId\"")))
-                .andExpect(content().string(containsString("Nhóm Bắc 2")));
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv(1) + "/joined").param("groupId", String.valueOf(bacTwo))
-                        .with(user("admin").roles("ADMIN")).with(csrf()))
-                .andExpect(status().is3xxRedirection());
-        assertThat(groupOf(1)).isEqualTo(bacTwo);
-    }
-
-    @Test
     void fileXuatGuiTayCoCotKhuVucVaNhomGoiY() {
         String province = jdbc.sql("SELECT province FROM customer WHERE phone = '+84900000001'").query(String.class).single();
         assertThat(invites.areaLabel(province)).isEqualTo("Hà Nội");
@@ -375,7 +361,7 @@ class FriendQueueTest extends AbstractPostgresTest {
     // ---------- giao diện ----------
 
     @Test
-    void trangChoVaoNhomTongQuanVaThanhBenHienViecVaGhiNhanQuaWeb() throws Exception {
+    void tongQuanHienViecChoVaoNhomVaGhiNhanKhachRoiNhomQuaWeb() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var owner = user("admin").roles("OWNER");
         sent(1);
@@ -384,40 +370,15 @@ class FriendQueueTest extends AbstractPostgresTest {
         invites.markFriended(inv(4));
         jdbc.sql("UPDATE invitation SET friended_at = now() - interval '3 days' WHERE id = :id").param("id", inv(1)).update();
 
-        mvc.perform(get("/friends").with(owner))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Chờ vào nhóm")))
-                .andExpect(content().string(containsString("Quá hạn thêm vào nhóm")))
-                .andExpect(content().string(containsString("Chờ nhóm")))
-                .andExpect(content().string(containsString("Đã giữ chỗ đến")));
         mvc.perform(get("/").with(owner))
                 .andExpect(content().string(containsString("khách đã kết bạn đang chờ thêm vào nhóm")))
                 .andExpect(content().string(containsString("chưa có nhóm hợp khu vực")));
 
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv(1) + "/joined").param("back", "friends")
-                        .with(csrf()).with(owner))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/friends"));
+        invites.markJoined(inv(1));
         mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv(1) + "/left").with(csrf()).with(owner))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campaigns/" + campaign));
         assertThat(row(1).leftAt()).isNotNull();
         mvc.perform(get("/campaigns/" + campaign).with(owner))
                 .andExpect(content().string(containsString("Đã rời nhóm")));
-    }
-
-    @Test
-    void nutGopVaFlashGoiYNhomTrenTrangChienDich() throws Exception {
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        var owner = user("admin").roles("OWNER");
-        sent(1);
-        sent(2);
-        mvc.perform(get("/campaigns/" + campaign).with(owner))
-                .andExpect(content().string(containsString("Đã kết bạn và đã vào nhóm")));
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv(1) + "/friended").with(csrf()).with(owner))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
-                        .attribute("flash", containsString("Nhóm Bắc 1")));
-        mvc.perform(post("/campaigns/" + campaign + "/invitations/" + inv(2) + "/friended-joined").with(csrf()).with(owner))
-                .andExpect(status().is3xxRedirection());
-        assertThat(statusOf(2)).isEqualTo("JOINED");
     }
 }

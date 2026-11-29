@@ -395,38 +395,7 @@ public class CampaignController {
         }
     }
 
-    /** Đánh dấu tay các bước của đường nhắn bằng tài khoản Zalo phụ: đã kết bạn, đã vào nhóm, khách từ chối. */
-    @PostMapping("/campaigns/{id}/invitations/{invitationId}/friended")
-    public String friended(@PathVariable long id, @PathVariable long invitationId,
-                           @RequestParam(required = false) String back, RedirectAttributes redirect) {
-        var result = invites.markFriended(invitationId);
-        redirect.addFlashAttribute("flash", result.reserved()
-                ? "Đã ghi: khách đồng ý kết bạn. Nên thêm khách vào nhóm \"" + result.groupName() + "\" (đã giữ chỗ "
-                + invites.reserveHours() + " giờ), hoặc gửi link nhóm cho khách tự bấm."
-                : "Đã ghi: khách đồng ý kết bạn. Chưa có nhóm Zalo hợp khu vực của khách, đã ghi \"chờ nhóm\". "
-                + "Mở nhóm ở mục Nhóm Zalo thì khách này hiện thành việc cần thêm vào nhóm.");
-        return redirectTo(id, back);
-    }
-
-    /** Một lần bấm cho trường hợp đã thêm khách vào nhóm ngay trong lúc làm (R5). */
-    @PostMapping("/campaigns/{id}/invitations/{invitationId}/friended-joined")
-    public String friendedJoined(@PathVariable long id, @PathVariable long invitationId,
-                                 @RequestParam(required = false) Long groupId,
-                                 @RequestParam(required = false) String back, RedirectAttributes redirect) {
-        invites.markFriendedAndJoined(invitationId, groupId);
-        redirect.addFlashAttribute("flash", "Đã ghi: khách đã kết bạn và đã được thêm vào nhóm. Số khách thật của nhóm tăng thêm 1.");
-        return redirectTo(id, back);
-    }
-
-    @PostMapping("/campaigns/{id}/invitations/{invitationId}/joined")
-    public String joined(@PathVariable long id, @PathVariable long invitationId,
-                         @RequestParam(required = false) Long groupId,
-                         @RequestParam(required = false) String back, RedirectAttributes redirect) {
-        invites.markJoined(invitationId, groupId);
-        redirect.addFlashAttribute("flash", "Đã ghi: khách đã được thêm vào nhóm. Số khách thật của nhóm tăng thêm 1.");
-        return redirectTo(id, back);
-    }
-
+    /** Ghi tay hai việc hệ thống không tự biết được: khách đã rời nhóm và khách từ chối (kể cả khi khách báo qua điện thoại). */
     /** Khách đã ra khỏi nhóm: số khách thật của nhóm giảm 1 (R8). */
     @PostMapping("/campaigns/{id}/invitations/{invitationId}/left")
     public String left(@PathVariable long id, @PathVariable long invitationId,
@@ -436,9 +405,8 @@ public class CampaignController {
         return redirectTo(id, back);
     }
 
-    /** Từ trang "Chờ vào nhóm" thì quay lại trang đó, không đưa mẹ sang trang chiến dịch. */
     private static String redirectTo(long campaignId, String back) {
-        return "friends".equals(back) ? "redirect:/friends" : "redirect:/campaigns/" + campaignId;
+        return "redirect:/campaigns/" + campaignId;
     }
 
     @PostMapping("/campaigns/{id}/invitations/{invitationId}/declined")
