@@ -83,6 +83,11 @@ up_with() { # $1 = thẻ. Chỉ kéo ảnh và tạo lại dịch vụ của d�
     ADH_TAG="$1" dc up -d
 }
 
+archive_logs() { # lưu log container ra tệp TRƯỚC khi tạo lại (log cũ mất theo container); không bao giờ làm hỏng việc deploy
+    [ -x "$HERE/log-archive.sh" ] || return 0
+    "$HERE/log-archive.sh" >/dev/null 2>&1 || echo "Cảnh báo: chưa lưu được log trước khi cập nhật (bỏ qua, cập nhật vẫn tiếp tục)." >&2
+}
+
 latest_main_tag() {
     git -C "$HERE" ls-remote https://github.com/nexagnet/adh.git refs/heads/main | cut -f1
 }
@@ -116,6 +121,7 @@ deploy)
     if [ -n "$($SUDO docker ps -q --filter label=com.docker.compose.project=adh --filter label=com.docker.compose.service=postgres)" ]; then
         echo "Sao lưu trước khi cập nhật..."; ./backup.sh
     fi
+    archive_logs
     echo "Triển khai thẻ $tag"
     up_with "$tag"
     if wait_healthy; then
@@ -140,6 +146,7 @@ rollback)
     fi
     [ -f "$PREV" ] || { echo "LỖI: chưa có thẻ trước đó" >&2; exit 1; }
     tag="$(cat "$PREV")"; cur="$(cat "$CUR" 2>/dev/null || true)"
+    archive_logs
     up_with "$tag"
     wait_healthy || { echo "LỖI: thẻ $tag không khỏe" >&2; exit 1; }
     echo "$tag" > "$CUR"; [ -n "$cur" ] && echo "$cur" > "$PREV"

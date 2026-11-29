@@ -6,6 +6,13 @@
 #  - Cầu nối thứ hai Ở MÁY CHỦ KHÁC (docker-compose.bridge-only.yml): COMPOSE_PROFILES=zalo-auto và đặt ZALO_BRIDGE_2_URL=http://<địa-chỉ-đường-hầm>:3100.
 # Cầu nối thứ hai có thư mục phiên, khóa chung và khóa mã hóa phiên RIÊNG; mỗi tài khoản là SIM chính chủ, người thật quét QR.
 # Cố ý KHÔNG đặt proxy, IP, dấu vân tay hay userAgent riêng cho cầu nối này (luật D23: không làm gì để Zalo không liên kết các tài khoản).
+x-logging: &adh-logging
+  # Xoay vòng log của Docker để không đầy ổ đĩa; bản lưu lâu dài do infra/log-archive.sh chép ra tệp (log mất khi container bị tạo lại).
+  driver: json-file
+  options:
+    max-size: ${ADH_LOG_MAX_SIZE:-20m}
+    max-file: "${ADH_LOG_MAX_FILE:-5}"
+
 services:
   app:
     environment:
@@ -38,6 +45,7 @@ services:
       - zalo-bridge-2-data:/data
     networks: [zalo]
     mem_limit: 160m
+    logging: *adh-logging
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
