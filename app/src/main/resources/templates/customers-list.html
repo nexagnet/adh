@@ -148,7 +148,7 @@
             </thead>
             <tbody>
             <tr th:each="c : ${page.items}">
-                <td th:each="col : ${columns}" th:switch="${col.key}" th:classappend="${col.key == 'purchases'} ? 'num'">
+                <td th:each="col : ${columns}" th:switch="${col.key}" th:classappend="${col.key == 'purchases'} ? 'num'" th:attr="data-col=${col.key}">
                     <th:block th:case="'phone'" th:with="delivery=${latestZalo[c.id]}">
                         <a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.displayPhone()}">0912 345 678</a>
                         <span class="sub-line" th:if="${delivery != null}">

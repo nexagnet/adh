@@ -686,6 +686,17 @@ details.notice > summary::marker { color: var(--warn); }
     table.grid tbody td[colspan] { border: 0; }
     table.grid tbody td[colspan]::before { content: none; }
 
+    /* Thẻ khách gọn (29/11): số điện thoại, tên, địa chỉ mỗi thứ một dòng; thông tin còn lại xếp ngang, tự xuống dòng.
+       Hàng nút sắp xếp cuộn ngang trên một dòng thay vì chiếm năm dòng. */
+    table.grid thead tr:first-child { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.grid thead th { flex: none; white-space: nowrap; }
+    table.grid tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 10px 14px; margin-bottom: 10px; }
+    table.grid tbody td { padding: 0; border-bottom: 0; font-size: 15px; }
+    table.grid tbody td[data-label]::before { content: attr(data-label) ":"; display: inline; margin: 0 4px 0 0; font-size: 14px; }
+    table.grid tbody td[data-col=phone], table.grid tbody td[data-col=name], table.grid tbody td[data-col=address] { flex-basis: 100%; }
+    table.grid tbody td[data-col=phone] { font-size: 17px; font-weight: 600; }
+    table.grid tbody td[data-col=phone]::before, table.grid tbody td[data-col=name]::before { content: none; }
+
     /* Bảng từ 4 cột: mỗi dòng thành một thẻ, tên cột hiện trên giá trị (responsive-tables.js gắn data-label cho từng ô theo tiêu đề cột) */
     .table-wrap { overflow: visible; }
     .table-wrap:has(> table.grid) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -700,6 +711,13 @@ details.notice > summary::marker { color: var(--warn); }
     table.stack-m tr.editrow > td { display: block; border: 0; padding: 12px 0; }
     table.stack-m td:last-child, table.stack-m tr:last-child > td:last-child { border-bottom: 0; }
     table.stack-m td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; color: var(--muted); font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+    /* Thẻ gọn (29/11, Danh sách mời): hai ô đầu mỗi ô một dòng, các ô sau xếp ngang; nhãn nằm cùng dòng với giá trị. */
+    table.stack-m.compact-m tr:not(:has(> th)) { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 14px; margin-bottom: 10px; }
+    table.stack-m.compact-m td { padding: 0; border-bottom: 0; font-size: 15px; }
+    table.stack-m.compact-m td:nth-child(-n+2) { flex-basis: 100%; }
+    table.stack-m.compact-m td:first-child { font-size: 17px; font-weight: 600; }
+    table.stack-m.compact-m td:nth-child(-n+2)::before { content: none !important; }
+    table.stack-m.compact-m td[data-label]:not([data-label=""]):nth-child(n+3)::before { display: inline; margin: 0 4px 0 0; font-size: 14px; content: attr(data-label) ":"; }
     table.stack-m td.num { text-align: left; }
     table.stack-m td:empty { display: none; }
     table.stack-m td input, table.stack-m td select { max-width: none; width: 100%; }
