@@ -64,7 +64,7 @@ public class ZaloReplySender implements ZaloTickHook {
             d = messages.sendReply(r.id(), r.uid(), r.text(), () -> replies.confirmedForSend(r.id()));
         } catch (RuntimeException e) {
             log.warn("Gửi tin trả lời báo lỗi: {}", e.getClass().getSimpleName());
-            replies.failed(r.id(), "LOI_HE_THONG"); // không biết đã gửi chưa: không tự gửi lại
+            replies.failed(r.id(), "LOI_HE_THONG", true); // không biết đã gửi chưa: không tự gửi lại, ghi "chưa rõ"
             return true;
         }
         switch (d.status()) {
@@ -74,10 +74,15 @@ public class ZaloReplySender implements ZaloTickHook {
                     replies.restore(r.id()); // chưa chạm Zalo: thử lại nhịp sau
                     return false;
                 }
-                replies.failed(r.id(), d.code());
+                replies.failed(r.id(), d.code(), maybeSent(d));
             }
-            default -> replies.failed(r.id(), d.code() == null ? d.status().name() : d.code());
+            default -> replies.failed(r.id(), d.code() == null ? d.status().name() : d.code(), maybeSent(d));
         }
         return true;
+    }
+
+    /** Tin có thể đã tới khách: không phải chắc chắn chưa gửi, và không phải Zalo báo rõ lỗi riêng người này. */
+    private static boolean maybeSent(Delivery d) {
+        return !d.certainlyNotSent() && d.status() != ZaloMessageService.Status.PERSON_ERROR;
     }
 }

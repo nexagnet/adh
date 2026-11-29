@@ -88,10 +88,12 @@
             trên Zalo thật, rồi bấm "Đã xử lý". Khách nhắn thêm thì tin được ghi tiếp vào cùng việc.</p>
         <div class="job" th:each="r : ${replyHandoffs}">
             <div class="meta">
-                <span class="badge bad" th:text="${r.reason.label()}">Khách muốn mua hàng</span>
+                <span class="badge" th:classappend="${r.reason.name() == 'GUI_CHUA_RO'} ? 'warn' : 'bad'" th:text="${r.reason.label()}">Khách muốn mua hàng</span>
                 <span><a th:href="@{/customers/{id}(id=${r.customerId})}" th:text="${r.customerName}">Khách</a>
                     · <span th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}">21/11 09:12</span></span>
             </div>
+            <p class="notice warn" th:if="${r.reason.name() == 'GUI_CHUA_RO'}">Hệ thống không biết câu trả lời của trợ lý đã tới khách chưa, và sẽ không gửi lại.
+                Mở Zalo xem khách đã nhận câu trả lời chưa rồi mới trả lời, để khỏi gửi trùng.</p>
             <div class="what" th:if="${r.inbound != null}" th:text="'“' + ${r.inbound} + '”'">“Cho mình hỏi giá pin”</div>
             <div class="actions">
                 <form th:action="@{/handoffs/replies/{id}/done(id=${r.id})}" method="post">

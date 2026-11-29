@@ -424,6 +424,31 @@ class ReplyTest extends AbstractPostgresTest {
     }
 
     @Test
+    void khongRoTinDaToiKhachThiGhiChuaRoVaKhongTuGuiLai() {
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        freshInbound();
+        fake.willReturnMessage(Sent.of(Result.SYSTEM_ERROR, "TIMEOUT", false)); // hết giờ chờ: không biết tin đã đi chưa
+        assertThat(sender.step()).isTrue();
+        assertThat(one("state")).isEqualTo("HANDOFF");
+        assertThat(one("reason")).isEqualTo("GUI_CHUA_RO");
+        assertThat(one("detail")).isNotBlank();
+        clock.advance(java.time.Duration.ofMinutes(10));
+        assertThat(sender.step()).isFalse();
+        assertThat(fake.messages).hasSize(1);
+    }
+
+    @Test
+    void zaloBaoLoiRiengNguoiThiVanLaGuiLoiRoRang() {
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        freshInbound();
+        fake.willReturnMessage(Sent.of(Result.PERSON_ERROR, "Z114", false)); // Zalo báo rõ không gửi được cho người này
+        assertThat(sender.step()).isTrue();
+        assertThat(one("reason")).isEqualTo("GUI_LOI");
+    }
+
+    @Test
     void huyCauTraLoiDangChoKhiKhachXinDung() {
         autoOn();
         says("Vào nhóm có mất phí không");
@@ -462,6 +487,7 @@ class ReplyTest extends AbstractPostgresTest {
         sender.tick();
         says("Vào nhóm có mất phí không");
         assertThat(one("state")).isEqualTo("HANDOFF");
+        assertThat(one("reason")).isEqualTo("GUI_CHUA_RO");
         assertThat(one("detail")).isEqualTo("INTERRUPTED");
         assertThat(fake.messages).isEmpty();
     }
