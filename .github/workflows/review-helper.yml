@@ -3,9 +3,10 @@ name: review-helper
 # Hai việc nhỏ bổ trợ cho Claude Action review (nexagnet-claude-reviewer.yml). Không gộp, không duyệt PR.
 #  1) Khi PR nháp được bấm "Ready for review": chạy lại CI của đúng commit đó, để Claude Action
 #     (chạy sau CI) xem PR. Cổng của nó bỏ qua PR nháp và bấm Ready không tự chạy lại CI.
-#  2) PR sửa các đường mà cổng của Claude Action chặn (.github, .claude, infra, deploy, CLAUDE.md,
-#     .env): ghi một bình luận báo "cần người xem tay", vì Claude Action sẽ không đưa ra nhận xét.
-# Danh sách đường chặn lấy đúng theo cổng trong nexagnet/.github (claude-reviewer.yml, bước PROTECTED_PATHS).
+#  2) PR sửa các đường nhạy cảm (.github, .claude, infra, deploy, CLAUDE.md, .env...): ghi một bình luận
+#     báo "cần người xem tay". Claude Action (allow_protected_paths) vẫn review .github, infra, deploy,
+#     CLAUDE.md nhưng chỉ để tham khảo; còn .claude, tools/autopilot, .mcp.json, .env thì cổng chặn hẳn.
+# Danh sách đường lấy đúng theo cổng trong nexagnet/.github (claude-reviewer.yml, bước PROTECTED_PATHS).
 
 on:
   pull_request:
@@ -54,7 +55,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Báo cần người xem tay khi PR đụng đường Claude Action không xem
+      - name: Báo cần người xem tay khi PR đụng đường nhạy cảm
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -64,7 +65,9 @@ jobs:
           marker='<!-- adh-needs-human-review -->'
           bt=$'\x60'
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
-          matched=$(printf '%s\n' "$files" | grep -iE '(^|/)(\.github|\.claude)/|^infra/|^deploy/|^tools/autopilot/|(^|/)(agents\.md|claude\.md|\.mcp\.json|\.env(\..*)?)$' | head -10 | tr -d "$bt" || true)
+          blocked=$(printf '%s\n' "$files" | grep -iE '(^|/)\.claude/|^tools/autopilot/|(^|/)(\.mcp\.json|\.env(\..*)?)$' | head -10 | tr -d "$bt" || true)
+          inert=$(printf '%s\n' "$files" | grep -iE '(^|/)\.github/|^infra/|^deploy/|(^|/)(agents\.md|claude\.md)$' | head -10 | tr -d "$bt" || true)
+          matched=$(printf '%s\n%s\n' "$blocked" "$inert" | sed '/^$/d' | head -10 || true)
           existing=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -1)
           if [ -z "$matched" ]; then
@@ -74,7 +77,12 @@ jobs:
             exit 0
           fi
           list=$(printf '%s\n' "$matched" | while IFS= read -r f; do printf -- '- %s%s%s\n' "$bt" "$f" "$bt"; done)
-          body=$(printf '%s\n**Cần người xem tay trước khi gộp.** Claude Action review không xem được PR này vì có sửa các đường mà cổng của nó chặn (cấu hình CI/CD, thư mục infra và deploy, tệp .env, CLAUDE.md):\n\n%s\n\nCI xanh chưa đủ. Người xem diff các đường trên rồi mới gộp. Claude Code không tự gộp PR này.\n' "$marker" "$list")
+          if [ -n "$blocked" ]; then
+            why='Claude Action không review được PR này vì có sửa tệp có thể chạy mã hoặc đổi cấu hình của chính Claude (.claude, tools/autopilot, .mcp.json, .env).'
+          else
+            why='Claude Action chỉ cho nhận xét tham khảo với các tệp cấu hình CI/CD, infra, deploy và CLAUDE.md; nhận xét đó không thay cho người đọc diff.'
+          fi
+          body=$(printf '%s\n**Cần người xem tay trước khi gộp.** %s\n\n%s\n\nCI xanh chưa đủ. Người xem diff các đường trên rồi mới gộp. Claude Code không tự gộp PR này.\n' "$marker" "$why" "$list")
           if [ -n "$existing" ]; then
             jq -n --arg b "$body" '{body:$b}' | gh api -X PATCH "repos/$REPO/issues/comments/$existing" --input - >/dev/null
           else
