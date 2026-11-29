@@ -62,8 +62,9 @@ jobs:
         run: |
           set -euo pipefail
           marker='<!-- adh-needs-human-review -->'
+          bt=$'\x60'
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
-          matched=$(printf '%s\n' "$files" | grep -iE '(^|/)(\.github|\.claude)/|^infra/|^deploy/|^tools/autopilot/|(^|/)(agents\.md|claude\.md|\.mcp\.json|\.env(\..*)?)$' | head -10 | tr -d '`' || true)
+          matched=$(printf '%s\n' "$files" | grep -iE '(^|/)(\.github|\.claude)/|^infra/|^deploy/|^tools/autopilot/|(^|/)(agents\.md|claude\.md|\.mcp\.json|\.env(\..*)?)$' | head -10 | tr -d "$bt" || true)
           existing=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -1)
           if [ -z "$matched" ]; then
@@ -72,8 +73,8 @@ jobs:
             fi
             exit 0
           fi
-          list=$(printf '%s\n' "$matched" | sed 's/^/- `/; s/$/`/')
-          body=$(printf '%s\n**Cần người xem tay trước khi gộp.** Claude Action review không xem được PR này vì có sửa các đường mà cổng của nó chặn (cấu hình CI/CD, `infra/`, `deploy/`, `.env`, `CLAUDE.md`):\n\n%s\n\nCI xanh chưa đủ. Người xem diff các đường trên rồi mới gộp. Claude Code không tự gộp PR này.\n' "$marker" "$list")
+          list=$(printf '%s\n' "$matched" | while IFS= read -r f; do printf -- '- %s%s%s\n' "$bt" "$f" "$bt"; done)
+          body=$(printf '%s\n**Cần người xem tay trước khi gộp.** Claude Action review không xem được PR này vì có sửa các đường mà cổng của nó chặn (cấu hình CI/CD, thư mục infra và deploy, tệp .env, CLAUDE.md):\n\n%s\n\nCI xanh chưa đủ. Người xem diff các đường trên rồi mới gộp. Claude Code không tự gộp PR này.\n' "$marker" "$list")
           if [ -n "$existing" ]; then
             jq -n --arg b "$body" '{body:$b}' | gh api -X PATCH "repos/$REPO/issues/comments/$existing" --input - >/dev/null
           else
