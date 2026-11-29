@@ -45,17 +45,20 @@
     </p>
     <div class="stack" th:if="${enabled}">
         <h3>Mẹ làm phó nhóm</h3>
+        <p><span class="badge" th:classappend="${deputyCurrent.person == null or deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG' or deputyConfigBlocker == 'UNVERIFIED_CONFIG'} ? 'warn' : 'ok'"
+                 th:text="${deputyCurrent.person == null} ? 'Chưa khai báo' : (${deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG' or deputyConfigBlocker == 'UNVERIFIED_CONFIG'} ? 'Cần xác nhận lại' : 'Đã khai báo')">Chưa khai báo</span></p>
         <p th:if="${deputyCurrent.person == null}">Chưa xác nhận mẹ cho tài khoản này.</p>
         <p class="notice warn" th:if="${deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG'}">Tài khoản Zalo đã đổi. Hãy tra và xác nhận lại mẹ.</p>
         <p class="notice warn" th:if="${!deputyCurrent.stale and deputyConfigBlocker == 'UNVERIFIED_CONFIG'}">Cần tra và xác nhận lại mẹ trên tài khoản này.</p>
         <p class="notice info" th:if="${deputyCurrent.source == 'ENV'}">Hãy xác nhận mẹ để tự bổ sung vào các nhóm đang mở.</p>
-        <p th:if="${deputyConfigBlocker == null and !deputyCurrent.stale}">Đã chọn người được bổ nhiệm.</p>
+        <p th:if="${deputyConfigBlocker == null and !deputyCurrent.stale and deputyCurrent.person != null}">Đã chọn người được bổ nhiệm.</p>
         <p class="muted" th:text="${deputyReconcileEnabled ? 'Đã bật tự đối chiếu các nhóm đang mở.' : 'Đang tắt tự đối chiếu các nhóm đang mở.'}">Đang tắt tự đối chiếu các nhóm đang mở.</p>
+        <div><a class="btn" th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'"
+                th:text="${deputyCurrent.person == null} ? 'Khai báo mẹ làm phó nhóm' : 'Xem và đổi mẹ làm phó nhóm'">Khai báo mẹ làm phó nhóm</a></div>
     </div>
 
     <div class="actions">
         <a class="btn secondary" th:href="@{/zalo(tab='thu', account=${account})}">Số điện thoại thử</a>
         <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='gioi-han', account=${account})}">Chỉnh hạn mức</a>
-        <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'">Phó nhóm của từng nhóm</a>
     </div>
 </section>

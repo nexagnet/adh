@@ -96,7 +96,11 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
                        ('Nhóm đã đóng', 'CLOSED', 2, '3333', 'P:tay-ninh')
                 """).update();
 
+        mvc.perform(get("/zalo?tab=tinh-trang&account=2").with(owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa khai báo mẹ làm phó nhóm cho")))
+                .andExpect(content().string(containsString("/zalo?tab=nhom&amp;account=2#pho-nhom")));
         mvc.perform(get("/zalo?tab=cau-hinh&account=2").with(owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Khai báo mẹ làm phó nhóm")))
                 .andExpect(content().string(containsString("Chưa xác nhận mẹ cho tài khoản này")))
                 .andExpect(content().string(containsString("/zalo?tab=nhom&amp;account=2#pho-nhom")));
         mvc.perform(post("/zalo/deputy/reconcile/switch?account=2").param("on", "true")

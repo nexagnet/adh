@@ -146,7 +146,7 @@ public class ZaloAutoController {
             model.addAttribute("welcomeTemplate", gs.welcomeTemplate());
             model.addAttribute("welcomeLink", gs.shopLink());
             model.addAttribute("welcomeMax", ZaloGroupSettings.MAX_WELCOME);
-            if ("nhom".equals(activeTab) || "cau-hinh".equals(activeTab)) {
+            if ("nhom".equals(activeTab) || "cau-hinh".equals(activeTab) || "tinh-trang".equals(activeTab)) {
                 model.addAttribute("deputyCurrent", deputy.current());
                 model.addAttribute("deputyReconcileEnabled", deputyReconcile.enabled());
                 model.addAttribute("deputyConfigBlocker", deputyReconcile.configurationBlocker());

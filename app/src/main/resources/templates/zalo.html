@@ -146,6 +146,11 @@
         <strong>Tự gửi tin đang tắt</strong> Hệ thống chưa nhắn cho ai. Bật ở mục "Tự gửi tin cho khách" bên dưới khi sẵn sàng.
     </div>
 
+    <div class="notice warn" id="canh-bao-pho-nhom" th:if="${deputyCurrent.person == null or deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG' or deputyConfigBlocker == 'UNVERIFIED_CONFIG'}">
+        <strong th:text="${deputyCurrent.person == null} ? 'Chưa khai báo mẹ làm phó nhóm cho ' + ${accountLabel} : 'Cần xác nhận lại mẹ làm phó nhóm cho ' + ${accountLabel}">Chưa khai báo mẹ làm phó nhóm</strong>
+        Các nhóm của tài khoản này sẽ thiếu mẹ. <a th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'">Khai báo ngay</a>.
+    </div>
+
     <div class="cards c4">
         <div class="card"><div class="big long" th:text="${@zaloLabels.bridgeState(bridge.state.name())}">Đang nghe</div><div class="label">Kết nối Zalo</div></div>
         <div class="card"><div class="big"><span th:text="${msg.usedToday}">0</span> / <span th:text="${msg.limits.daily}">10</span></div>
@@ -299,6 +304,8 @@
     </th:block>
 
     <th:block th:if="${enabled and tab == 'nhom'}">
+    <section th:replace="~{zalo-deputy :: deputyPanel}"></section>
+
     <h2 class="group-title">Việc cần làm hằng ngày</h2>
     <section th:if="${tab == 'nhom'}" id="cho-vao-nhom">
         <h2>Khách chờ vào nhóm</h2>
@@ -383,9 +390,6 @@
             <div><button type="submit" class="btn">Lưu cách thêm</button></div>
         </form>
     </section>
-    <th:block th:if="${tab == 'nhom'}">
-        <section th:replace="~{zalo-deputy :: deputyPanel}"></section>
-    </th:block>
     <section th:if="${tab == 'nhom'}" class="panel stack" id="tao-nhom">
         <h2>Tự tạo nhóm Zalo theo khu vực</h2>
         <p class="hint">Khi có <strong th:text="${groupMin}">3</strong> khách trở lên đã kết bạn mà chưa có nhóm hợp khu vực, hệ thống đề xuất tạo một nhóm mới ở khu vực
