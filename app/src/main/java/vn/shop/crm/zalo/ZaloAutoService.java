@@ -161,10 +161,15 @@ public class ZaloAutoService {
                         """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.sent_at NULLS LAST, i.id LIMIT 500").query().listOfRows();
         friendSyncs.put(account, new FriendSync(now, st.sessionSince()));
         List<String> uids = pending.stream().map(r -> String.valueOf(r.get("zalo_target_uid"))).filter(u -> u.matches("\\d{1,32}")).distinct().toList();
-        if (uids.isEmpty()) {
+        // 29/11/2026: cùng MỘT lần đọc còn hỏi thêm các khách đã là bạn mà chưa vào nhóm, để biết ai đã hủy bạn (màn "Lệch trạng thái").
+        // Không thêm lượt đọc Zalo nào: mỗi lần hỏi vẫn tối đa 500 mã và theo hạn mức, khoảng nghỉ của cầu nối.
+        Map<String, Long> befriended = befriendedToCheck(500 - uids.size());
+        if (uids.isEmpty() && befriended.isEmpty()) {
             return 0;
         }
-        ZaloGateway.FriendCheck r = gateway.friendsAmong(uids);
+        List<String> asked = new java.util.ArrayList<>(uids);
+        befriended.keySet().stream().filter(u -> !uids.contains(u)).forEach(asked::add);
+        ZaloGateway.FriendCheck r = gateway.friendsAmong(asked);
         if (!r.ok()) {
             if (List.of("WINDOW", "BUSY", "NOT_ACTIVE", "BRIDGE_DOWN").contains(r.code())) {
                 friendSyncs.remove(account); // chưa hỏi được vì lý do tạm thời: thử lại ở nhịp sau
@@ -174,14 +179,57 @@ public class ZaloAutoService {
         int done = 0;
         for (String uid : r.friends()) {
             if (!uids.contains(uid)) {
-                continue; // cầu nối trả mã không hỏi: bỏ, không tin
+                continue; // cầu nối trả mã không hỏi hoặc mã đã là bạn: bỏ ở bước ghép
             }
             Boolean ok = tx.execute(status -> reconcile(uid));
             if (Boolean.TRUE.equals(ok)) {
                 done++;
             }
         }
+        recordPresence(befriended, java.util.Set.copyOf(r.friends()), now);
         return done;
+    }
+
+    /** Khách đã kết bạn (30 ngày gần đây) mà chưa vào nhóm: mã Zalo -> mã lời mời, ưu tiên người lâu chưa được hỏi. */
+    private Map<String, Long> befriendedToCheck(int room) {
+        if (room <= 0) {
+            return Map.of();
+        }
+        Map<String, Long> out = new java.util.LinkedHashMap<>();
+        jdbc.sql("""
+                        SELECT i.id, i.zalo_uid FROM invitation i JOIN customer c ON c.id = i.customer_id
+                        LEFT JOIN zalo_friend_presence p ON p.account_id = i.account_id AND p.invitation_id = i.id
+                        WHERE i.friended_at IS NOT NULL AND i.friended_at > now() - interval '30 days'
+                          AND i.joined_at IS NULL AND i.zalo_uid ~ '^[0-9]{1,32}$'
+                        """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id")
+                        + " ORDER BY p.checked_at NULLS FIRST, i.id LIMIT :room").param("room", room)
+                .query((rs, n) -> Map.entry(rs.getString("zalo_uid"), rs.getLong("id"))).list()
+                .forEach(e -> out.putIfAbsent(e.getKey(), e.getValue()));
+        return out;
+    }
+
+    /**
+     * Ghi lần đọc danh sách bạn cho khách đã kết bạn. Thiếu mặt một lần chưa là lệch (cần từ hai lần cách nhau, xem {@link ZaloDrift}).
+     * Danh sách bạn trả về trống mà hỏi từ 3 người trở lên thì coi là đọc không tin cậy và không ghi gì (tránh báo hủy bạn oan).
+     */
+    private void recordPresence(Map<String, Long> befriended, java.util.Set<String> friends, Instant now) {
+        if (befriended.isEmpty() || (friends.isEmpty() && befriended.size() >= 3)) {
+            return;
+        }
+        long account = ZaloAccountContext.current();
+        OffsetDateTime at = now.atOffset(java.time.ZoneOffset.UTC);
+        tx.executeWithoutResult(status -> befriended.forEach((uid, invitation) -> {
+            boolean seen = friends.contains(uid);
+            jdbc.sql("""
+                    INSERT INTO zalo_friend_presence AS p (account_id, invitation_id, checked_at, last_seen_at, missing_since, missing_checks)
+                    VALUES (:account, :id, :at, CASE WHEN :seen THEN CAST(:at AS timestamptz) END,
+                            CASE WHEN :seen THEN NULL ELSE CAST(:at AS timestamptz) END, CASE WHEN :seen THEN 0 ELSE 1 END)
+                    ON CONFLICT (account_id, invitation_id) DO UPDATE SET checked_at = EXCLUDED.checked_at,
+                        last_seen_at = COALESCE(EXCLUDED.last_seen_at, p.last_seen_at),
+                        missing_since = CASE WHEN :seen THEN NULL ELSE COALESCE(p.missing_since, EXCLUDED.checked_at) END,
+                        missing_checks = CASE WHEN :seen THEN 0 ELSE LEAST(p.missing_checks + 1, 100) END
+                    """).param("account", account).param("id", invitation).param("at", at).param("seen", seen).update();
+        }));
     }
 
     /** Một mã đã là bạn mà hệ thống chưa biết: ghi nhận như sự kiện kết bạn. Gọi trong giao dịch. */

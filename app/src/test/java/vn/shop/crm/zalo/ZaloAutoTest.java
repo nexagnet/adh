@@ -355,6 +355,56 @@ class ZaloAutoTest extends AbstractPostgresTest {
         assertThat(addState(1)).isEqualTo("QUEUED");
     }
 
+    private int missingChecks(int n) {
+        return jdbc.sql("SELECT missing_checks FROM zalo_friend_presence WHERE invitation_id = :id").param("id", inv(n))
+                .query(Integer.class).optional().orElse(-1);
+    }
+
+    @Test
+    void doiChieuBanBeGhiKhachDaKetBanConHayMatDeBaoLech() {
+        mode(ZaloMode.AUTO);
+        sent(1);
+        sent(2);
+        sent(3);
+        sent(4);
+        for (int n = 1; n <= 4; n++) {
+            target(n);
+            fake.friends.add("70000000" + n);
+        }
+        zalo.poll();
+        assertThat(zalo.syncFriends()).isEqualTo(4); // cả bốn được ghi nhận là bạn
+        assertThat(missingChecks(1)).isEqualTo(-1); // lần này chưa hỏi về bạn đã kết
+        fake.friends.remove("700000001"); // khách 1 hủy bạn, các khách khác còn
+        clock.advance(Duration.ofMinutes(25));
+        zalo.poll();
+        zalo.syncFriends();
+        assertThat(fake.lastAsked).containsExactlyInAnyOrder("700000001", "700000002", "700000003", "700000004");
+        assertThat(missingChecks(1)).isEqualTo(1);
+        assertThat(missingChecks(2)).isZero();
+        clock.advance(Duration.ofMinutes(25));
+        zalo.poll();
+        zalo.syncFriends();
+        assertThat(missingChecks(1)).isEqualTo(2);
+        assertThat(missingChecks(2)).isZero();
+    }
+
+    @Test
+    void danhSachBanTrongRongKhongBaoLechOan() {
+        mode(ZaloMode.AUTO);
+        for (int n = 1; n <= 3; n++) {
+            sent(n);
+            target(n);
+            fake.friends.add("70000000" + n);
+        }
+        zalo.poll();
+        assertThat(zalo.syncFriends()).isEqualTo(3);
+        fake.friends.clear(); // đọc danh sách trả rỗng: không tin
+        clock.advance(Duration.ofMinutes(25));
+        zalo.poll();
+        zalo.syncFriends();
+        assertThat(jdbc.sql("SELECT count(*) FROM zalo_friend_presence WHERE missing_checks > 0").query(Long.class).single()).isZero();
+    }
+
     // ---------- mặc định tắt ----------
 
     @Test

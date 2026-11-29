@@ -79,7 +79,7 @@ public class ManualAttention {
                          AND evidence.state IN ('FRIENDS', 'OUTGOING', 'INCOMING'))
             """;
 
-    private static final String INCOMPLETE_DISPATCH = """
+    static final String INCOMPLETE_DISPATCH = """
             EXISTS (SELECT 1 FROM zalo_msg_log attempt
                     WHERE attempt.account_id = i.account_id AND attempt.ref_id = i.id
                       AND attempt.kind = 'FRIEND' AND attempt.outcome IN ('DANG_GOI', 'KHONG_RO_DA_DONG'))

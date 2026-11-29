@@ -73,7 +73,7 @@
     </div>
 
     <nav class="tabs" aria-label="Các phần của trang Zalo">
-        <a th:each="t : ${tabs}" th:href="@{/zalo(tab=${t.key}, account=${account})}" th:text="${t.label}"
+        <a th:each="t : ${tabs}" th:href="@{/zalo(tab=${t.key}, account=${account})}" th:text="${t.label} + (${t.key == 'lech' and driftCount > 0} ? ' (' + ${driftCount} + ')' : '')"
            th:classappend="${t.key == tab} ? 'active'" th:attr="aria-current=${t.key == tab} ? 'page'">Tình trạng</a>
     </nav>
 
@@ -234,6 +234,39 @@
             </ul>
         </details>
     </section>
+    </th:block>
+
+    <th:block th:if="${enabled}">
+    <section th:if="${tab == 'lech'}" class="panel stack" id="lech-trang-thai">
+        <h2>Lệch trạng thái</h2>
+        <p class="hint">Những khách mà Zalo cho thấy khác với sổ của ADH: lời mời kết bạn không còn chờ, hoặc khách đã kết bạn nhưng không còn trong danh sách bạn.
+            ADH chỉ đọc Zalo để biết, không tự gửi lại gì. Với lời mời không còn chờ, bấm <em>Gửi lại lời mời</em> sẽ xếp lại hàng chờ đúng một lần cho mỗi khách;
+            việc gửi vẫn theo giờ, hạn mức, khoảng nghỉ và cầu dao như thường. Rời nhóm chưa phát hiện được.</p>
+        <p class="muted" th:if="${driftRows == null or driftRows.isEmpty()}">Hiện không có khách nào lệch trạng thái.</p>
+        <div class="table-wrap" th:if="${driftRows != null and !driftRows.isEmpty()}">
+            <table data-filter data-sticky>
+                <tr><th>Khách</th><th>Chiến dịch</th><th>Vấn đề</th><th>Từ lúc</th><th>Đọc gần nhất</th><th>Thao tác</th></tr>
+                <tr th:each="d : ${driftRows}">
+                    <td th:text="${d.who}">Nguyễn Văn A (số …1234)</td>
+                    <td th:text="${d.campaign}">Đợt 1</td>
+                    <td><span class="badge warn" th:text="${d.kindLabel}">Lệch</span>
+                        <span class="sub-line" th:text="${d.advice}">Gợi ý</span></td>
+                    <td th:text="${#temporals.format(d.since, 'dd/MM/yyyy HH:mm')}">29/11/2026 10:00</td>
+                    <td th:text="${#temporals.format(d.lastRead, 'dd/MM/yyyy HH:mm')}">29/11/2026 11:00</td>
+                    <td>
+                        <div class="formrow">
+                            <form th:action="@{/zalo/drift/{id}/resend(id=${d.id}, account=${account})}" method="post" th:if="${d.canResend}">
+                                <button type="submit" class="btn sm">Gửi lại lời mời</button></form>
+                            <form th:action="@{/zalo/drift/{id}/ack(id=${d.id}, account=${account})}" method="post">
+                                <input type="hidden" name="kind" th:value="${d.kind}">
+                                <button type="submit" class="btn secondary sm">Đã xem</button></form>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </section>
+
     </th:block>
 
     <th:block th:if="${enabled and tab == 'gioi-han'}">
