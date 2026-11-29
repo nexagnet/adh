@@ -44,6 +44,8 @@ public class FakeZaloGateway implements ZaloLink {
         friends.clear();
         friendChecks = 0;
         friendCheckError = null;
+        historyAsked.clear();
+        historyResult = SentHistory.failed("NOT_SET");
         friendRequests.clear();
         undone.clear();
         accepted.clear();
@@ -278,6 +280,15 @@ public class FakeZaloGateway implements ZaloLink {
     public int friendChecks;
     public java.util.List<String> lastAsked = List.of();
     public String friendCheckError;
+
+    public final List<List<SentWindow>> historyAsked = new ArrayList<>();
+    public SentHistory historyResult = SentHistory.failed("NOT_SET");
+
+    @Override
+    public SentHistory sentHistory(List<SentWindow> windows) {
+        historyAsked.add(List.copyOf(windows));
+        return historyResult;
+    }
 
     @Override
     public FriendCheck friendsAmong(List<String> uids) {

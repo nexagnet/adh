@@ -262,6 +262,35 @@ export class ZcaAdapter {
   }
 
   /** Chỉ ĐỌC: mã Zalo của mọi bạn hiện có. Chỉ dùng cho {@code Bridge.checkFriends}; không trả tên, số hay ảnh và không rời khỏi bộ nối. */
+  /**
+   * CHỈ ĐỌC: xin MỘT trang tin cũ của các cuộc trò chuyện riêng qua kết nối nghe đang sống (sự kiện old_messages), không đăng nhập thêm,
+   * không gửi tin. Chỉ trả về giờ, mã tin và cờ "tin do chính tài khoản này gửi"; KHÔNG trả nội dung hay mã người, nên không ai ngoài hệ thống bị lộ.
+   */
+  async oldMessagesPage(lastMsgId, timeoutMs) {
+    const listener = this.api.listener;
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const finish = (fn, value) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        listener.off('old_messages', onOld);
+        fn(value);
+      };
+      const onOld = (messages, type) => {
+        if (type !== ThreadType.User || !Array.isArray(messages)) return;
+        finish(resolve, messages.map((m) => ({ ts: Number(m?.data?.ts), msgId: String(m?.data?.msgId ?? ''), self: m?.isSelf === true })));
+      };
+      const timer = setTimeout(() => finish(reject, Object.assign(new Error('quá thời gian'), { name: 'TimeoutError' })), timeoutMs);
+      listener.on('old_messages', onOld);
+      try {
+        listener.requestOldMessages(ThreadType.User, lastMsgId);
+      } catch (e) {
+        finish(reject, e);
+      }
+    });
+  }
+
   async friendUids() {
     const all = await this.api.getAllFriends();
     return (Array.isArray(all) ? all : []).map((u) => String(u?.userId ?? '')).filter((id) => /^\d{1,32}$/.test(id));

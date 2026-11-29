@@ -24,7 +24,7 @@ class ZaloGatewayShapeTest {
 
     @Test
     void gatewayChiCoBaViec() {
-        assertThat(names(ZaloGateway.class)).containsExactly("addSharedGroupMember", "addToGroup", "friendEvents", "friendsAmong", "incomingRequests", "status");
+        assertThat(names(ZaloGateway.class)).containsExactly("addSharedGroupMember", "addToGroup", "friendEvents", "friendsAmong", "incomingRequests", "sentHistory", "status");
     }
 
     @Test

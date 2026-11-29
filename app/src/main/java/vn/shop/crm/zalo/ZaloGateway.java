@@ -118,6 +118,23 @@ public interface ZaloGateway {
      */
     FriendCheck friendsAmong(List<String> uids);
 
+    /** Một lần gửi Tin 1 không rõ kết quả: mã lời mời và khoảng giờ mà tin (nếu đã đi) phải nằm trong. */
+    record SentWindow(long id, java.time.Instant from, java.time.Instant to) {
+    }
+
+    /**
+     * Kết quả đối chiếu tin đã gửi (29/11/2026, chủ shop duyệt, CHỈ ĐỌC). {@code found} là các mã lời mời mà lịch sử trò chuyện có tin do CHÍNH tài khoản phụ gửi
+     * trong cửa sổ giờ. {@code complete = false}: chưa đọc tới cửa sổ cũ nhất, nên việc không thấy KHÔNG có nghĩa là chưa gửi. Không có mã người hay nội dung.
+     */
+    record SentHistory(boolean ok, String code, boolean complete, java.util.Set<Long> found) {
+        public static SentHistory failed(String code) {
+            return new SentHistory(false, code, false, java.util.Set.of());
+        }
+    }
+
+    /** Hỏi lịch sử tin đã gửi cho tối đa 50 cửa sổ giờ. Chỉ đọc: không gửi, không đăng nhập thêm; không bao giờ ném lỗi. */
+    SentHistory sentHistory(List<SentWindow> windows);
+
     /** Thêm một người đã là bạn vào một nhóm (mã nhóm Zalo). Không bao giờ ném lỗi; mọi kết quả nằm trong {@link AddResult}. */
     AddResult addToGroup(String uid, String zaloGroupId);
 

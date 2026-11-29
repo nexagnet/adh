@@ -139,6 +139,38 @@ public class ZcaBridgeGateway implements ZaloLink {
     }
 
     @Override
+    public SentHistory sentHistory(List<SentWindow> windows) {
+        if (windows == null || windows.isEmpty() || windows.size() > 50) {
+            return SentHistory.failed("BAD_INPUT");
+        }
+        try {
+            var list = new ArrayList<java.util.Map<String, Object>>();
+            for (SentWindow w : windows) {
+                list.add(java.util.Map.of("id", Long.toString(w.id()), "from", w.from().toEpochMilli(), "to", w.to().toEpochMilli()));
+            }
+            JsonNode n = call("POST", "/messages/sent-history", JSON.writeValueAsString(java.util.Map.of("windows", list)), 120);
+            if (!n.path("ok").asBoolean(false)) {
+                return SentHistory.failed(safeCode(text(n, "code")) == null ? "FAILED" : safeCode(text(n, "code")));
+            }
+            java.util.Set<Long> asked = new java.util.HashSet<>();
+            windows.forEach(w -> asked.add(w.id()));
+            java.util.Set<Long> found = new java.util.HashSet<>();
+            for (JsonNode w : n.path("windows")) {
+                String id = w.path("id").asString("");
+                if (id.matches("[0-9]{1,18}") && w.path("found").asBoolean(false) && asked.contains(Long.parseLong(id))) {
+                    found.add(Long.parseLong(id));
+                }
+            }
+            return new SentHistory(true, null, n.path("complete").asBoolean(false), found);
+        } catch (Unreachable e) {
+            return SentHistory.failed("BRIDGE_DOWN");
+        } catch (Exception e) {
+            log.warn("Không đối chiếu được tin đã gửi qua cầu nối: {}", e.getClass().getSimpleName());
+            return SentHistory.failed("BRIDGE_ERROR");
+        }
+    }
+
+    @Override
     public FriendCheck friendsAmong(List<String> uids) {
         if (uids == null || uids.isEmpty() || uids.size() > 500 || !uids.stream().allMatch(u -> u != null && ZALO_ID.matcher(u).matches())) {
             return FriendCheck.failed("BAD_INPUT");

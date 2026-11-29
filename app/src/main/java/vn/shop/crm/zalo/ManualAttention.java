@@ -24,7 +24,7 @@ public class ManualAttention {
     private static final ZoneId ZALO_TIME_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     public record Row(long id, String who, String accountLabel, List<String> problems, Observation observation,
-                      boolean canResendFriend, boolean canMarkDone) {
+                      boolean canResendFriend, boolean canMarkDone, boolean canRetryInvite) {
     }
 
     public record Observation(String stateLabel, LocalDateTime observedAt, String previousStateLabel, LocalDateTime previousObservedAt,
@@ -85,6 +85,55 @@ public class ManualAttention {
                       AND attempt.kind = 'FRIEND' AND attempt.outcome IN ('DANG_GOI', 'KHONG_RO_DA_DONG'))
             """;
 
+    /**
+     * Khách Tin 1 "không rõ đã gửi chưa" (hệ thống đã ghi FAILED kèm câu "Không rõ tin đã gửi chưa") mà ĐÃ đối chiếu lịch sử Zalo và không thấy tin nào
+     * của tài khoản phụ trong khoảng giờ gửi ({@code tin1_history_state = NONE}), chưa có dấu hiệu khác là đã tới tay khách:
+     * chưa kết bạn, chưa vào nhóm, chưa nhắn lại, chưa có mã Zalo gắn, chưa xếp gửi lại lần nào. Lỗi riêng người (Z122, Z212, không tìm thấy) không thuộc nhóm này.
+     */
+    static final String RETRY_INVITE_ELIGIBLE = """
+            (i.status = 'FAILED' AND i.sent_channel = 'ZALO_AUTO' AND i.last_error LIKE 'Không rõ tin đã gửi chưa%'
+             AND i.last_error NOT LIKE '%Z122%' AND i.last_error NOT LIKE '%Z212%' AND i.last_error NOT LIKE '%NOT_FOUND%'
+             AND i.tin1_history_state = 'NONE' AND i.tin1_retry_requested_at IS NULL AND i.tin1_blocked_at IS NULL
+             AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL AND i.zalo_uid IS NULL
+             AND i.expires_at > now()
+             AND EXISTS (SELECT 1 FROM invitation_touch t WHERE t.invitation_id = i.id AND t.step_no = 1 AND t.outcome = 'UNKNOWN')
+             AND NOT EXISTS (SELECT 1 FROM invitation_touch t2 WHERE t2.invitation_id = i.id AND t2.step_no > 1))
+            """;
+
+    /** Số khách của chiến dịch có thể xếp gửi lại Tin 1 (để hiện ở nút gửi theo lô). */
+    public long retryInviteCount(long campaignId) {
+        return jdbc.sql("SELECT count(*) FROM invitation i WHERE i.campaign_id = :c AND " + RETRY_INVITE_ELIGIBLE)
+                .param("c", campaignId).query(Long.class).single();
+    }
+
+    /**
+     * Xếp gửi lại Tin 1 cho MỘT khách "không rõ", đúng một lần (cột {@code tin1_retry_requested_at}). Không gọi Zalo ở đây: việc gửi do nhịp tự gửi
+     * lo, qua cổng chung (khung giờ, khoảng nghỉ, hạn mức ngày, cầu dao, chế độ thử, đúng tài khoản đã nhắn khách này). Cầu nối từ chối nếu đã có Tin 1
+     * tới mã Zalo của khách (DUPLICATE).
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public void retryInvite(long campaignId, long invitationId, String by) {
+        int n = jdbc.sql("""
+                        UPDATE invitation i SET tin1_retry_requested_at = :now, tin1_retry_by = :by
+                        WHERE i.id = :id AND i.campaign_id = :c AND """ + RETRY_INVITE_ELIGIBLE)
+                .param("id", invitationId).param("c", campaignId).param("now", OffsetDateTime.now(clock)).param("by", by).update();
+        if (n == 0) {
+            throw new ImportException("Không thể xếp gửi lại Tin 1 cho khách này (đã xếp rồi, hoặc khách đã có dấu hiệu nhận tin).");
+        }
+        messages.audit("GUI_LAI_TIN_1_KHONG_RO", invitationId, by);
+    }
+
+    /** Như {@link #retryInvite} cho mọi khách đủ điều kiện của chiến dịch; chỉ gọi sau khi người bấm đã tick xác nhận. Trả số khách đã xếp. */
+    @org.springframework.transaction.annotation.Transactional
+    public int retryAllInvites(long campaignId, String by) {
+        List<Long> ids = jdbc.sql("""
+                        UPDATE invitation i SET tin1_retry_requested_at = :now, tin1_retry_by = :by
+                        WHERE i.campaign_id = :c AND """ + RETRY_INVITE_ELIGIBLE + " RETURNING i.id")
+                .param("c", campaignId).param("now", OffsetDateTime.now(clock)).param("by", by).query(Long.class).list();
+        ids.forEach(id -> messages.audit("GUI_LAI_TIN_1_KHONG_RO", id, by));
+        return ids.size();
+    }
+
     public long count(long campaignId) {
         return jdbc.sql("SELECT count(*) FROM invitation i " + OBSERVATION_JOIN + "WHERE " + WHERE)
                 .param("c", campaignId).query(Long.class).single();
@@ -97,9 +146,10 @@ public class ManualAttention {
                                i.friend_transport_code, o.state, o.observed_at, o.last_confirmed_state, o.last_confirmed_at, o.reason_code,
                                o.outgoing_verified_at = o.observed_at AS direction_verified,
                                o.outgoing_verified_at = o.last_confirmed_at AS last_confirmed_direction_verified,
-                               %s AS manual_problem, (%s OR %s) AS resend_blocked, %s AS pending_call
+                               %s AS manual_problem, (%s OR %s) AS resend_blocked, %s AS pending_call, %s AS can_retry_invite,
+                               i.tin1_retry_requested_at, i.tin1_retry_at
                         FROM invitation i JOIN customer c ON c.id = i.customer_id JOIN zalo_account a ON a.id = i.account_id
-                        """.formatted(MANUAL_PROBLEM, POSITIVE_EVIDENCE, INCOMPLETE_DISPATCH, PENDING_DISPATCH)
+                        """.formatted(MANUAL_PROBLEM, POSITIVE_EVIDENCE, INCOMPLETE_DISPATCH, PENDING_DISPATCH, RETRY_INVITE_ELIGIBLE)
                 + OBSERVATION_JOIN + "WHERE " + WHERE + " ORDER BY i.id LIMIT :n")
                 .param("c", campaignId).param("n", LIMIT)
                 .query((rs, n) -> {
@@ -107,6 +157,11 @@ public class ManualAttention {
                     if ("FAILED".equals(rs.getString("status"))) {
                         String why = rs.getString("last_error");
                         problems.add("Tin 1 không gửi được" + (why == null || why.isBlank() ? "." : ": " + why.strip()));
+                    }
+                    if (rs.getObject("tin1_retry_requested_at") != null) {
+                        problems.add(rs.getObject("tin1_retry_at") == null
+                                ? "Đã xếp gửi lại Tin 1, chờ nhịp tự gửi kế tiếp (theo hạn mức, khung giờ và khoảng nghỉ)."
+                                : "Đã gửi lại Tin 1 một lần, không gửi thêm nữa.");
                     }
                     boolean waitingForFriend = rs.getObject("friended_at") == null && rs.getObject("joined_at") == null;
                     boolean friendUnknown = waitingForFriend && "UNKNOWN".equals(rs.getString("friend_request_outcome"));
@@ -135,7 +190,8 @@ public class ManualAttention {
                             "UNAVAILABLE".equals(state) ? localTime(rs.getObject("last_confirmed_at", OffsetDateTime.class)) : null,
                             rs.getString("reason_code"));
                     return new Row(rs.getLong("id"), who(rs.getString("name"), rs.getString("phone")),
-                            rs.getString("account_label"), List.copyOf(problems), observation, can, rs.getBoolean("manual_problem"));
+                            rs.getString("account_label"), List.copyOf(problems), observation, can, rs.getBoolean("manual_problem"),
+                            rs.getBoolean("can_retry_invite"));
                 }).list();
     }
 
