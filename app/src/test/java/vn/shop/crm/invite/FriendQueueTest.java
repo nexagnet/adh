@@ -361,6 +361,20 @@ class FriendQueueTest extends AbstractPostgresTest {
     // ---------- giao diện ----------
 
     @Test
+    void tongQuanCoDanhSachChiDocKhachNhanQuaHanChuaKetBan() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        sent(3);
+        jdbc.sql("UPDATE invitation SET sent_at = now() - interval '15 days' WHERE id = :id").param("id", inv(3)).update();
+        String page = mvc.perform(get("/").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("chưa kết bạn (không nhắn lại)")))
+                .andExpect(content().string(containsString("Xem danh sách (chỉ để xem)")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(page).doesNotContain("+8490000000").doesNotContain("0900000003");
+        assertThat(statusOf(3)).isEqualTo("SENT");
+    }
+
+    @Test
     void tongQuanHienViecChoVaoNhomVaGhiNhanKhachRoiNhomQuaWeb() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var owner = user("admin").roles("OWNER");
