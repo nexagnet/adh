@@ -250,7 +250,7 @@ Menu chia ba nhóm (Hằng ngày, Chiến dịch, Cài đặt) và một mục "
 | Hằng ngày | Nhập đơn | Đưa file J&T / Viettel Post vào, xem trước, ánh xạ cột, nhập file đối soát |
 | Chiến dịch | Danh sách mời | Khách đủ điều kiện mời và việc duyệt tay |
 | Chiến dịch | Chiến dịch mời | Danh sách, tạo chiến dịch (mẫu, bộ lọc, xem trước), lưu trữ; tab "Đề xuất của AI" để xem và duyệt đề xuất; trang chi tiết có 6 tab (mục 4) |
-| Chiến dịch | Nhóm Zalo | Danh sách nhóm, số khách, link mời, nhóm dùng chung giữa hai tài khoản; tab "Chờ vào nhóm" và "Gán mã nhóm Zalo" |
+| Chiến dịch | Nhóm Zalo | Danh sách nhóm, số khách, link mời, nhóm dùng chung giữa hai tài khoản; tab "Gán mã nhóm Zalo". Khách chờ vào nhóm xem ở trang Zalo, tab Nhóm |
 | Chiến dịch | Hiệu quả chiến dịch | Phễu mời, kết bạn, vào nhóm, mua, doanh thu; xuất CSV |
 | Cài đặt | Zalo tài khoản phụ | Trung tâm điều khiển. Chọn tài khoản rồi xem 6 tab: **Tình trạng** (cầu dao, mã lỗi, việc cần làm), **Tài khoản** (quét QR, phó nhóm), **Giới hạn** (hạn mức, khoảng nghỉ, trần tổng), **Nhóm** (tự tạo nhóm, mẹ làm phó nhóm), **Lệch trạng thái**, **Thử và nhật ký** (số thử, nhật ký gửi) |
 | Cài đặt | Trợ lý AI trả lời khách | 4 tab: **Hôm nay**, **Bật tắt** (nấc AI, thả tim, khách quay lại, khiếu nại), **Thông tin cửa hàng**, **Nâng cao**; ô "Thử một câu" để thử AI mà không gửi gì |
@@ -262,7 +262,7 @@ Menu chia ba nhóm (Hằng ngày, Chiến dịch, Cài đặt) và một mục "
 
 Trên điện thoại của mẹ: phần lớn trang đã được làm gọn để đọc trên điện thoại, nhưng **chưa ai kiểm từng trang trên điện thoại thật**.
 
-Các màn nhắn tay cũ (Lô nhắn hôm nay, Chờ vào nhóm với các nút Đã nhắn, Đã kết bạn...) vẫn còn trong mã và sẽ gỡ **sau khi** tự gửi chạy ổn trên thật, theo lời bạn; đừng xóa sớm.
+Các màn nhắn tay cũ (Lô nhắn hôm nay, Chờ vào nhóm và các nút Đã nhắn, Đã kết bạn, Đã vào nhóm) đã được gỡ khỏi mã ở PR #205 (29/11); địa chỉ cũ chuyển hướng sang trang mới.
 
 ## 9. Quy tắc an toàn, hạn mức, cầu dao và mã lỗi Zalo
 
@@ -347,7 +347,6 @@ Một số việc Adh không làm được (hoặc cố ý không làm) nên ph�
 - Tên miền thật (hiện đang là tên miền tạm), rồi mới in giấy A5; in thử một tờ và quét QR bằng điện thoại.
 - Sao lưu cơ sở dữ liệu ra ngoài máy chủ (đang hoãn) và thử khôi phục trên máy cô lập; chưa có bằng chứng đã thử.
 - Trả lời hai câu hỏi đang chờ: đơn đổi ghi thế nào trong file J&T, và có dùng tiền tố `NHOM-` cho đơn bán trong nhóm không (mục 11).
-- Gỡ các màn nhắn tay sau khi tự gửi chạy ổn trên thật.
 - Cập nhật các tài liệu cũ trong repo (file quy tắc \`CLAUDE.md\`, hướng dẫn nhiều tài khoản Zalo) cho khớp thực tế mới; xem mục 11.
 
 ## 11. Điểm còn mở và chưa xác nhận
