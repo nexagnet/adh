@@ -77,6 +77,15 @@ public interface ZaloGroupMaker {
     }
 
     /**
+     * Như {@link #reconcileDeputy} nhưng khi Zalo không cho đọc đủ danh sách thành viên nên chưa rõ mẹ đã trong nhóm chưa: cầu nối vẫn kiểm lại
+     * đúng tài khoản và chủ nhóm, rồi thử thêm mẹ và đặt phó nhóm (lỗi thêm riêng người không chặn bước đặt phó nhóm). Không bao giờ ném lỗi.
+     */
+    default DeputyResult reconcileDeputyUnknownRole(String groupId, String deputyUid, String accountTag,
+                                                    java.util.function.BooleanSupplier stillEligible) {
+        return DeputyResult.of(GroupOutcome.UNREACHABLE, "DEPUTY_UNSUPPORTED");
+    }
+
+    /**
      * Tạo nhóm. Không bao giờ ném lỗi. {@code deputyUid} có thể null. {@code welcome} (có thể null) là MỘT tin chào gửi vào chính nhóm vừa tạo,
      * đúng một lần ngay sau khi tạo (chủ dự án chốt 24/11/2026: không chịu khoảng nghỉ 2 phút hay hạn mức tin); gửi lỗi không làm hỏng việc tạo.
      */

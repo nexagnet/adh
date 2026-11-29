@@ -420,3 +420,41 @@ test('đặt phó nhóm theo đối chiếu báo lỗi không rõ kết quả đ
     s.c.cleanup();
   }
 });
+
+test('đối chiếu phó nhóm chỉ thử khi vai trò chưa rõ nếu được cho phép rõ ràng, vẫn đòi tài khoản và chủ nhóm', async () => {
+  const s = await boot();
+  try {
+    const tag = (await s.call('GET', '/status')).json.accountTag;
+    const write = '/groups/222/deputy';
+    const group = { id: '222', isAdmin: true, adminOnlyAdd: true, owner: true, deputyRoles: { '333': 'UNKNOWN' } };
+    s.c.adapter.groups = [group];
+    const allow = { uid: '333', alreadyMember: false, allowUnknownRole: true };
+    // cờ không hợp lệ hoặc thiếu dấu tài khoản thì từ chối, chưa chạm Zalo
+    assert.equal((await s.call('POST', write, { body: allow })).status, 409);
+    assert.deepEqual((await s.call('POST', write, { body: { ...allow, allowUnknownRole: 'true' }, accountTag: tag })).json,
+      { outcome: 'PERSON_ERROR', code: 'BAD_INPUT' });
+    assert.deepEqual((await s.call('POST', write, { body: { uid: '333', allowUnknownRole: true }, accountTag: tag })).json,
+      { outcome: 'PERSON_ERROR', code: 'BAD_INPUT' });
+    // không có cờ: vai trò chưa rõ vẫn bị từ chối như cũ
+    assert.deepEqual((await s.call('POST', write, { body: { uid: '333', alreadyMember: false }, accountTag: tag })).json,
+      { outcome: 'PERSON_ERROR', code: 'ROLE_UNVERIFIED' });
+    // có cờ nhưng tài khoản không phải chủ nhóm thì vẫn bị chặn
+    group.owner = false;
+    assert.deepEqual((await s.call('POST', write, { body: allow, accountTag: tag })).json, { outcome: 'PERSON_ERROR', code: 'NO_OWNER' });
+    group.owner = true;
+    assert.equal(s.c.adapter.adds.length, 0);
+    assert.equal(s.c.adapter.deputies?.length ?? 0, 0);
+    // có cờ và là chủ nhóm: thêm rồi đặt phó nhóm
+    assert.deepEqual((await s.call('POST', write, { body: allow, accountTag: tag })).json, { outcome: 'OK', deputy: 'OK' });
+    assert.deepEqual(s.c.adapter.adds, [{ uid: '333', groupId: '222' }]);
+    assert.equal(s.c.adapter.deputies.length, 1);
+    // Zalo từ chối thêm vì đã có mặt (lỗi riêng người): vẫn thử đặt phó nhóm đúng một lần
+    s.c.adapter.nextAdd = { errorMembers: ['333'], error_data: { '114': ['333'] } };
+    assert.deepEqual((await s.call('POST', write, { body: allow, accountTag: tag })).json, { outcome: 'OK', deputy: 'OK' });
+    assert.equal(s.c.adapter.deputies.length, 2);
+    assert.ok(!s.c.logs.join('\n').includes('333'));
+  } finally {
+    await s.close();
+    s.c.cleanup();
+  }
+});

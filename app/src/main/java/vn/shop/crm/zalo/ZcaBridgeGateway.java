@@ -498,7 +498,16 @@ public class ZcaBridgeGateway implements ZaloLink {
 
     @Override
     public DeputyResult setDeputy(String groupId, String deputyUid) {
-        return dispatchDeputy(groupId, deputyUid, null, null, () -> true);
+        return dispatchDeputy(groupId, deputyUid, null, null, () -> true, false);
+    }
+
+    @Override
+    public DeputyResult reconcileDeputyUnknownRole(String groupId, String deputyUid, String accountTag,
+                                                    java.util.function.BooleanSupplier stillEligible) {
+        if (accountTag == null || !accountTag.matches("[0-9a-f]{12}")) {
+            return DeputyResult.of(GroupOutcome.UNREACHABLE, "ACCOUNT_UNVERIFIED");
+        }
+        return dispatchDeputy(groupId, deputyUid, false, accountTag, stillEligible, true);
     }
 
     @Override
@@ -507,17 +516,18 @@ public class ZcaBridgeGateway implements ZaloLink {
         if (accountTag == null || !accountTag.matches("[0-9a-f]{12}")) {
             return DeputyResult.of(GroupOutcome.UNREACHABLE, "ACCOUNT_UNVERIFIED");
         }
-        return dispatchDeputy(groupId, deputyUid, alreadyMember, accountTag, stillEligible);
+        return dispatchDeputy(groupId, deputyUid, alreadyMember, accountTag, stillEligible, false);
     }
 
     private DeputyResult dispatchDeputy(String groupId, String deputyUid, Boolean alreadyMember, String accountTag,
-                                        java.util.function.BooleanSupplier stillEligible) {
+                                        java.util.function.BooleanSupplier stillEligible, boolean allowUnknownRole) {
         if (groupId == null || !ZALO_ID.matcher(groupId).matches() || deputyUid == null || !ZALO_ID.matcher(deputyUid).matches()) {
             return DeputyResult.of(ZaloGroupMaker.GroupOutcome.PERSON_ERROR, "BAD_ID");
         }
         try {
-            var body = alreadyMember == null ? java.util.Map.of("uid", deputyUid)
-                    : java.util.Map.of("uid", deputyUid, "alreadyMember", alreadyMember);
+            var body = alreadyMember == null ? java.util.Map.<String, Object>of("uid", deputyUid)
+                    : allowUnknownRole ? java.util.Map.<String, Object>of("uid", deputyUid, "alreadyMember", alreadyMember, "allowUnknownRole", true)
+                    : java.util.Map.<String, Object>of("uid", deputyUid, "alreadyMember", alreadyMember);
             JsonNode n = call("POST", "/groups/" + groupId + "/deputy", JSON.writeValueAsString(body),
                     alreadyMember == null ? 60 : 75, stillEligible, accountTag);
             ZaloGroupMaker.GroupOutcome outcome;
@@ -688,12 +698,28 @@ public class ZcaBridgeGateway implements ZaloLink {
                     || role == null || !java.util.Set.of("ADMIN", "MEMBER", "ABSENT", "UNKNOWN").contains(role)) {
                 return DeputyInspection.failed("BAD_RESPONSE");
             }
-            return new DeputyInspection("OK", null, groupId, n.path("owner").asBoolean(), role);
+            return new DeputyInspection("OK", null, groupId, n.path("owner").asBoolean(), role, diag(n.path("deputyDiag")));
         } catch (Unreachable e) {
             return DeputyInspection.failed("BRIDGE_DOWN");
         } catch (Exception e) {
             return DeputyInspection.failed("INSPECT_FAILED");
         }
+    }
+
+    /** Chỉ nhận các con số đếm đã biết khóa (tối đa vài ký tự mỗi số); bỏ mọi thứ khác để không đưa chữ lạ vào nhật ký. */
+    private static String diag(JsonNode d) {
+        if (d == null || !d.isObject()) return null;
+        StringBuilder out = new StringBuilder();
+        for (String key : new String[]{"hasMore", "total", "memberIds", "currentMems", "pending"}) {
+            JsonNode v = d.path(key);
+            if (v.isInt() && v.asInt() >= 0 && v.asInt() <= 100000) {
+                out.append(out.length() == 0 ? "" : " ").append(key).append('=').append(v.asInt());
+            }
+        }
+        if (d.path("pendingTarget").isBoolean()) {
+            out.append(out.length() == 0 ? "" : " ").append("pendingTarget=").append(d.path("pendingTarget").asBoolean());
+        }
+        return out.length() == 0 ? null : out.toString();
     }
 
     @Override

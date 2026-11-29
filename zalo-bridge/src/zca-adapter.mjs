@@ -29,6 +29,21 @@ function deputyRole(group, uid) {
   return complete ? 'ABSENT' : 'UNKNOWN';
 }
 
+/** Chỉ các con số đếm (không có mã Zalo của ai) để biết vì sao chưa đọc rõ được vai trò của một người trong nhóm. */
+function deputyDiag(group, uid) {
+  const count = (list) => (Array.isArray(list) ? list.length : null);
+  const pending = group.pendingApprove?.uids;
+  const diag = {
+    hasMore: Number.isSafeInteger(group.hasMoreMember) ? group.hasMoreMember : null,
+    total: Number.isSafeInteger(group.totalMember) ? group.totalMember : null,
+    memberIds: count(group.memberIds),
+    currentMems: count(group.currentMems),
+    pending: count(pending),
+    pendingTarget: Array.isArray(pending) && pending.includes(uid),
+  };
+  return diag;
+}
+
 export class ZcaAdapter {
   constructor() {
     // checkUpdate: false để không gọi ra ngoài chỉ để kiểm phiên bản gói; logging: false để thư viện không in dữ liệu.
@@ -213,7 +228,8 @@ export class ZcaAdapter {
     if (deputyUid !== null) {
       if (!validZaloId(group.groupId) || !validZaloId(own) || !validZaloId(group.creatorId)
         || !group.adminIds.every(validZaloId)) return null;
-      return { ...evidence, groupId, owner, deputyRole: deputyRole(group, deputyUid) };
+      const role = deputyRole(group, deputyUid);
+      return { ...evidence, groupId, owner, deputyRole: role, ...(role === 'UNKNOWN' ? { deputyDiag: deputyDiag(group, deputyUid) } : {}) };
     }
     if (evidence.adminOnlyAdd && !admin) return evidence;
 

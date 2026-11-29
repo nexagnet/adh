@@ -40,3 +40,24 @@ test('đọc vai trò phó nhóm từ đúng người và chỉ kết luận v�
   assert.equal((await evidence('111')).owner, false);
   assert.equal((await evidence('111')).admin, true);
 });
+
+test('vai trò chưa rõ kèm số đếm chẩn đoán, không có mã Zalo của ai', async () => {
+  const adapter = new ZcaAdapter();
+  const group = {
+    groupId: '222', creatorId: '1000', adminIds: ['111'],
+    memberIds: ['1000', '111'], currentMems: [{ id: '1000' }],
+    totalMember: 7, hasMoreMember: 1, pendingApprove: { uids: ['444', '555'] }, setting: { addMemberOnly: 1 },
+  };
+  adapter.api = {
+    getAllGroups: async () => ({ gridVerMap: { '222': 1 } }),
+    getGroupInfo: async () => ({ gridInfoMap: { '222': group } }),
+    getOwnId: () => '1000',
+  };
+  const unknown = await adapter.inspectGroup('222', '444');
+  assert.equal(unknown.deputyRole, 'UNKNOWN');
+  assert.deepEqual(unknown.deputyDiag, { hasMore: 1, total: 7, memberIds: 2, currentMems: 1, pending: 2, pendingTarget: true });
+  assert.equal(JSON.stringify(unknown.deputyDiag).includes('555'), false);
+  const member = await adapter.inspectGroup('222', '111');
+  assert.equal(member.deputyRole, 'ADMIN');
+  assert.equal('deputyDiag' in member, false);
+});
