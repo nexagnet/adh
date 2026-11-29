@@ -95,8 +95,11 @@
             <p th:if="${autoApproved}"><span class="badge ok">ĐÃ DUYỆT</span> Hệ thống tự gửi Tin 1 cho các khách "Chưa gửi" của chiến dịch này, từng khách <strong>một lần</strong>,
                 theo hạn mức và khoảng nghỉ cố định ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Công tắc tự gửi tin hiện
                 <strong th:text="${autoSwitch ? 'BẬT' : 'TẮT (chưa gửi gì)'}">TẮT</strong>.</p>
-            <p th:unless="${autoApproved}"><span class="badge">CHƯA DUYỆT</span> Chiến dịch này <strong>chưa được tự gửi</strong>. Hãy thử trước với số thử ở <a th:href="@{/zalo(tab=thu)}">Chế độ thử</a>,
-                xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi mới duyệt.</p>
+            <p th:unless="${autoApproved}"><span class="badge">CHƯA DUYỆT</span> Chiến dịch này <strong>chưa được tự gửi</strong>.
+                <th:block th:if="${@testMode.testOnly()}">Hãy thử trước với số thử ở <a th:href="@{/zalo(tab=thu)}">Chế độ thử</a>,
+                xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi mới duyệt.</th:block>
+                <th:block th:unless="${@testMode.testOnly()}">Xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi duyệt.
+                Duyệt xong, hệ thống bắt đầu nhắn cho khách thật theo hạn mức và giờ gửi.</th:block></p>
             <div class="actions">
                 <form th:action="@{/campaigns/{id}/auto-send/approve(id=${campaign.id})}" method="post" th:unless="${autoApproved}">
                     <button type="submit" class="btn" th:disabled="${campaign.ready == 0}">Duyệt cho hệ thống tự gửi</button>
@@ -127,6 +130,8 @@
                th:if="${waiting > 0}">
                 <strong th:text="${waiting}">0</strong> khách đang trong danh sách <strong>gửi lại Tin 1</strong>: Zalo không cho gửi Tin 1 vì họ không nhận tin người lạ.
                 Hệ thống đã gửi lời mời kết bạn, khách đồng ý kết bạn thì Tin 1 được gửi lại (một lần), rồi mới thêm vào nhóm.</p>
+            <details class="more" th:attr="open=${rows.size() <= 10} ? 'open' : null">
+                <summary th:text="${rows.isEmpty()} ? 'Danh sách lời mời' : 'Xem danh sách ' + ${rows.size()} + ' lời mời'">Xem danh sách lời mời</summary>
             <div class="table-wrap">
                 <table data-filter data-sticky>
                     <thead>
@@ -150,6 +155,7 @@
                     </tbody>
                 </table>
             </div>
+            </details>
         </section>
         <details class="more" th:unless="${rows.isEmpty()}">
             <summary>Xem trước tin gửi cho từng khách</summary>
