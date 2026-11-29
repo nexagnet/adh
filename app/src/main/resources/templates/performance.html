@@ -36,7 +36,7 @@
     <section>
         <h2>Từng chiến dịch</h2>
         <div class="table-wrap" th:if="${!overview.campaigns.isEmpty()}">
-            <table data-sticky>
+            <table class="compact-m" data-sticky>
                 <tr><th>Chiến dịch</th><th>Khu vực</th><th>Đã mời</th><th>Đã kết bạn</th><th>Đã vào nhóm</th><th>Người mua</th><th>Lần mua</th><th>Doanh thu đã đối soát (đồng)</th></tr>
                 <tr th:each="c : ${overview.campaigns}">
                     <td><a th:href="@{/campaigns/{id}(id=${c.id})}" th:text="${c.name}">Đợt 1</a></td>
