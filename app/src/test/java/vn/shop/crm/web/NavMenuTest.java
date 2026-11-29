@@ -87,8 +87,6 @@ class NavMenuTest extends AbstractPostgresTest {
     @Test
     void trangConLaTabCuaMucChaNenToSangMucCha() {
         assertThat(activeLabel("/advisor")).containsExactly("Chiến dịch mời");
-        assertThat(activeLabel("/today")).containsExactly("Chiến dịch mời");
-        assertThat(activeLabel("/friends")).containsExactly("Nhóm Zalo");
         assertThat(activeLabel("/zalo/groups")).containsExactly("Nhóm Zalo");
         assertThat(activeLabel("/campaigns/5")).containsExactly("Chiến dịch mời");
         // Nhóm "Khác" gập và tự mở khi mục đang xem nằm trong đó.
@@ -110,10 +108,10 @@ class NavMenuTest extends AbstractPostgresTest {
                     .andExpect(content().string(containsString("aria-label=\"Các phần của chiến dịch\"")))
                     .andExpect(content().string(containsString("Đề xuất của AI")));
         }
-        for (String path : new String[]{"/groups", "/friends"}) {
+        for (String path : new String[]{"/groups"}) {
             mvc.perform(get(path).with(owner)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("aria-label=\"Các phần của nhóm Zalo\"")))
-                    .andExpect(content().string(containsString("Chờ vào nhóm")));
+                    .andExpect(content().string(containsString("Gán mã nhóm Zalo")));
         }
     }
 
@@ -130,7 +128,7 @@ class NavMenuTest extends AbstractPostgresTest {
     void moiTrangQuanTriCoDaiCheDoThuHoacChayThat() throws Exception {
         // Test chạy với app.zalo.safety.live=true nên dải đỏ "CHẠY THẬT" phải hiện ở mọi trang điều khiển, kể cả các trang trước đây thiếu dải.
         var owner = user("admin").roles("OWNER");
-        for (String path : new String[]{"/handoffs", "/performance", "/zalo/reply", "/friends", "/groups", "/map", "/bot", "/campaigns", "/advisor"}) {
+        for (String path : new String[]{"/handoffs", "/performance", "/zalo/reply", "/groups", "/map", "/bot", "/campaigns", "/advisor"}) {
             mvc.perform(get(path).with(owner)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("Đang CHẠY THẬT")));
         }

@@ -225,17 +225,6 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
     }
 
     @Test
-    void cauDaoChungChiHienNutMoLaiOTaiKhoanBaoLoi() throws Exception {
-        ZaloAccountContext.run(2, () -> auto.trip("RESTRICTED:VERIFY", "test"));
-        mvc.perform(get("/zalo?account=1").with(owner())).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Tất cả tài khoản đang dừng")))
-                .andExpect(content().string(containsString("href=\"/zalo?account=2\"")))
-                .andExpect(content().string(not(containsString("action=\"/zalo/reopen?account=1\""))));
-        mvc.perform(get("/zalo?account=2").with(owner())).andExpect(status().isOk())
-                .andExpect(content().string(containsString("action=\"/zalo/reopen?account=2\"")));
-    }
-
-    @Test
     void taiKhoanThuKhongTaoDonGiaVaoDuLieuDungChungDangChayThat() throws Exception {
         mvc.perform(get("/zalo?account=2&tab=thu").with(owner())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Đang ở chế độ thử")))
@@ -264,5 +253,46 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/messages/total-limit").with(staff).with(csrf()).param("daily", "80")).andExpect(status().isForbidden());
         mvc.perform(post("/zalo/accounts/2/enabled").with(staff).with(csrf()).param("on", "false")).andExpect(status().isForbidden());
         assertThat(registry.active()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void khoiDoCoNutMoLaiODayTaiKhoanKhiLenhDungDoTaiKhoanKhacGiu() throws Exception {
+        ZaloAccountContext.run(2, () -> auto.trip("SYSTEM_ERROR:Z216", "test"));
+
+        // Tài khoản 1 chỉ bị dừng chung: khối đỏ nói rõ ai báo lỗi, không có "chưa có nhãn" hay mã thô, và nút nằm ngay đó
+        String one = mvc.perform(get("/zalo?tab=tinh-trang&account=1").with(owner())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(one).contains("id=\"cau-dao\"").contains("Tài khoản phụ 2 báo:").contains("Z216")
+                .contains("action=\"/zalo/reopen?account=2\"").contains("Mở lại ở Tài khoản phụ 2")
+                .doesNotContain("chưa có nhãn").doesNotContain("TK_KHAC_DUNG");
+
+        // Tài khoản 2 giữ lệnh dừng: nút "Mở lại" ngay trong khối đỏ, không có đường dẫn vòng về chính nó
+        String two = mvc.perform(get("/zalo?tab=tinh-trang&account=2").with(owner())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(two).contains("action=\"/zalo/reopen?account=2\"").contains(">Mở lại</button>")
+                .doesNotContain("Mở lại ở Tài khoản phụ 2").doesNotContain("chưa có nhãn");
+    }
+
+    @Test
+    void tongQuanBaoKhiBatKyTaiKhoanNaoDungKhongChiTaiKhoanMot() throws Exception {
+        ZaloAccountContext.run(1, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        mvc.perform(get("/").with(owner())).andExpect(content().string(not(containsString("Hệ thống Zalo đang dừng"))));
+
+        // Lệnh dừng chỉ của tài khoản 2 (không dừng chung): Tổng quan vẫn phải báo, ghi rõ tài khoản nào
+        ZaloAccountContext.run(2, () -> auto.trip("DUNG_TAY", "test"));
+        String home = mvc.perform(get("/").with(owner())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(home).contains("Tài khoản phụ 2: Hệ thống Zalo đang dừng vì: Có người bấm dừng")
+                .contains("/zalo?account=2").doesNotContain("Bộ nối Zalo đã DỪNG").doesNotContain("chưa có nhãn");
+    }
+
+    @Test
+    void tongQuanChiHienMotDongKhiDungChung() throws Exception {
+        ZaloAccountContext.run(1, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.trip("SYSTEM_ERROR:Z216", "test"));
+        String home = mvc.perform(get("/").with(owner())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(home.split("Hệ thống Zalo đang dừng vì", -1)).hasSize(2);
+        assertThat(home).contains("Tài khoản phụ 2 báo:");
     }
 }

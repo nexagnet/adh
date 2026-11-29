@@ -17,7 +17,7 @@
     </li>
 </ol>
 <div th:fragment="testModeAlert" class="status-stack">
-    <div class="notice warn mode-strip" th:if="${@testMode.live()}">
+    <div class="notice bad mode-strip" th:if="${@testMode.live()}">
         <strong>Đang CHẠY THẬT</strong>
         <span>Chiến dịch đã duyệt có thể nhắn cho khách thật.</span>
         <a th:href="${account != null} ? @{/zalo#dieu-khien-zalo(account=${account})} : @{/zalo#dieu-khien-zalo}">Điều khiển dừng Zalo</a>
@@ -29,16 +29,18 @@
         <a th:href="@{/zalo(tab=thu)}">Xem danh sách số thử</a>
     </div>
 </div>
-<div th:fragment="zaloAlert" class="status-stack" th:with="za=${@zaloAutoService.alert().orElse(null)}, zh=${@zaloHealthService.open()}">
+<div th:fragment="zaloAlert" class="status-stack" th:with="zas=${@zaloAlertBoard.alerts()}, zh=${@zaloHealthService.open()}">
     <div class="notice" th:each="h : ${zh}" th:classappend="${h.critical} ? 'bad' : 'warn'">
         <strong th:text="${@zaloLabels.healthTitle(h.kind)}">Zalo có dấu hiệu hạn chế tài khoản phụ</strong>
         <span th:text="${@zaloLabels.healthAdvice(h.kind)}">Việc cần làm.</span>
         <a th:href="@{/zalo}">Mở trang Zalo tài khoản phụ</a>
     </div>
-    <div class="notice" th:if="${za != null and (za.level == 'info' or zh.isEmpty())}" th:classappend="${za.level}">
-        <strong th:text="${za.text}">Bộ nối Zalo đã dừng</strong>
-        <a th:href="@{/zalo}">Mở trang Zalo tài khoản phụ</a>
-    </div>
+    <th:block th:each="za : ${zas}">
+        <div class="notice" th:if="${za.level == 'info' or zh.isEmpty()}" th:classappend="${za.level}">
+            <strong th:text="${za.text}">Hệ thống Zalo đang dừng</strong>
+            <a th:href="@{/zalo(account=${za.account})}">Mở trang Zalo tài khoản phụ</a>
+        </div>
+    </th:block>
 </div>
 <div th:fragment="campaignTabs(current)" class="tabs" role="navigation" aria-label="Các phần của chiến dịch">
     <a th:href="@{/campaigns}" th:classappend="${current == 'campaigns'} ? 'active'" th:attr="aria-current=${current == 'campaigns'} ? 'page'">Chiến dịch</a>
@@ -47,7 +49,6 @@
 </div>
 <div th:fragment="groupTabs(current)" class="tabs" role="navigation" aria-label="Các phần của nhóm Zalo">
     <a th:href="@{/groups}" th:classappend="${current == 'groups'} ? 'active'" th:attr="aria-current=${current == 'groups'} ? 'page'">Nhóm Zalo</a>
-    <a th:href="@{/friends}" th:classappend="${current == 'friends'} ? 'active'" th:attr="aria-current=${current == 'friends'} ? 'page'">Chờ vào nhóm<span th:if="${@navMenu.friendBadge() > 0}" th:text="' (' + ${@navMenu.friendBadge()} + ')'"></span></a>
     <a th:href="${current == 'zalo-groups'} ? @{/zalo/groups(account=${account})} : @{/zalo/groups}" th:classappend="${current == 'zalo-groups'} ? 'active'" th:attr="aria-current=${current == 'zalo-groups'} ? 'page'">Gán mã nhóm Zalo</a>
 </div>
 <nav th:fragment="nav" class="nav" aria-label="Menu chính">

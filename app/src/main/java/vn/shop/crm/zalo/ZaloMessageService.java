@@ -70,7 +70,7 @@ public class ZaloMessageService {
 
     public enum Block {
         SWITCH_OFF("Công tắc tự gửi tin đang TẮT"),
-        MODE_OFF("Bộ nối Zalo đang tắt hoặc đã dừng (cầu dao)"),
+        MODE_OFF("Zalo đang tắt hoặc đã tự dừng (xem khối đỏ ở đầu trang)"),
         OUTSIDE_WINDOW("Ngoài khung giờ được gửi"),
         DAILY_LIMIT("Đã đủ số khách được nhắn trong ngày"),
         TOTAL_LIMIT("Đã đủ tổng số khách được nhắn trong ngày của mọi tài khoản phụ"),

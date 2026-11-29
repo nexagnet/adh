@@ -47,7 +47,13 @@ public class ZaloLabels {
             Map.entry("LOGIN_REQUIRED", "Cầu nối cần quét lại mã QR"),
             Map.entry("TRIPPED", "Cầu nối tự dừng"),
             Map.entry("TAO_NHOM_INTERRUPTED", "Sập đúng lúc đang tạo nhóm, không biết nhóm đã tạo chưa"),
-            Map.entry("GROUP_LIMIT", "Chạm trần số nhóm mới mỗi ngày của cầu nối"));
+            Map.entry("GROUP_LIMIT", "Chạm trần số nhóm mới mỗi ngày của cầu nối"),
+            Map.entry("STOP", "Có người bấm dừng"),
+            Map.entry("FRIEND_LIMIT", "Chạm trần số lời mời kết bạn mỗi ngày"),
+            Map.entry("ADD_REVIEW", "Có lượt thêm khách vào nhóm chưa rõ kết quả, cần kiểm tra bằng mắt trên Zalo"),
+            Map.entry("RECONNECT", "Nối lại Zalo nhiều lần không được"),
+            Map.entry("UNREACHABLE", "Không gọi được tới Zalo"),
+            Map.entry("STOPPED", "Có người bấm dừng"));
 
     private static final Map<String, String> ACTION = Map.ofEntries(
             Map.entry(ZaloAutoSettings.A_LISTEN, "Nhận sự kiện kết bạn"),
@@ -115,7 +121,7 @@ public class ZaloLabels {
             ZaloHealthService.K_RESTRICTED, "Zalo có dấu hiệu hạn chế tài khoản phụ",
             ZaloHealthService.K_STRANGE, "Lỗi lạ hoặc không biết tin đã gửi chưa",
             ZaloHealthService.K_ACCOUNT, "Tài khoản đăng nhập không đúng, hoặc Zalo đang mở ở nơi khác",
-            ZaloHealthService.K_STOPPED, "Bộ nối Zalo đã tự dừng",
+            ZaloHealthService.K_STOPPED, "Hệ thống Zalo đã tự dừng",
             ZaloHealthService.K_FAIL_RATE, "Nhiều tin gửi bị lỗi trong 24 giờ qua",
             ZaloHealthService.K_BRIDGE_DOWN, "Không gọi được tới cầu nối Zalo hơn 15 phút",
             ZaloHealthService.K_REFUSAL, "Có chiến dịch bị tự dừng vì nhiều khách từ chối");
@@ -125,7 +131,7 @@ public class ZaloLabels {
             ZaloHealthService.K_RESTRICTED, "Bộ nối đã tự dừng. Đừng bấm Mở lại ngay. Mở Zalo trên điện thoại của tài khoản phụ xem có yêu cầu xác minh hay thông báo hạn chế không, chờ ít nhất một ngày rồi mở lại với hạn mức thấp hơn.",
             ZaloHealthService.K_STRANGE, "Hệ thống không tự gửi lại. Xem nhật ký và kiểm tra trên Zalo của tài khoản phụ xem tin đã đi chưa rồi mới bấm Mở lại. Mã ghi bên cạnh gửi cho Việt để biết đây là lỗi gì.",
             ZaloHealthService.K_ACCOUNT, "Đăng xuất Zalo của tài khoản phụ ở máy khác, hoặc quét lại mã QR bằng đúng tài khoản phụ.",
-            ZaloHealthService.K_STOPPED, "Đọc nhật ký bên dưới để biết vì sao, xử lý rồi bấm Mở lại.",
+            ZaloHealthService.K_STOPPED, "Xem khối đỏ ở đầu trang để biết vì sao dừng, làm theo mục \"Bạn cần làm\" rồi bấm Mở lại.",
             ZaloHealthService.K_FAIL_RATE, "Chưa dừng, nhưng Zalo đang từ chối nhiều tin. Nên giảm hạn mức mỗi ngày hoặc bấm Dừng ngay, rồi xem nhật ký gửi.",
             ZaloHealthService.K_BRIDGE_DOWN, "Nhờ Việt kiểm tra máy chủ: cầu nối có thể đang tắt hoặc máy hết bộ nhớ.",
             ZaloHealthService.K_REFUSAL, "Mở chiến dịch bị dừng để xem lý do. Đọc lại nội dung tin, xem có làm khách khó chịu không. Chỉ duyệt lại khi đã sửa; sau khi duyệt lại, hệ thống đếm tỷ lệ từ chối từ đầu.");
@@ -142,27 +148,74 @@ public class ZaloLabels {
         return BRIDGE_STATE.getOrDefault(code, "Chưa rõ");
     }
 
-    /** Lý do dừng; mã có đuôi ({@code SYSTEM_ERROR:Z123}, {@code BRIDGE_LIMIT}) được bóc để lấy nhãn. */
+    private static final String OTHER_ACCOUNT = "TK_KHAC_DUNG:";
+
+    /** Bỏ tiền tố kỹ thuật (BRIDGE_, TRA_SO_ME_) và phần "tài khoản khác dừng" ở đầu, để còn lại mã lý do gốc. */
+    private static String core(String code) {
+        String c = code.strip();
+        if (c.startsWith(OTHER_ACCOUNT)) {
+            c = c.substring(OTHER_ACCOUNT.length());
+            int last = c.lastIndexOf(':');
+            if (last > 0 && c.substring(last + 1).matches("[0-9]{1,6}")) {
+                c = c.substring(0, last);
+            }
+        }
+        if (c.startsWith("BRIDGE_")) {
+            c = c.substring("BRIDGE_".length());
+        }
+        if (c.startsWith("TRA_SO_ME_")) {
+            c = c.substring("TRA_SO_ME_".length());
+        }
+        return c;
+    }
+
+    /** Mã tài khoản đã báo lỗi khi lý do dừng là của tài khoản khác ({@code TK_KHAC_DUNG:...:2} cho "2"); không phải thì rỗng. */
+    public String otherAccount(String code) {
+        if (code == null || !code.startsWith(OTHER_ACCOUNT)) {
+            return "";
+        }
+        int last = code.lastIndexOf(':');
+        String tail = code.substring(last + 1);
+        return last > OTHER_ACCOUNT.length() - 1 && tail.matches("[0-9]{1,6}") ? tail : "";
+    }
+
+    /** Lý do dừng bằng lời thường; không bao giờ trả mã thô hay chữ "chưa có nhãn". */
     public String reason(String code) {
         if (code == null || code.isBlank()) {
             return "";
         }
-        String c = code.startsWith("BRIDGE_") ? code.substring("BRIDGE_".length()) : code;
+        String c = core(code);
         int colon = c.indexOf(':');
         String head = colon > 0 ? c.substring(0, colon) : c;
-        return REASON.getOrDefault(head, "Lý do chưa có nhãn");
+        String label = REASON.getOrDefault(head, "Hệ thống gặp tình huống chưa rõ nên đã dừng để an toàn");
+        String other = otherAccount(code);
+        return other.isEmpty() ? label : "Tài khoản phụ " + other + " báo: " + label.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + label.substring(1);
+    }
+
+    /** Lời cho phần "Sức khỏe": mã lý do thành lời thường (kèm mã Zalo nếu có); tỷ lệ và số thì giữ nguyên. */
+    public String healthDetail(String detail) {
+        if (detail == null || detail.isBlank()) {
+            return "";
+        }
+        if (!detail.matches("[A-Za-z0-9_:]+") || detail.matches("[0-9.:]+")) {
+            return detail;
+        }
+        String r = reason(detail);
+        String z = reasonCode(detail);
+        return z.isEmpty() ? r : r + " (mã lỗi Zalo " + z + ")";
     }
 
     /** Mã lỗi Zalo đi kèm lý do dừng (ví dụ {@code SYSTEM_ERROR:Z216} cho "Z216"); không có thì rỗng. */
     public String reasonCode(String code) {
-        if (code == null) {
+        if (code == null || code.isBlank()) {
             return "";
         }
-        int colon = code.indexOf(':');
-        if (colon < 0 || colon == code.length() - 1) {
+        String c = core(code);
+        int colon = c.indexOf(':');
+        if (colon < 0 || colon == c.length() - 1) {
             return "";
         }
-        String tail = code.substring(colon + 1).trim();
+        String tail = c.substring(colon + 1).trim();
         return tail.matches("[A-Za-z0-9_]{1,24}") ? tail : "";
     }
 
@@ -190,7 +243,7 @@ public class ZaloLabels {
         if (code == null || code.isBlank()) {
             return ADVICE_DEFAULT;
         }
-        String c = code.startsWith("BRIDGE_") ? code.substring("BRIDGE_".length()) : code;
+        String c = core(code);
         int colon = c.indexOf(':');
         String head = colon > 0 ? c.substring(0, colon) : c;
         if (REASON_ADVICE.containsKey(head)) {

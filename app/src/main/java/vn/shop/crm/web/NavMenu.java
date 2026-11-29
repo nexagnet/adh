@@ -83,17 +83,12 @@ public class NavMenu {
         return proposals.open().size();
     }
 
-    /** Số khách đã kết bạn đang chờ thêm vào nhóm, hiện trên tab "Chờ vào nhóm" của trang nhóm. */
-    public long friendBadge() {
-        return invites.friendStats().readyToAdd();
-    }
-
     /** Trang con nằm dưới một mục menu cha (tab của trang cha) thì tô sáng mục cha. */
     static String highlightKey(String key) {
-        if (key.equals("/advisor") || key.equals("/today")) {
+        if (key.equals("/advisor")) {
             return "/campaigns";
         }
-        if (key.equals("/friends") || key.equals("/zalo/groups")) {
+        if (key.equals("/zalo/groups")) {
             return "/groups";
         }
         return key;

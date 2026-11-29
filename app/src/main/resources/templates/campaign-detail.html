@@ -95,8 +95,11 @@
             <p th:if="${autoApproved}"><span class="badge ok">ĐÃ DUYỆT</span> Hệ thống tự gửi Tin 1 cho các khách "Chưa gửi" của chiến dịch này, từng khách <strong>một lần</strong>,
                 theo hạn mức và khoảng nghỉ cố định ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Công tắc tự gửi tin hiện
                 <strong th:text="${autoSwitch ? 'BẬT' : 'TẮT (chưa gửi gì)'}">TẮT</strong>.</p>
-            <p th:unless="${autoApproved}"><span class="badge">CHƯA DUYỆT</span> Chiến dịch này <strong>chưa được tự gửi</strong>. Hãy thử trước với số thử ở <a th:href="@{/zalo(tab=thu)}">Chế độ thử</a>,
-                xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi mới duyệt.</p>
+            <p th:unless="${autoApproved}"><span class="badge">CHƯA DUYỆT</span> Chiến dịch này <strong>chưa được tự gửi</strong>.
+                <th:block th:if="${@testMode.testOnly()}">Hãy thử trước với số thử ở <a th:href="@{/zalo(tab=thu)}">Chế độ thử</a>,
+                xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi mới duyệt.</th:block>
+                <th:block th:unless="${@testMode.testOnly()}">Xem lại <a th:href="@{/campaigns/{id}(id=${campaign.id},tab='tin')}">nội dung tin</a> rồi duyệt.
+                Duyệt xong, hệ thống bắt đầu nhắn cho khách thật theo hạn mức và giờ gửi.</th:block></p>
             <div class="actions">
                 <form th:action="@{/campaigns/{id}/auto-send/approve(id=${campaign.id})}" method="post" th:unless="${autoApproved}">
                     <button type="submit" class="btn" th:disabled="${campaign.ready == 0}">Duyệt cho hệ thống tự gửi</button>
@@ -127,6 +130,8 @@
                th:if="${waiting > 0}">
                 <strong th:text="${waiting}">0</strong> khách đang trong danh sách <strong>gửi lại Tin 1</strong>: Zalo không cho gửi Tin 1 vì họ không nhận tin người lạ.
                 Hệ thống đã gửi lời mời kết bạn, khách đồng ý kết bạn thì Tin 1 được gửi lại (một lần), rồi mới thêm vào nhóm.</p>
+            <details class="more" th:attr="open=${rows.size() <= 10} ? 'open' : null">
+                <summary th:text="${rows.isEmpty()} ? 'Danh sách lời mời' : 'Xem danh sách ' + ${rows.size()} + ' lời mời'">Xem danh sách lời mời</summary>
             <div class="table-wrap">
                 <table data-filter data-sticky>
                     <thead>
@@ -150,6 +155,7 @@
                     </tbody>
                 </table>
             </div>
+            </details>
         </section>
         <details class="more" th:unless="${rows.isEmpty()}">
             <summary>Xem trước tin gửi cho từng khách</summary>
@@ -349,23 +355,6 @@
         </form>
     </div>
 
-    <details class="more" th:if="${campaign.ready > 0}">
-        <summary>Cách dự phòng: gửi tay (chỉ khi tự gửi chưa chạy; sẽ bỏ sau khi thử xong)</summary>
-    <div class="notice">Cách gửi tay: xuất danh sách, nhắn từng khách <strong>một lần duy nhất</strong> bằng
-        tài khoản Zalo phụ của cửa hàng. Khách đồng ý kết bạn thì bấm <em>Đã kết bạn</em>; thêm họ vào nhóm cùng khu vực (cột "Nhóm Zalo") rồi bấm
-        <em>Đã vào nhóm</em>, hoặc gửi link nhóm cho khách tự bấm (mục <em>Gửi link nhóm</em> ở cột Bước tiếp theo) rồi bấm <em>Đã gửi link nhóm</em>. Khách từ chối thì bấm <em>Khách từ chối</em>, số đó không bao giờ được nhắn lại. Bạn có thể chạy thử trước để xem sẽ gửi gì.</div>
-
-        <div class="actions">
-            <a class="btn secondary" th:href="@{/today(campaign=${campaign.id})}">Mở lô nhắn hôm nay</a>
-            <form th:action="@{/campaigns/{id}/export.csv(id=${campaign.id})}" method="post">
-                <button type="submit" class="btn secondary" th:disabled="${paused}">Xuất danh sách để gửi tay (dự phòng)</button>
-            </form>
-        </div>
-        <p class="hint" th:if="${campaign.ready > 0}">Gửi tay: xuất danh sách (có thêm cột khu vực và nhóm gợi ý), rồi đánh dấu từng bước ở trang này.
-        Đừng vừa duyệt tự gửi vừa xuất danh sách cho cùng khách: lời mời nào đã "Đã gửi" thì không bị gửi lại.</p>
-        <p class="hint" th:if="${campaign.ready > 0}">Xuất danh sách sẽ đánh dấu các lời mời trong file là "đã gửi" (kênh gửi tay).
-        Hệ thống không biết tin có tới khách hay chưa. Mỗi ngày chỉ xuất tối đa theo hạn mức ở mục Gửi tin.</p>
-    </details>
     </th:block>
 </main>
 <script th:src="@{/copy.js}" defer></script>

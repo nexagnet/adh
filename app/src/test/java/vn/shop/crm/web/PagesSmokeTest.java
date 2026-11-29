@@ -143,7 +143,7 @@ class PagesSmokeTest extends AbstractPostgresTest {
         mvc.perform(get("/campaigns/" + campaign).with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("CHƯA DUYỆT")));
         mvc.perform(get("/campaigns/" + campaign).param("tab", "tin").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Xuất danh sách để gửi tay (dự phòng)")));
+                .andExpect(content().string(containsString("Chạy thử (không gửi gì)")));
         mvc.perform(get("/groups").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Chỗ trống trong các nhóm")));
     }
