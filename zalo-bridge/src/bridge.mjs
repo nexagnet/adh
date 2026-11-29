@@ -1208,7 +1208,7 @@ export class Bridge {
 
   // ---------- đọc danh sách nhóm (chỉ đọc) ----------
 
-  /** Đọc bằng chứng của đúng một nhóm qua phiên hiện tại, bỏ mọi kết quả trả về sau khi phiên đổi. */
+  /** Đọc link mời một nhóm qua phiên hiện tại để biết mã nhóm và quyền của tài khoản; bỏ kết quả trả về sau khi phiên đổi. */
   async readGroupJoinTarget(inviteLink) {
     if (typeof inviteLink !== 'string' || !/^https:\/\/zalo\.me\/g\/[a-zA-Z0-9_-]{1,100}$/.test(inviteLink)) {
       return { ok: false, code: 'BAD_INPUT' };
@@ -1290,6 +1290,7 @@ export class Bridge {
     }
   }
 
+  /** Đọc bằng chứng của đúng một nhóm qua phiên hiện tại, bỏ mọi kết quả trả về sau khi phiên đổi. */
   async inspectGroup(groupId, deputyUid = null) {
     if (typeof groupId !== 'string' || !ZALO_ID.test(groupId)
       || (deputyUid !== null && (typeof deputyUid !== 'string' || !ZALO_ID.test(deputyUid)))) {

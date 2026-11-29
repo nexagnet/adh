@@ -17,7 +17,7 @@
     </li>
 </ol>
 <div th:fragment="testModeAlert" class="status-stack">
-    <div class="notice warn mode-strip" th:if="${@testMode.live()}">
+    <div class="notice bad mode-strip" th:if="${@testMode.live()}">
         <strong>Đang CHẠY THẬT</strong>
         <span>Chiến dịch đã duyệt có thể nhắn cho khách thật.</span>
         <a th:href="${account != null} ? @{/zalo#dieu-khien-zalo(account=${account})} : @{/zalo#dieu-khien-zalo}">Điều khiển dừng Zalo</a>
