@@ -36,7 +36,7 @@ class ZaloAdminPageOffTest extends AbstractPostgresTest {
         var owner = user("admin").roles("OWNER");
         mvc.perform(get("/groups").with(owner)).andExpect(content().string(containsString("Zalo tài khoản phụ")));
         mvc.perform(get("/zalo").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Bộ nối Zalo đang tắt")))
+                .andExpect(content().string(containsString("Zalo tự động đang tắt")))
                 .andExpect(content().string(not(containsString("Quét mã QR"))));
         mvc.perform(get("/zalo?tab=cau-hinh").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"zalo-account-config\"")))

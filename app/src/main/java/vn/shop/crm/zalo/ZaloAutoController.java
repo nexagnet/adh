@@ -73,7 +73,7 @@ public class ZaloAutoController {
     }
 
     static final java.util.List<Tab> TABS = java.util.List.of(
-            new Tab("tinh-trang", "Tình trạng"), new Tab("cau-hinh", "Cấu hình"),
+            new Tab("tinh-trang", "Tình trạng"), new Tab("cau-hinh", "Tài khoản"),
             new Tab("gioi-han", "Giới hạn"), new Tab("nhom", "Nhóm"),
             new Tab("thu", "Thử và nhật ký"));
 

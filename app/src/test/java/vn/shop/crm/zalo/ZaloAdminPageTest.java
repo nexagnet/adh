@@ -226,13 +226,26 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/stop").with(owner()).with(csrf())).andExpect(status().is3xxRedirection());
         assertThat(cfg.tripped()).isTrue();
         assertThat(fake.stops).isEqualTo(1);
-        mvc.perform(get("/zalo").with(owner())).andExpect(content().string(containsString("Bộ nối Zalo đang dừng")))
+        mvc.perform(get("/zalo").with(owner())).andExpect(content().string(containsString("Hệ thống đã dừng mọi việc gửi tin")))
                 .andExpect(content().string(containsString("Có người bấm dừng")))
                 .andExpect(content().string(not(containsString("DUNG_TAY"))));
         assertThat(fake.resumes).isZero();
         mvc.perform(post("/zalo/reopen").with(owner()).with(csrf())).andExpect(status().is3xxRedirection());
         assertThat(cfg.tripped()).isFalse();
         assertThat(fake.resumes).isEqualTo(1);
+    }
+
+    @Test
+    void cauDaoDungVoiMaLoiLaHienMaVaViecCanLam() throws Exception {
+        cfg.setMode(ZaloMode.CONFIRM, false, "người thật");
+        cfg.trip("SYSTEM_ERROR:Z216", "system");
+        mvc.perform(get("/zalo").with(owner())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Hệ thống đã dừng mọi việc gửi tin")))
+                .andExpect(content().string(containsString("Lỗi lạ hoặc không biết kết quả")))
+                .andExpect(content().string(containsString("<code>Z216</code>")))
+                .andExpect(content().string(containsString("Bạn cần làm:")))
+                .andExpect(content().string(containsString("chưa biết là lỗi của riêng một khách")))
+                .andExpect(content().string(not(containsString("SYSTEM_ERROR"))));
     }
 
     @Test

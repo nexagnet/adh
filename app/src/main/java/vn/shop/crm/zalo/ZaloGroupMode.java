@@ -3,8 +3,8 @@ package vn.shop.crm.zalo;
 /** Nấc của việc tự tạo nhóm (D19). Mặc định {@link #OFF}; bật lần đầu nên chọn {@link #CONFIRM}. */
 public enum ZaloGroupMode {
     OFF("Tắt"),
-    CONFIRM("Xác nhận: mẹ bấm duyệt từng nhóm"),
-    AUTO("Tự động: tự tạo trong trần mỗi ngày");
+    CONFIRM("Bạn duyệt từng nhóm"),
+    AUTO("Tự động tạo khi đủ điều kiện");
 
     private final String label;
 

@@ -3,7 +3,7 @@
 
     <div class="cards">
         <div class="card">
-            <div class="label">Cầu nối</div>
+            <div class="label">Kết nối Zalo</div>
             <strong th:text="${enabled ? @zaloLabels.bridgeState(bridge.state.name()) : 'Đang tắt'}">Đang nghe</strong>
         </div>
         <div class="card">
@@ -21,10 +21,10 @@
     </div>
 
     <p class="notice info" th:if="${enabled and account != 1 and !multiRunning}">
-        Bạn có thể đăng nhập và xác minh tài khoản này. Bộ hẹn giờ chờ <code>APP_ZALO_MULTI_ENABLED</code> trong cấu hình máy chủ.
+        Bạn có thể đăng nhập và xác minh tài khoản này. Hệ thống chưa tự gửi gì bằng tài khoản này vì chế độ nhiều tài khoản chưa được bật trên máy chủ (nhờ người quản máy chủ bật).
     </p>
     <p class="muted" th:unless="${multi}">
-        Để hiện tài khoản thứ hai, khai báo cầu nối trong cấu hình triển khai rồi tải lại trang. Máy hai giữ khóa và phiên đăng nhập riêng.
+        Hiện chỉ có một tài khoản phụ. Muốn thêm tài khoản thứ hai, nhờ người quản máy chủ khai báo rồi tải lại trang.
     </p>
 
     <div class="formrow" th:if="${enabled}">
@@ -54,8 +54,8 @@
     </div>
 
     <div class="actions">
-        <a class="btn secondary" th:href="@{/zalo(tab='thu', account=${account})}">Danh sách số thử</a>
-        <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='gioi-han', account=${account})}">Chỉnh giới hạn gửi</a>
-        <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'">Cấu hình và xem từng nhóm</a>
+        <a class="btn secondary" th:href="@{/zalo(tab='thu', account=${account})}">Số điện thoại thử</a>
+        <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='gioi-han', account=${account})}">Chỉnh hạn mức</a>
+        <a class="btn secondary" th:if="${enabled}" th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'">Phó nhóm của từng nhóm</a>
     </div>
 </section>
