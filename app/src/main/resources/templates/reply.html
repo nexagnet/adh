@@ -48,9 +48,9 @@
                 <span th:text="${m.label()}">Tắt</span>
                 <span class="sub-line" th:text="${m.hint()}">Mô tả</span>
             </label>
-            <label class="field"><input type="checkbox" name="confirmedTested" value="true">
+            <label class="field auto-only"><input type="checkbox" name="confirmedTested" value="true">
                 Tôi đã chạy nấc "Chỉ soạn nháp" một thời gian và thấy các nháp là đúng, an toàn (bắt buộc để bật nấc Tự động).</label>
-            <p class="sub-line" th:unless="${tried}">Hãy chọn "Chỉ soạn nháp" trước; nấc Tự động chỉ mở sau khi đã chạy nấc đó.</p>
+            <p class="sub-line auto-only" th:unless="${tried}">Hãy chọn "Chỉ soạn nháp" trước; nấc Tự động chỉ mở sau khi đã chạy nấc đó.</p>
             <div><button type="submit" class="btn">Lưu nấc</button></div>
         </form>
     </section>
@@ -73,9 +73,9 @@
                 <span th:text="${m.label()}">Tắt</span>
                 <span class="sub-line" th:text="${m.hint()}">Mô tả</span>
             </label>
-            <label class="field"><input type="checkbox" name="confirmedTested" value="true">
+            <label class="field auto-only"><input type="checkbox" name="confirmedTested" value="true">
                 Tôi đã chạy nấc "Chỉ tạo việc" một thời gian và thấy các việc AI tạo là đúng (bắt buộc để bật nấc Tự động).</label>
-            <p class="sub-line" th:unless="${comebackTried}">Hãy chọn "Chỉ tạo việc" trước; nấc Tự động chỉ mở sau khi đã chạy nấc đó.</p>
+            <p class="sub-line auto-only" th:unless="${comebackTried}">Hãy chọn "Chỉ tạo việc" trước; nấc Tự động chỉ mở sau khi đã chạy nấc đó.</p>
             <div><button type="submit" class="btn">Lưu nấc khách quay lại</button></div>
         </form>
     </section>
