@@ -40,11 +40,14 @@ public class ZaloAutoController {
 
     private final ZaloAccountRegistry accounts;
 
+    private final ZaloDrift drift;
+
     public ZaloAutoController(ZaloAutoService service, ZaloMessageService messages, vn.shop.crm.send.SendService send,
                               ZaloGroupCreationService groupMaker, ZaloDeputyService deputy,
                               ZaloDeputyReconcileService deputyReconcile, ZaloInboxService inbox,
                               vn.shop.crm.inbox.ComebackService comebacks, ZaloHealthService health, ZaloQueueView queueView,
-                              ZaloAccountRegistry accounts) {
+                              ZaloAccountRegistry accounts, ZaloDrift drift) {
+        this.drift = drift;
         this.accounts = accounts;
         this.queueView = queueView;
         this.health = health;
@@ -75,7 +78,7 @@ public class ZaloAutoController {
     static final java.util.List<Tab> TABS = java.util.List.of(
             new Tab("tinh-trang", "Tình trạng"), new Tab("cau-hinh", "Cấu hình"),
             new Tab("gioi-han", "Giới hạn"), new Tab("nhom", "Nhóm"),
-            new Tab("thu", "Thử và nhật ký"));
+            new Tab("lech", "Lệch trạng thái"), new Tab("thu", "Thử và nhật ký"));
 
     @GetMapping
     public String page(@RequestParam(defaultValue = "tinh-trang") String tab, Model model, HttpServletResponse response) {
@@ -95,6 +98,10 @@ public class ZaloAutoController {
         model.addAttribute("totalUsed", messages.usedTodayAllAccounts());
         String activeTab = TABS.stream().anyMatch(t -> t.key().equals(tab)) ? tab : "tinh-trang";
         model.addAttribute("tab", activeTab);
+        model.addAttribute("driftCount", drift.count());
+        if ("lech".equals(activeTab)) {
+            model.addAttribute("driftRows", drift.rows());
+        }
         ZaloAutoSettings cfg = service.settings();
         boolean enabled = cfg.props().enabled();
         model.addAttribute("enabled", enabled);
@@ -494,6 +501,20 @@ public class ZaloAutoController {
         service.release(id, by(user));
         redirect.addFlashAttribute("flash", "Đã bỏ khỏi hàng chờ của bộ nối. Mẹ thêm khách này tay trên Zalo.");
         return "redirect:/zalo?tab=nhom";
+    }
+
+    @PostMapping("/drift/{id}/resend")
+    public String driftResend(@PathVariable long id, Principal user, RedirectAttributes redirect) {
+        drift.resend(id, by(user));
+        redirect.addFlashAttribute("flash", "Đã xếp lời mời kết bạn vào hàng chờ gửi lại. ADH gửi theo giờ, hạn mức và khoảng nghỉ như thường.");
+        return "redirect:/zalo?tab=lech";
+    }
+
+    @PostMapping("/drift/{id}/ack")
+    public String driftAck(@PathVariable long id, @RequestParam String kind, Principal user, RedirectAttributes redirect) {
+        drift.acknowledge(id, kind, by(user));
+        redirect.addFlashAttribute("flash", "Đã ghi nhận là đã xem.");
+        return "redirect:/zalo?tab=lech";
     }
 
     @PostMapping("/manual/{eventId}/resolve")
