@@ -52,7 +52,7 @@ class ZaloAccountFoundationTest extends AbstractPostgresTest {
 
     @Test
     void maZaloKhachChiDuyNhatTrongMotTaiKhoan() {
-        String idx = jdbc.sql("SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_invitation_zalo_uid'").query(String.class).single();
+        String idx = jdbc.sql("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'uq_invitation_zalo_uid'").query(String.class).single();
         assertThat(idx).contains("UNIQUE").contains("(account_id, zalo_uid)");
     }
 }
