@@ -101,6 +101,52 @@ class FriendQueueTest extends AbstractPostgresTest {
         assertThat(actual(bacOne)).isZero(); // giữ chỗ không phải là đã vào nhóm
     }
 
+    // ---------- khách "đã kết bạn" phải có mã Zalo để vào hàng chờ nhóm ----------
+
+    @Test
+    void baoKetBanDienMaZaloTuMaNguoiNhanTin1() {
+        sent(1);
+        jdbc.sql("UPDATE invitation SET zalo_target_uid = '7001' WHERE id = :id").param("id", inv(1)).update();
+        invites.markFriended(inv(1));
+        assertThat(jdbc.sql("SELECT zalo_uid FROM invitation WHERE id = :id").param("id", inv(1)).query(String.class).single())
+                .isEqualTo("7001");
+    }
+
+    @Test
+    void baoKetBanKhongGhiDeMaDaGanChoLoiMoiKhacCuaCungTaiKhoan() {
+        sent(1);
+        sent(2);
+        jdbc.sql("UPDATE invitation SET zalo_target_uid = '7001' WHERE id IN (:a, :b)").param("a", inv(1)).param("b", inv(2)).update();
+        jdbc.sql("UPDATE invitation SET zalo_uid = '7001' WHERE id = :id").param("id", inv(1)).update();
+        invites.markFriended(inv(2));
+        assertThat(jdbc.sql("SELECT zalo_uid FROM invitation WHERE id = :id").param("id", inv(2)).query(String.class).optional()).isEmpty();
+        assertThat(statusOf(2)).isEqualTo("FRIENDED");
+    }
+
+    @Test
+    void suaDuLieuCuChiDienMaTuDuLieuCoSanVaKhongTranhMa() throws Exception {
+        for (int n = 1; n <= 4; n++) {
+            sent(n);
+        }
+        // 1: kẹt thật (có mã người nhận, chưa có zalo_uid); 2 và 3: hai lời mời cùng một mã người nhận; 4: đã kết bạn nhưng chưa từng có mã
+        jdbc.sql("UPDATE invitation SET status = 'FRIENDED', friended_at = now() WHERE id IN (:a, :b, :c, :d)")
+                .param("a", inv(1)).param("b", inv(2)).param("c", inv(3)).param("d", inv(4)).update();
+        jdbc.sql("UPDATE invitation SET zalo_target_uid = '7001' WHERE id = :id").param("id", inv(1)).update();
+        jdbc.sql("UPDATE invitation SET zalo_target_uid = '7002' WHERE id IN (:a, :b)").param("a", inv(2)).param("b", inv(3)).update();
+        String repair = new String(getClass().getClassLoader()
+                .getResourceAsStream("db/migration/V70__khach_ket_ban_thieu_ma_zalo.sql").readAllBytes(), StandardCharsets.UTF_8);
+        jdbc.sql(repair).update();
+        var uids = new java.util.HashMap<Integer, String>();
+        for (int n = 1; n <= 4; n++) {
+            uids.put(n, jdbc.sql("SELECT zalo_uid FROM invitation WHERE id = :id").param("id", inv(n)).query(String.class).optional().orElse(null));
+        }
+        assertThat(uids.get(1)).isEqualTo("7001");
+        assertThat(uids.get(2)).isEqualTo("7002");   // trong hai lời mời tranh một mã, giữ lời mời nhỏ hơn
+        assertThat(uids.get(3)).isNull();
+        assertThat(uids.get(4)).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM customer").query(Long.class).single()).isEqualTo(4L); // không xóa ai
+    }
+
     // ---------- R4: giữ chỗ ----------
 
     @Test

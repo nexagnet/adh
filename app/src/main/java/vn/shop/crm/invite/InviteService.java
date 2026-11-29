@@ -611,7 +611,16 @@ public class InviteService {
         if (!List.of("SENT", "CLICKED").contains(r.status())) {
             throw new ImportException("Chỉ đánh dấu \"đã kết bạn\" cho khách đã được nhắn (đã xuất danh sách để gửi).");
         }
-        jdbc.sql("UPDATE invitation SET status = 'FRIENDED', friended_at = now() WHERE id = :id")
+        // Khách đã nhận Tin 1 qua bộ nối thì mã Zalo người nhận đã có ở zalo_target_uid: điền luôn vào zalo_uid để khách vào hàng chờ nhóm.
+        // Thiếu bước này, khách "đã kết bạn" mà không có zalo_uid không bao giờ được xếp nhóm (hàng chờ nhóm đòi zalo_uid).
+        // Mã đã gắn cho khách khác trong cùng tài khoản thì giữ nguyên NULL (chỉ mục duy nhất), không ghi đè.
+        jdbc.sql("""
+                        UPDATE invitation i SET status = 'FRIENDED', friended_at = now(),
+                               zalo_uid = CASE WHEN i.zalo_uid IS NULL AND i.zalo_target_uid IS NOT NULL
+                                                    AND NOT EXISTS (SELECT 1 FROM invitation o WHERE o.account_id = i.account_id
+                                                                    AND o.zalo_uid = i.zalo_target_uid)
+                                               THEN i.zalo_target_uid ELSE i.zalo_uid END
+                        WHERE i.id = :id""")
                 .param("id", invitationId).update();
         GroupService.Group held = null;
         if (reserve && !groupAddUnresolved(invitationId)) {
