@@ -54,6 +54,7 @@ export const ROUTES = [
   'POST /groups/{id}/members',
   'POST /groups/{id}/deputy',
   'POST /messages',
+  'POST /messages/sent-history',
   'POST /friend-requests',
   'POST /friend-requests/undo',
   'GET /friend-requests/incoming',
@@ -92,6 +93,10 @@ export function createServer({ bridge, config, fake = null }) {
       if (route === 'GET /inbox') {
         const after = Number(url.searchParams.get('after') ?? '0');
         return send(200, { enabled: config.inboxEnabled, messages: bridge.inboxMessages(after) });
+      }
+      if (route === 'POST /messages/sent-history') {
+        const body = await readJson(req);
+        return send(200, await bridge.checkSentHistory(body.windows));
       }
       if (route === 'POST /friends/check') {
         const body = await readJson(req);

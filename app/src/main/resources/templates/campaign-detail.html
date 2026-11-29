@@ -30,9 +30,28 @@
     <th:block th:if="${tab == 'doi-chieu'}" th:insert="~{campaign-reconciliation :: report}"></th:block>
     <div class="panel stack" th:if="${tab == 'can-xu-ly'}">
         <h2>Khách cần xử lý tay</h2>
-        <p class="hint">Đối chiếu trên đúng tài khoản Zalo được ghi cho từng khách. <strong>Tin 1 không gửi được</strong>: xem lý do rồi tự nhắn trên Zalo nếu cần.
+        <p class="hint">Đối chiếu trên đúng tài khoản Zalo được ghi cho từng khách. <strong>Tin 1 không gửi được</strong>: xem lý do rồi tự nhắn trên Zalo nếu cần; với Tin 1 <em>"không rõ đã gửi chưa"</em> có thể bấm <em>Gửi lại Tin 1</em> (một lần cho mỗi khách).
             <strong>Chưa rõ lời mời kết bạn đã gửi chưa</strong>: mở Zalo của tài khoản phụ xem đã có lời mời chưa; nếu chưa, bấm <em>Gửi lại kết bạn</em>
             (chỉ được <strong>một lần</strong> cho mỗi khách, hệ thống gửi ở nhịp kế tiếp theo hạn mức và khoảng nghỉ). Xong việc thì bấm <em>Đã xử lý</em> để ẩn khỏi danh sách; việc này không xóa khách hay số điện thoại.</p>
+        <div class="stack" th:if="${historyPending > 0 or retryInviteCount > 0 or autoRetry}">
+            <p th:if="${historyPending > 0}"><strong th:text="${historyPending + ' khách có Tin 1 \"không rõ đã gửi chưa\" chưa được đối chiếu với lịch sử Zalo'}">12 khách</strong>.
+                Hệ thống tự đối chiếu mỗi 20 phút trong khung giờ gửi (chỉ ĐỌC lịch sử tin của tài khoản phụ, không gửi gì): thấy tin đã đi thì chuyển khách thành <em>đã gửi</em>; đọc đủ lịch sử mà không thấy thì cho gửi lại một lần.</p>
+            <form th:action="@{/campaigns/{id}/attention/check-history(id=${campaign.id})}" method="post" class="actions" th:if="${historyPending > 0}">
+                <button type="submit" class="btn secondary">Đối chiếu ngay</button>
+            </form>
+            <form th:action="@{/campaigns/{id}/attention/auto-retry(id=${campaign.id})}" method="post" class="actions">
+                <input type="hidden" name="on" th:value="${!autoRetry}">
+                <span th:text="${autoRetry ? 'Đang BẬT tự gửi lại Tin 1 (một lần mỗi khách) cho MỌI chiến dịch: khách đã đối chiếu mà chưa thấy tin nào. Nút gửi lại tay luôn dùng được, không phụ thuộc công tắc này.' : 'Tự gửi lại Tin 1 đang TẮT: chỉ gửi lại khi bạn bấm.'}">Tự gửi lại đang tắt</span>
+                <button type="submit" class="btn secondary" th:text="${autoRetry ? 'Tắt tự gửi lại' : 'Bật tự gửi lại'}">Bật tự gửi lại</button>
+            </form>
+        </div>
+        <form th:action="@{/campaigns/{id}/attention/retry-invites(id=${campaign.id})}" method="post" class="stack" th:if="${retryInviteCount > 0}">
+            <p><strong th:text="${retryInviteCount + ' khách đã đối chiếu: Zalo không thấy Tin 1 nào'}">12 khách</strong>.
+                Bấm gửi lại sẽ xếp gửi lại <strong>đúng một lần</strong> cho mỗi khách, qua đúng tài khoản đã nhắn khách đó, theo hạn mức ngày, khung giờ, khoảng nghỉ và cầu dao như Tin 1 thường. Cầu nối không gửi nếu đã có Tin 1 tới khách này trong sổ của nó.
+                <strong>Lưu ý:</strong> đối chiếu dựa vào giờ gửi, nên rất hiếm khi vẫn có thể trùng nếu Zalo ghi tin chậm hơn khoảng giờ kiểm tra.</p>
+            <label class="check"><input type="checkbox" name="confirm" value="on" required> Tôi đã hiểu và đồng ý gửi lại Tin 1 cho các khách này.</label>
+            <div class="actions"><button type="submit" class="btn secondary">Gửi lại Tin 1 cho tất cả khách không rõ</button></div>
+        </form>
         <p class="muted" th:if="${#lists.isEmpty(attention)}">Không có khách nào cần xử lý tay.</p>
         <div class="table-wrap" th:unless="${#lists.isEmpty(attention)}">
             <table>
@@ -56,6 +75,9 @@
                         <div class="actions">
                             <form th:action="@{/campaigns/{id}/attention/{inv}/resend-friend(id=${campaign.id}, inv=${a.id})}" method="post" th:if="${a.canResendFriend}">
                                 <button type="submit" class="btn secondary">Gửi lại kết bạn</button>
+                            </form>
+                            <form th:action="@{/campaigns/{id}/attention/{inv}/retry-invite(id=${campaign.id}, inv=${a.id})}" method="post" th:if="${a.canRetryInvite}">
+                                <button type="submit" class="btn secondary">Gửi lại Tin 1</button>
                             </form>
                             <form th:action="@{/campaigns/{id}/attention/{inv}/done(id=${campaign.id}, inv=${a.id})}" method="post" th:if="${a.canMarkDone}">
                                 <button type="submit" class="btn secondary">Đã xử lý</button>

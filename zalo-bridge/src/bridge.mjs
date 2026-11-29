@@ -117,6 +117,7 @@ export class Bridge {
     this.reactTimes = []; // giờ các lần thả tim (trong bộ nhớ) để đếm trần ngày và khoảng nghỉ cố định
     this.friendSnapshot = null; // bản danh sách bạn đã đọc gần nhất (chỉ trong bộ nhớ, không ghi đĩa, không ghi log)
     this.friendReads = { day: null, n: 0 };
+    this.historyScans = []; // giờ các lần đọc lịch sử tin đã gửi (chỉ trong bộ nhớ)
     this.friendRequestReads = { day: null, n: 0, lastAt: null };
     this.login = { state: 'IDLE', qr: null };
     this.loginHandle = null;
@@ -1306,6 +1307,83 @@ export class Bridge {
         // ADH sẽ đối chiếu lại, không phát lại yêu cầu tham gia.
       }
       return { outcome: 'UNKNOWN', code: 'MEMBERSHIP_UNCONFIRMED' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Đối chiếu tin ĐÃ GỬI (29/11/2026, chủ shop duyệt, CHỈ ĐỌC): với mỗi "cửa sổ giờ" Adh hỏi (một lần gửi Tin 1 mà không rõ đã tới khách chưa), cho biết
+   * trong lịch sử trò chuyện riêng có tin do CHÍNH tài khoản này gửi trong cửa sổ đó không. Không trả nội dung, không trả mã người; không gửi gì; dùng
+   * kết nối nghe đang sống (không đăng nhập thêm). Chốt chặn cố định: trong khung giờ, mỗi lúc một việc, tối đa {@code historyMaxPages} trang mỗi lần cách nhau
+   * {@code historyPageGapMs}, giữa hai lần đọc tối thiểu {@code historyMinGapMs}, tối đa {@code historyPerHour} lần mỗi giờ. Lỗi thì không dừng cầu dao.
+   * {@code complete = false} khi chưa lật tới cửa sổ cũ nhất: khi đó "không thấy" KHÔNG có nghĩa là chưa gửi.
+   * @param {Array<{id: string, from: number, to: number}>} windows
+   */
+  async checkSentHistory(windows) {
+    const okWindow = (w) => w && typeof w.id === 'string' && /^\d{1,18}$/.test(w.id) && Number.isSafeInteger(w.from) && Number.isSafeInteger(w.to)
+      && w.from > 0 && w.to >= w.from && w.to - w.from <= 6 * 60 * 1000;
+    if (!Array.isArray(windows) || windows.length === 0 || windows.length > 50 || !windows.every(okWindow)
+      || new Set(windows.map((w) => w.id)).size !== windows.length) {
+      return { ok: false, code: 'BAD_INPUT' };
+    }
+    if (this.state === 'LOGIN_REQUIRED') return { ok: false, code: 'LOGIN_REQUIRED' };
+    if (this.state !== 'LISTENING' || this.accountOk !== true || this.activeListen === 0) return { ok: false, code: 'NOT_ACTIVE' };
+    const t = this.now();
+    if (!inWindow(t, this.config.windowStartMin, this.config.windowEndMin)) return { ok: false, code: 'WINDOW' };
+    this.historyScans = this.historyScans.filter((x) => t - x < 3600 * 1000);
+    if (this.historyScans.length >= this.config.historyPerHour) return { ok: false, code: 'LIMIT' };
+    const last = this.historyScans[this.historyScans.length - 1];
+    if (last !== undefined && t - last < this.config.historyMinGapMs) return { ok: false, code: 'GAP' };
+    if (this.busy) return { ok: false, code: 'BUSY' };
+    const generation = this.generation;
+    const listen = this.activeListen;
+    const alive = () => generation === this.generation && listen === this.activeListen && this.state === 'LISTENING' && this.accountOk === true;
+    this.busy = true;
+    try {
+      this.historyScans.push(t);
+      const earliest = Math.min(...windows.map((w) => w.from));
+      const found = new Set();
+      let complete = false;
+      let pages = 0;
+      let selfCount = 0;
+      let lastMsgId = null;
+      let oldest = null;
+      let newest = null;
+      while (pages < this.config.historyMaxPages) {
+        if (pages > 0 && this.config.historyPageGapMs > 0) await new Promise((r) => setTimeout(r, this.config.historyPageGapMs));
+        if (!alive()) return { ok: false, code: 'NOT_ACTIVE' };
+        const page = await withTimeout(this.adapter.oldMessagesPage(lastMsgId, 10000), 12000);
+        if (!alive()) return { ok: false, code: 'NOT_ACTIVE' };
+        pages += 1;
+        const rows = (page ?? []).filter((m) => Number.isFinite(m.ts) && m.ts > 0 && typeof m.msgId === 'string' && m.msgId.length > 0);
+        if (rows.length === 0) {
+          complete = true; // hết lịch sử để đọc
+          break;
+        }
+        for (const m of rows) {
+          if (oldest === null || m.ts < oldest.ts) oldest = m;
+          if (newest === null || m.ts > newest) newest = m.ts;
+          if (!m.self) continue;
+          selfCount += 1;
+          for (const w of windows) if (m.ts >= w.from && m.ts <= w.to) found.add(w.id);
+        }
+        if (oldest.ts <= earliest) {
+          complete = true;
+          break;
+        }
+        if (oldest.msgId === lastMsgId) break; // không lật thêm được
+        lastMsgId = oldest.msgId;
+      }
+      this.log(`đối chiếu tin đã gửi: ${pages} trang, ${complete ? 'đủ' : 'chưa đủ'}`);
+      return {
+        ok: true, complete, pages, selfCount,
+        oldestTs: oldest === null ? null : oldest.ts, newestTs: newest,
+        windows: windows.map((w) => ({ id: w.id, found: found.has(w.id) })),
+      };
+    } catch (e) {
+      this.log(isSessionDead(e) ? 'đối chiếu tin đã gửi: phiên có vẻ đã hỏng' : 'đối chiếu tin đã gửi: lỗi');
+      return { ok: false, code: 'READ_FAILED' };
     } finally {
       this.busy = false;
     }

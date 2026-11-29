@@ -216,6 +216,11 @@ public class ZaloInviteSender {
         if (again != Step.NOTHING) {
             return again;
         }
+        // Tin 1 "không rõ đã gửi chưa" mà người đã bấm xếp gửi lại (mỗi khách một lần, không bao giờ tự động).
+        Step retried = retryUnknownInvite();
+        if (retried != Step.NOTHING) {
+            return retried;
+        }
         Step invite = general.isPresent() ? Step.BLOCKED : sendNextInvite();
         if (invite != Step.NOTHING && invite != Step.BLOCKED) {
             return invite;
@@ -499,6 +504,124 @@ public class ZaloInviteSender {
                 return Step.TRIPPED;
             }
         }
+    }
+
+    /**
+     * Gửi lại Tin 1 cho khách "không rõ đã gửi chưa" mà NGƯỜI đã bấm xếp (cột {@code tin1_retry_requested_at}), đúng một lần mỗi khách, đúng tài khoản
+     * đã nhắn khách này, cùng hạn mức ngày, khung giờ, khoảng nghỉ, cầu dao và chế độ thử như Tin 1 thường. Có mã Zalo của khách (zalo_target_uid) thì
+     * gửi theo mã, không thì tra theo số rồi gửi; cầu nối từ chối (DUPLICATE) nếu sổ của nó đã có Tin 1 tới mã đó, lúc đó khách coi như đã nhận.
+     * Giành chỗ (tin1_retry_at) TRƯỚC khi gọi: không rõ kết quả thì giữ nguyên, KHÔNG tự gửi lại.
+     */
+    private Step retryUnknownInvite() {
+        List<Resend> due = jdbc.sql("""
+                        SELECT i.id, i.campaign_id, i.customer_id, c.phone, c.name, c.province, i.token, i.expires_at, k.message_template, i.zalo_target_uid
+                        FROM invitation i JOIN customer c ON c.id = i.customer_id
+                        JOIN invitation_campaign k ON k.id = i.campaign_id
+                        WHERE i.tin1_retry_requested_at IS NOT NULL AND i.tin1_retry_at IS NULL AND i.status = 'FAILED' AND i.sent_channel = :ch
+                          AND i.zalo_uid IS NULL AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL
+                          AND i.expires_at > :now AND k.auto_send_approved_at IS NOT NULL
+                        """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id")
+                        + " ORDER BY i.tin1_retry_requested_at, i.id LIMIT :n")
+                .param("ch", CHANNEL).param("now", OffsetDateTime.now(clock)).param("n", SCAN)
+                .query((rs, n) -> new Resend(new Invite(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"),
+                        rs.getString("phone"), rs.getString("name"), rs.getString("province"), rs.getString("token"),
+                        rs.getObject("expires_at", OffsetDateTime.class), rs.getString("message_template")), rs.getString("zalo_target_uid")))
+                .list();
+        for (Resend r : due) {
+            Invite c = r.invite();
+            if (policy.blocker(c.campaignId()).isPresent()) {
+                continue;
+            }
+            if (!contacts.stillEligible(c.customerId())
+                    || InviteService.hasUnresolved(invites.render(c.template(), c.name(), invites.linkFor(c.token()), VnGeo.byCode(c.province()).orElse(null)))) {
+                // khách không còn đủ điều kiện liên hệ hoặc mẫu còn chỗ điền chưa thay được: bỏ cuộc lượt gửi lại này, không gửi
+                jdbc.sql("UPDATE invitation SET tin1_retry_at = :at WHERE id = :id AND tin1_retry_at IS NULL")
+                        .param("at", OffsetDateTime.now(clock)).param("id", c.id()).update();
+                continue;
+            }
+            if (messages.blocker(ZaloMessageService.SCOPE_REAL, Kind.INVITE, c.id(), null, null).isPresent()) {
+                continue;
+            }
+            return retryOne(c, r.uid());
+        }
+        return Step.NOTHING;
+    }
+
+    private Step retryOne(Invite c, String uid) {
+        String text = inviteText(c);
+        int claimed = jdbc.sql("UPDATE invitation SET tin1_retry_at = :at WHERE id = :id AND tin1_retry_at IS NULL AND status = 'FAILED'")
+                .param("at", OffsetDateTime.now(clock)).param("id", c.id()).update();
+        if (claimed == 0) {
+            return Step.NOTHING;
+        }
+        Delivery d;
+        try {
+            d = uid != null
+                    ? messages.sendByUid(ZaloMessageService.SCOPE_REAL, Kind.INVITE, c.id(), uid, text, null, null)
+                    : messages.sendByPhone(ZaloMessageService.SCOPE_REAL, Kind.INVITE, c.id(), c.phone().replaceAll("\\D", ""), text, null, null);
+        } catch (RuntimeException e) {
+            log.warn("Gửi lại Tin 1 không rõ báo lỗi: {}", e.getClass().getSimpleName());
+            retryUnknown(c, "LOI_HE_THONG");
+            return Step.TRIPPED;
+        }
+        switch (d.status()) {
+            case SENT -> {
+                markSentAgain(c, d.uid(), false);
+                sends.recordExternal(c.id(), c.campaignId(), c.customerId(), c.phone(), CHANNEL, "SENT", "Tin 1 gửi lại sau khi không rõ lần trước", c.template());
+                contacts.event(c.customerId(), c.phone(), "INVITATION_SENT", "Gửi lại Tin 1 (lần trước không rõ kết quả)");
+                return Step.INVITE_SENT;
+            }
+            case PERSON_ERROR -> {
+                String code = d.code() == null ? "LOI_NGUOI" : d.code();
+                if ("DUPLICATE".equals(code)) {
+                    // sổ cầu nối nhớ đã gửi Tin 1 cho mã Zalo này: lần trước đã tới, trả về đúng trạng thái đã gửi, không gửi thêm
+                    markSentAgain(c, d.uid(), true);
+                    sends.recordExternal(c.id(), c.campaignId(), c.customerId(), c.phone(), CHANNEL, "SKIPPED",
+                            "Cầu nối báo Tin 1 đã tới khách này trước đó, không gửi lại", c.template());
+                    return Step.FAILED_ONE;
+                }
+                if (STRANGER_BLOCKED.equals(code) && d.uid() != null) {
+                    jdbc.sql("UPDATE invitation SET status = 'SENT', last_error = NULL WHERE id = :id").param("id", c.id()).update();
+                    return strangerBlocked(c, d.uid());
+                }
+                String reason = "NOT_FOUND".equals(code) ? "Không tìm thấy trên Zalo (số chưa có Zalo hoặc người này không cho tìm bằng số điện thoại)"
+                        : "Zalo từ chối gửi lại cho người này (mã " + code + ")";
+                jdbc.sql("UPDATE invitation SET last_error = :e WHERE id = :id").param("e", reason).param("id", c.id()).update();
+                sends.recordExternal(c.id(), c.campaignId(), c.customerId(), c.phone(), CHANNEL, "SKIPPED", reason, c.template());
+                return Step.FAILED_ONE;
+            }
+            case RETRY, BLOCKED -> {
+                jdbc.sql("UPDATE invitation SET tin1_retry_at = NULL WHERE id = :id").param("id", c.id()).update();
+                return Step.RETRY;
+            }
+            default -> {
+                if (d.certainlyNotSent()) {
+                    jdbc.sql("UPDATE invitation SET tin1_retry_at = NULL WHERE id = :id").param("id", c.id()).update();
+                } else {
+                    retryUnknown(c, d.code());
+                }
+                return Step.TRIPPED;
+            }
+        }
+    }
+
+    /** Tin 1 đã tới khách (gửi lại xong, hoặc cầu nối báo đã gửi từ trước): đưa lời mời về "đã gửi" để các bước sau (kết bạn, nhóm) chạy như bình thường. */
+    private void markSentAgain(Invite c, String uid, boolean alreadyDelivered) {
+        jdbc.sql("""
+                        UPDATE invitation SET status = 'SENT', last_error = NULL, sent_at = CASE WHEN :dup THEN sent_at ELSE :at END,
+                               zalo_target_uid = coalesce(:u, zalo_target_uid)
+                        WHERE id = :id AND status = 'FAILED'""")
+                .param("dup", alreadyDelivered).param("at", OffsetDateTime.now(clock)).param("u", uid, java.sql.Types.VARCHAR).param("id", c.id()).update();
+        recordTouch(c.id(), "SENT");
+    }
+
+    /** Không biết lần gửi lại đã đi chưa: giữ chỗ (không bao giờ gửi lại nữa), khách ở lại "không rõ" để người kiểm tra trên Zalo. */
+    private void retryUnknown(Invite c, String code) {
+        recordTouch(c.id(), "UNKNOWN");
+        String reason = "Đã gửi lại một lần nhưng vẫn không rõ tin đã tới chưa (" + (code == null ? "lỗi" : code) + "). Hãy kiểm tra trên Zalo";
+        jdbc.sql("UPDATE invitation SET last_error = :e WHERE id = :id").param("e", reason).param("id", c.id()).update();
+        sends.recordExternal(c.id(), c.campaignId(), c.customerId(), c.phone(), CHANNEL, "FAILED", reason, c.template());
+        sends.evaluateAutoStop();
     }
 
     /** Chỉ dùng khi CHẮC CHẮN chưa chạm Zalo: trả chỗ để nhịp sau thử lại. */

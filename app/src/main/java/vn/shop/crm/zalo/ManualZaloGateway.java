@@ -24,6 +24,11 @@ public class ManualZaloGateway implements ZaloLink {
     }
 
     @Override
+    public SentHistory sentHistory(List<SentWindow> windows) {
+        return SentHistory.failed("DISABLED");
+    }
+
+    @Override
     public AddResult addToGroup(String uid, String zaloGroupId) {
         return AddResult.of(Outcome.UNREACHABLE, "DISABLED");
     }

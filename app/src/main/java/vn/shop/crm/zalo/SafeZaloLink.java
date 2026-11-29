@@ -40,6 +40,15 @@ public final class SafeZaloLink implements ZaloLink {
         return inner.friendEvents(afterSeq);
     }
 
+    /** Chỉ đọc lịch sử; ở chế độ thử không đọc (chưa có lý do hỏi về khách thật khi chưa chạy thật). */
+    @Override
+    public SentHistory sentHistory(List<SentWindow> windows) {
+        if (!mode.live()) {
+            return SentHistory.failed(CODE);
+        }
+        return inner.sentHistory(windows);
+    }
+
     /** Chỉ đọc; ở chế độ thử chỉ hỏi về các mã thuộc số thử (lớp chặn thứ hai sau bộ lọc ở nơi gọi). */
     @Override
     public FriendCheck friendsAmong(List<String> uids) {

@@ -1842,3 +1842,91 @@ test('đối chiếu lời mời kén dữ liệu hợp lệ và vẫn đọc kh
     c.cleanup();
   }
 });
+
+// ---------- đối chiếu tin đã gửi (29/11/2026, chỉ đọc) ----------
+
+const histEnv = { BRIDGE_HISTORY_PAGE_GAP_SEC: '0', BRIDGE_HISTORY_MIN_GAP_SEC: '0' };
+
+test('đối chiếu tin đã gửi: chỉ báo có hay không có tin của mình trong cửa sổ giờ, không trả mã người hay nội dung', async () => {
+  const c = setup({ env: histEnv });
+  await c.bridge.start();
+  await loginAndListen(c);
+  const t = c.clock.t;
+  c.adapter.historyPages = [[
+    { ts: t - 1000, msgId: '9', self: true },
+    { ts: t - 50_000, msgId: '8', self: false }, // tin khách gửi tới, không tính
+    { ts: t - 400_000, msgId: '7', self: true },
+    { ts: t - 900_000, msgId: '6', self: true },
+  ]];
+  const r = await c.bridge.checkSentHistory([
+    { id: '11', from: t - 20_000, to: t + 10_000 },     // có tin mình gửi
+    { id: '12', from: t - 100_000, to: t - 30_000 },    // chỉ có tin khách gửi tới
+    { id: '13', from: t - 450_000, to: t - 390_000 },   // có tin mình gửi
+  ]);
+  assert.equal(r.ok, true);
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.windows, [{ id: '11', found: true }, { id: '12', found: false }, { id: '13', found: true }]);
+  assert.equal(r.selfCount, 3);
+  assert.ok(!JSON.stringify(r).includes('msgId'));
+  assert.deepEqual(c.adapter.adds, []);
+  assert.equal(c.bridge.status().state, 'LISTENING');
+  c.cleanup();
+});
+
+test('đối chiếu tin đã gửi: chưa lật tới cửa sổ cũ nhất thì complete=false, lật tiếp theo mã tin cũ nhất, tối đa số trang cố định', async () => {
+  const c = setup({ env: { ...histEnv, BRIDGE_HISTORY_MAX_PAGES: '3' } });
+  await c.bridge.start();
+  await loginAndListen(c);
+  const t = c.clock.t;
+  c.adapter.historyPages = [
+    [{ ts: t - 1000, msgId: '30', self: true }, { ts: t - 5000, msgId: '29', self: true }],
+    [{ ts: t - 10_000, msgId: '28', self: true }, { ts: t - 20_000, msgId: '27', self: false }],
+    [{ ts: t - 30_000, msgId: '26', self: true }],
+    [{ ts: t - 99_000_000, msgId: '1', self: true }], // trang thứ tư không được đọc
+  ];
+  const r = await c.bridge.checkSentHistory([{ id: '5', from: t - 90_000_000, to: t - 89_990_000 }]);
+  assert.equal(r.ok, true);
+  assert.equal(r.complete, false);
+  assert.equal(r.pages, 3);
+  assert.deepEqual(c.adapter.historyReads, [null, '29', '27']);
+  assert.deepEqual(r.windows, [{ id: '5', found: false }]);
+  c.cleanup();
+});
+
+test('đối chiếu tin đã gửi: đầu vào sai, chưa nghe, ngoài khung giờ, quá trần mỗi giờ hay lỗi đọc thì không làm cầu dao nhảy', async () => {
+  const c = setup({ env: { ...histEnv, BRIDGE_HISTORY_PER_HOUR: '2' } });
+  await c.bridge.start();
+  assert.equal((await c.bridge.checkSentHistory([{ id: '1', from: 5, to: 6 }])).ok, false); // chưa đăng nhập
+  await loginAndListen(c);
+  const t = c.clock.t;
+  const good = [{ id: '1', from: t - 1000, to: t }];
+  for (const bad of [null, [], 'x', [{ id: 'a', from: 1, to: 2 }], [{ id: '1', from: 5, to: 4 }], [{ id: '1', from: 1, to: 9_000_000 }],
+    [{ id: '1', from: 1, to: 2 }, { id: '1', from: 3, to: 4 }], Array.from({ length: 51 }, (_, i) => ({ id: String(i + 1), from: 1, to: 2 }))]) {
+    assert.deepEqual(await c.bridge.checkSentHistory(bad), { ok: false, code: 'BAD_INPUT' });
+  }
+  assert.equal(c.adapter.historyReads, undefined);
+  c.adapter.historyPages = [[{ ts: t - 5000, msgId: '2', self: true }], [{ ts: t - 5000, msgId: '2', self: true }]];
+  assert.equal((await c.bridge.checkSentHistory(good)).ok, true);
+  assert.equal((await c.bridge.checkSentHistory(good)).ok, true);
+  assert.deepEqual(await c.bridge.checkSentHistory(good), { ok: false, code: 'LIMIT' });
+  c.clock.t += 61 * 60_000; // qua một giờ
+  c.adapter.historyError = new Error('gì đó lạ');
+  assert.deepEqual(await c.bridge.checkSentHistory([{ id: '1', from: c.clock.t - 1000, to: c.clock.t }]), { ok: false, code: 'READ_FAILED' });
+  assert.equal(c.bridge.status().state, 'LISTENING');
+  c.cleanup();
+});
+
+test('đối chiếu tin đã gửi: ngoài khung giờ không đọc và giữa hai lần có khoảng nghỉ tối thiểu', async () => {
+  const c = setup({ env: { BRIDGE_HISTORY_PAGE_GAP_SEC: '0' } }); // khoảng nghỉ tối thiểu mặc định 60 giây
+  await c.bridge.start();
+  await loginAndListen(c);
+  const t = c.clock.t;
+  c.adapter.historyPages = [[{ ts: t - 5000, msgId: '2', self: true }], [{ ts: t - 5000, msgId: '2', self: true }]];
+  const w = [{ id: '1', from: t - 5000, to: t }];
+  assert.equal((await c.bridge.checkSentHistory(w)).ok, true);
+  assert.deepEqual(await c.bridge.checkSentHistory(w), { ok: false, code: 'GAP' });
+  c.clock.t = Date.parse('2026-11-22T20:00:00Z'); // 03:00 giờ Việt Nam hôm sau
+  assert.deepEqual(await c.bridge.checkSentHistory([{ id: '1', from: c.clock.t - 1000, to: c.clock.t }]), { ok: false, code: 'WINDOW' });
+  assert.equal(c.adapter.historyReads.length, 1);
+  c.cleanup();
+});

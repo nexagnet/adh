@@ -185,3 +185,15 @@ test('addReaction (thả tim) chỉ có một chỗ gọi ở bộ điều hợp
   assert.match(code('zca-adapter.mjs'), /addReaction\(Reactions\.HEART, .*type: ThreadType\.User/);
   assert.equal((code('bridge.mjs').match(/adapter\.addHeart\(/g) ?? []).length, 1);
 });
+
+test('requestOldMessages (đối chiếu tin đã gửi, chỉ đọc) chỉ có một chỗ gọi, chỉ qua Bridge.checkSentHistory, không trả nội dung hay mã người', () => {
+  for (const f of files) {
+    const n = (code(f).match(/\brequestOldMessages\b/g) ?? []).length;
+    assert.equal(n, f === 'zca-adapter.mjs' ? 1 : 0, `${f}: requestOldMessages`);
+  }
+  const b = code('bridge.mjs');
+  assert.equal((b.match(/adapter\.oldMessagesPage\(/g) ?? []).length, 1);
+  assert.ok(!/selfListen:\s*true/.test(code('zca-adapter.mjs')), 'không bật selfListen toàn cục');
+  const adapter = code('zca-adapter.mjs');
+  assert.match(adapter, /messages\.map\(\(m\) => \(\{ ts: Number\(m\?\.data\?\.ts\), msgId: String\(m\?\.data\?\.msgId \?\? ''\), self: m\?\.isSelf === true \}\)\)/);
+});

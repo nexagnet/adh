@@ -103,6 +103,12 @@ export function loadConfig(env = process.env) {
     // tối đa mỗi ngày ngần này lần đọc. Chỉ trả lại những mã Adh hỏi và là bạn; không bao giờ trả cả danh sách.
     friendSyncMinMs: int(env, 'BRIDGE_FRIEND_SYNC_MIN_SEC', 600, 300, 86400) * 1000,
     friendSyncDaily: int(env, 'BRIDGE_FRIEND_SYNC_DAILY', 48, 1, 100),
+    // Đọc lịch sử tin ĐÃ GỬI để biết Tin 1 "không rõ" đã tới khách chưa (29/11/2026, chỉ ĐỌC): mỗi lần đọc lật tối đa ngần này trang, cách nhau khoảng CỐ ĐỊNH,
+    // giữa hai lần đọc tối thiểu ngần này giây và tối đa ngần này lần mỗi giờ. Không đăng nhập thêm phiên, không gửi gì, không trả nội dung hay mã người.
+    historyPageGapMs: int(env, 'BRIDGE_HISTORY_PAGE_GAP_SEC', 3, 0, 60) * 1000,
+    historyMaxPages: int(env, 'BRIDGE_HISTORY_MAX_PAGES', 8, 1, 20),
+    historyMinGapMs: int(env, 'BRIDGE_HISTORY_MIN_GAP_SEC', 60, 0, 3600) * 1000,
+    historyPerHour: int(env, 'BRIDGE_HISTORY_PER_HOUR', 6, 1, 30),
     // Nối lại khi kết nối nghe đứt bất thường (đo thật: mã 1006 sau khoảng 40 phút).
     reconnectDelaysMs: [5000, 15000, 45000, 120000, 300000],
     reconnectMaxAttempts: int(env, 'BRIDGE_RECONNECT_MAX', 8, 1, 100),

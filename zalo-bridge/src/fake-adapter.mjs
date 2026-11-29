@@ -53,6 +53,13 @@ export class FakeAdapter {
     return n ?? { errorMembers: [], error_data: {} };
   }
 
+  async oldMessagesPage(lastMsgId, timeoutMs) {
+    (this.historyReads ??= []).push(lastMsgId);
+    if (this.historyError) throw this.historyError;
+    const pages = this.historyPages ?? [];
+    return pages[this.historyReads.length - 1] ?? [];
+  }
+
   async friendUids() {
     this.friendReads = (this.friendReads ?? 0) + 1;
     if (this.friendError) throw this.friendError;

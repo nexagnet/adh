@@ -28,6 +28,7 @@ public class CampaignController {
     private final vn.shop.crm.zalo.CampaignGroupTarget groupTarget;
     private final vn.shop.crm.inbox.ComebackService comebacks;
     private final vn.shop.crm.zalo.ManualAttention attention;
+    private final vn.shop.crm.zalo.Tin1HistoryCheck historyCheck;
     private final CampaignArchive archive;
     private final vn.shop.crm.zalo.CampaignFriendReconciliation friendReconciliation;
     private final vn.shop.crm.zalo.CampaignReconciliationView reconciliationView;
@@ -39,13 +40,14 @@ public class CampaignController {
                               vn.shop.crm.zalo.ZaloCampaignIntake intake, vn.shop.crm.zalo.CampaignPolicy policy,
                               CampaignSteps steps, vn.shop.crm.zalo.CampaignAutoStop autoStop,
                               vn.shop.crm.zalo.CampaignGroupTarget groupTarget, vn.shop.crm.inbox.ComebackService comebacks,
-                              vn.shop.crm.zalo.ZaloQueueView queueView, CampaignArchive archive, vn.shop.crm.zalo.ManualAttention attention,
+                              vn.shop.crm.zalo.ZaloQueueView queueView, CampaignArchive archive, vn.shop.crm.zalo.ManualAttention attention, vn.shop.crm.zalo.Tin1HistoryCheck historyCheck,
                               vn.shop.crm.zalo.CampaignFriendReconciliation friendReconciliation,
                               vn.shop.crm.zalo.CampaignReconciliationView reconciliationView) {
         this.friendReconciliation = friendReconciliation;
         this.reconciliationView = reconciliationView;
         this.filterForm = filterForm;
         this.attention = attention;
+        this.historyCheck = historyCheck;
         this.archive = archive;
         this.comebacks = comebacks;
         this.groupTarget = groupTarget;
@@ -189,6 +191,9 @@ public class CampaignController {
         model.addAttribute("stopFooter", CampaignSteps.STOP_FOOTER);
         model.addAttribute("multiTemplate", InviteService.MULTI_TEMPLATE);
         model.addAttribute("attention", "can-xu-ly".equals(model.asMap().get("tab")) ? attention.rows(id) : java.util.List.of());
+        model.addAttribute("historyPending", "can-xu-ly".equals(model.asMap().get("tab")) ? historyCheck.pendingInCampaign(id) : 0L);
+        model.addAttribute("autoRetry", historyCheck.autoRetry());
+        model.addAttribute("retryInviteCount", "can-xu-ly".equals(model.asMap().get("tab")) ? attention.retryInviteCount(id) : 0L);
         model.addAttribute("friendAsk", steps.friendAskMessage(id));
         model.addAttribute("friendAskDefault", vn.shop.crm.zalo.ZaloFriendAskSender.DEFAULT_TEXT);
         model.addAttribute("friendAskMax", vn.shop.crm.zalo.ZaloFriendAskSender.MAX_TEXT);
@@ -342,6 +347,50 @@ public class CampaignController {
         attention.resendFriend(id, invitationId, ContactService.actor());
         redirect.addFlashAttribute("tab", "can-xu-ly");
         redirect.addFlashAttribute("flash", "Đã đưa khách về hàng chờ kết bạn. Hệ thống gửi lại một lần ở nhịp kế tiếp, theo hạn mức, khung giờ và khoảng nghỉ.");
+        return "redirect:/campaigns/" + id + "?tab=can-xu-ly";
+    }
+
+    /** Tab "Cần xử lý tay": đối chiếu Tin 1 "không rõ" với lịch sử tin đã gửi trên Zalo (chỉ đọc, không gửi gì). */
+    @PostMapping("/campaigns/{id}/attention/check-history")
+    public String checkHistory(@PathVariable long id, RedirectAttributes redirect) {
+        var r = historyCheck.checkCampaign(id, ContactService.actor());
+        redirect.addFlashAttribute("tab", "can-xu-ly");
+        redirect.addFlashAttribute("flash", !r.ok()
+                ? "Chưa đối chiếu được lúc này (mã " + r.code() + "). Hệ thống sẽ tự thử lại; cầu nối chỉ đọc trong khung giờ và có trần mỗi giờ."
+                : "Đã đối chiếu: " + r.sent() + " khách đã nhận Tin 1 (chuyển thành đã gửi), " + r.none() + " khách chưa thấy tin nào (có thể gửi lại một lần), "
+                + r.unreadable() + " khách chưa đọc tới khoảng giờ đó (chưa kết luận).");
+        return "redirect:/campaigns/" + id + "?tab=can-xu-ly";
+    }
+
+    /** Bật hoặc tắt việc tự xếp gửi lại Tin 1 cho khách đã đối chiếu mà chưa thấy tin nào (tắt mặc định). */
+    @PostMapping("/campaigns/{id}/attention/auto-retry")
+    public String autoRetry(@PathVariable long id, @RequestParam(defaultValue = "false") boolean on, RedirectAttributes redirect) {
+        historyCheck.setAutoRetry(on, ContactService.actor());
+        redirect.addFlashAttribute("tab", "can-xu-ly");
+        redirect.addFlashAttribute("flash", on ? "Đã bật tự gửi lại Tin 1 một lần cho khách đã đối chiếu mà chưa thấy tin nào."
+                : "Đã tắt tự gửi lại Tin 1.");
+        return "redirect:/campaigns/" + id + "?tab=can-xu-ly";
+    }
+
+    /** Tab "Cần xử lý tay": xếp gửi lại Tin 1 MỘT lần cho khách "không rõ đã gửi chưa" (không gọi Zalo ngay). */
+    @PostMapping("/campaigns/{id}/attention/{invitationId}/retry-invite")
+    public String retryInvite(@PathVariable long id, @PathVariable long invitationId, RedirectAttributes redirect) {
+        attention.retryInvite(id, invitationId, ContactService.actor());
+        redirect.addFlashAttribute("tab", "can-xu-ly");
+        redirect.addFlashAttribute("flash", "Đã xếp gửi lại Tin 1. Hệ thống gửi một lần ở nhịp kế tiếp, theo hạn mức, khung giờ và khoảng nghỉ.");
+        return "redirect:/campaigns/" + id + "?tab=can-xu-ly";
+    }
+
+    /** Tab "Cần xử lý tay": xếp gửi lại Tin 1 cho mọi khách "không rõ" của chiến dịch, chỉ khi đã tick xác nhận. */
+    @PostMapping("/campaigns/{id}/attention/retry-invites")
+    public String retryAllInvites(@PathVariable long id, @RequestParam(required = false) String confirm, RedirectAttributes redirect) {
+        if (confirm == null || confirm.isBlank()) {
+            throw new vn.shop.crm.common.ImportException("Hãy tick ô xác nhận trước khi gửi lại hàng loạt.");
+        }
+        int n = attention.retryAllInvites(id, ContactService.actor());
+        redirect.addFlashAttribute("tab", "can-xu-ly");
+        redirect.addFlashAttribute("flash", n == 0 ? "Không có khách nào đủ điều kiện gửi lại Tin 1."
+                : "Đã xếp gửi lại Tin 1 cho " + n + " khách. Hệ thống gửi từng khách ở các nhịp kế tiếp, theo hạn mức, khung giờ và khoảng nghỉ.");
         return "redirect:/campaigns/" + id + "?tab=can-xu-ly";
     }
 
