@@ -20,6 +20,17 @@ const MAX_GROUP_MEMBERS = 5;
 /** Số lần thử lại đặt phó nhóm tối đa mỗi ngày (nút "Thử lại phó nhóm"). */
 const MAX_DEPUTY_TRIES_PER_DAY = 10;
 const DEPUTY_ROLES = new Set(['ADMIN', 'MEMBER', 'ABSENT', 'UNKNOWN']);
+
+/** Chỉ giữ số đếm và cờ đúng/sai đã biết khóa; bỏ mọi thứ khác để không lọt mã Zalo vào log hay phản hồi. */
+function cleanDiag(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  for (const key of ['hasMore', 'total', 'memberIds', 'currentMems', 'pending']) {
+    if (Number.isSafeInteger(raw[key]) && raw[key] >= 0 && raw[key] <= 100000) out[key] = raw[key];
+  }
+  if (typeof raw.pendingTarget === 'boolean') out.pendingTarget = raw.pendingTarget;
+  return Object.keys(out).length > 0 ? out : null;
+}
 const REPLY_WINDOW_MS = 24 * 3600 * 1000; // WELCOME và REPLY chỉ trả lời người vừa nhắn trong khoảng này
 const MAX_REPLYABLE = 500;
 const MAX_FRIEND_TEXT = 150; // lời mời kết bạn của Zalo chỉ nhận câu ngắn
@@ -1319,7 +1330,9 @@ export class Bridge {
         if (evidence.groupId !== groupId || typeof evidence.owner !== 'boolean' || !DEPUTY_ROLES.has(evidence.deputyRole)) {
           return { ok: false, code: 'BAD_RESPONSE' };
         }
-        return { ...result, inviteLink: null, groupId, owner: evidence.owner, deputyRole: evidence.deputyRole };
+        const diag = evidence.deputyRole === 'UNKNOWN' ? cleanDiag(evidence.deputyDiag) : null;
+        if (diag) this.log(`đọc nhóm: chưa rõ vai trò (${Object.entries(diag).map(([k, v]) => `${k}=${v}`).join(' ')})`);
+        return { ...result, inviteLink: null, groupId, owner: evidence.owner, deputyRole: evidence.deputyRole, ...(diag ? { deputyDiag: diag } : {}) };
       }
       return {
         ...result,

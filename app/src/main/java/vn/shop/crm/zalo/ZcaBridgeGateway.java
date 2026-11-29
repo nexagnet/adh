@@ -688,12 +688,28 @@ public class ZcaBridgeGateway implements ZaloLink {
                     || role == null || !java.util.Set.of("ADMIN", "MEMBER", "ABSENT", "UNKNOWN").contains(role)) {
                 return DeputyInspection.failed("BAD_RESPONSE");
             }
-            return new DeputyInspection("OK", null, groupId, n.path("owner").asBoolean(), role);
+            return new DeputyInspection("OK", null, groupId, n.path("owner").asBoolean(), role, diag(n.path("deputyDiag")));
         } catch (Unreachable e) {
             return DeputyInspection.failed("BRIDGE_DOWN");
         } catch (Exception e) {
             return DeputyInspection.failed("INSPECT_FAILED");
         }
+    }
+
+    /** Chỉ nhận các con số đếm đã biết khóa (tối đa vài ký tự mỗi số); bỏ mọi thứ khác để không đưa chữ lạ vào nhật ký. */
+    private static String diag(JsonNode d) {
+        if (d == null || !d.isObject()) return null;
+        StringBuilder out = new StringBuilder();
+        for (String key : new String[]{"hasMore", "total", "memberIds", "currentMems", "pending"}) {
+            JsonNode v = d.path(key);
+            if (v.isInt() && v.asInt() >= 0 && v.asInt() <= 100000) {
+                out.append(out.length() == 0 ? "" : " ").append(key).append('=').append(v.asInt());
+            }
+        }
+        if (d.path("pendingTarget").isBoolean()) {
+            out.append(out.length() == 0 ? "" : " ").append("pendingTarget=").append(d.path("pendingTarget").asBoolean());
+        }
+        return out.length() == 0 ? null : out.toString();
     }
 
     @Override

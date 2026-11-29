@@ -76,6 +76,9 @@
                             <span th:case="'NO_OWNER'">Tài khoản này không phải trưởng nhóm trên Zalo.</span>
                             <span th:case="'DUPLICATE_GROUP'">Nhiều bản ghi ADH đang gán cùng một nhóm Zalo.</span>
                             <span th:case="'ACCOUNT_DISABLED'">Tài khoản phụ đang tạm ngưng.</span>
+                            <span th:case="'MOTHER_NOT_FRIEND'">Mẹ chưa là bạn của tài khoản phụ này. Hãy kết bạn Zalo giữa mẹ và tài khoản phụ, hệ thống sẽ tự thử thêm mẹ lại sau ít giờ.</span>
+                            <span th:case="'ROLE_UNVERIFIED'">Zalo chưa cho đọc đủ danh sách thành viên để biết mẹ đã trong nhóm chưa. Nếu mẹ đã là bạn của tài khoản phụ, hệ thống tự thử thêm mẹ tối đa 3 lần; sau đó cần thêm mẹ làm phó nhóm bằng tay trên Zalo.</span>
+                            <span th:case="'WINDOW'">Đang ngoài giờ cho phép, hệ thống sẽ thử lại trong giờ.</span>
                             <span th:case="'TEST_MODE'">Tài khoản phụ chưa bật chạy thật.</span>
                             <span th:case="'BRIDGE_NOT_READY'">Cầu nối chưa xác minh được phiên Zalo.</span>
                             <span th:case="*" th:if="${g.code != null and !g.code.isBlank()}" th:text="${'Mã kết quả ' + g.code}">Mã kết quả</span>

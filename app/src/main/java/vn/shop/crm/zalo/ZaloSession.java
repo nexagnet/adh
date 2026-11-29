@@ -74,9 +74,14 @@ public interface ZaloSession {
         return GroupInspection.failed("INSPECTION_UNAVAILABLE");
     }
 
-    record DeputyInspection(String outcome, String code, String groupId, boolean owner, String role) {
+    /** {@code diag} chỉ là các con số đếm (không mã Zalo của ai) để biết vì sao vai trò chưa rõ; có thể là null. */
+    record DeputyInspection(String outcome, String code, String groupId, boolean owner, String role, String diag) {
+        DeputyInspection(String outcome, String code, String groupId, boolean owner, String role) {
+            this(outcome, code, groupId, owner, role, null);
+        }
+
         static DeputyInspection failed(String code) {
-            return new DeputyInspection("FAILED", code, null, false, "UNKNOWN");
+            return new DeputyInspection("FAILED", code, null, false, "UNKNOWN", null);
         }
     }
 

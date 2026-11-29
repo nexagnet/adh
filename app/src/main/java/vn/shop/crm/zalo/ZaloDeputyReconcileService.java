@@ -31,6 +31,7 @@ public class ZaloDeputyReconcileService implements ZaloTickHook {
     private static final Duration VERIFY_GAP = Duration.ofMinutes(15);
     private static final Duration WRITE_GAP = Duration.ofHours(1);
     private static final Duration VERIFIED_GAP = Duration.ofDays(1);
+    private static final Duration NOT_FRIEND_GAP = Duration.ofHours(6);
     private static final int MAX_WRITES = 3;
     private static final Set<String> BEFORE_WRITE = Set.of("WINDOW", "BUSY", "NOT_ACTIVE", "NOT_CONNECTED", "LOGIN_REQUIRED",
             "NO_OWNER", "ROLE_UNVERIFIED", "MEMBERSHIP_CHANGED", "INSPECT_FAILED", "STALE_TARGET");
@@ -225,8 +226,41 @@ public class ZaloDeputyReconcileService implements ZaloTickHook {
         } else if ("MEMBER".equals(evidence.role()) || "ABSENT".equals(evidence.role())) {
             apply(job, "MEMBER".equals(evidence.role()));
         } else {
-            finish(job, "CHECK_FAILED", "ROLE_UNVERIFIED", WRITE_GAP, job.attempts());
+            unknownRole(job, evidence.diag());
         }
+    }
+
+    /**
+     * Zalo không cho đọc đủ danh sách thành viên nên chưa biết mẹ đã trong nhóm chưa. Không để nhóm kẹt mãi ở "chưa đọc được":
+     * nếu mẹ đã là bạn của tài khoản này thì thử MỘT lần thêm mẹ rồi đặt phó nhóm (cầu nối tự bỏ qua bước thêm khi mẹ đã trong nhóm),
+     * dùng chung trần {@link #MAX_WRITES} lần và nghỉ {@link #WRITE_GAP} giữa hai lần. Mẹ chưa là bạn thì không gọi gì cho Zalo, chỉ ghi lý do.
+     */
+    private void unknownRole(Job job, String diag) {
+        auto.log(ZaloGroupSettings.A_GROUP, null, null, "PHO_NHOM_VAI_TRO_CHUA_RO", "GROUP_" + job.group().id() + (diag == null ? "" : " " + diag), "system");
+        if (job.attempts() >= MAX_WRITES) {
+            finish(job, "LIMIT_REACHED", "ROLE_UNVERIFIED", VERIFIED_GAP, job.attempts());
+            return;
+        }
+        if (!testMode.live()) {
+            finish(job, "MISSING", "TEST_MODE", WRITE_GAP, job.attempts());
+            return;
+        }
+        if (job.lastWrite() != null && now().isBefore(job.lastWrite().plus(WRITE_GAP))) {
+            finish(job, "PENDING_VERIFY", job.group().code(), WRITE_GAP, job.attempts());
+            return;
+        }
+        var friends = link.friendsAmong(List.of(job.config().uid()));
+        if (!friends.ok()) {
+            finish(job, "CHECK_FAILED", code(friends.code(), "FRIEND_CHECK_FAILED"), VERIFY_GAP, job.attempts());
+            return;
+        }
+        if (!friends.friends().contains(job.config().uid())) {
+            finish(job, "BLOCKED", "MOTHER_NOT_FRIEND", NOT_FRIEND_GAP, job.attempts());
+            return;
+        }
+        if (!stillEligible(job) || claimWrite(job) != 1) return;
+        auto.log(ZaloGroupSettings.A_GROUP, null, null, "PHO_NHOM_GOI_THU", "GROUP_" + job.group().id(), "system");
+        afterWrite(job, link.setDeputy(job.group().groupCode(), job.config().uid()));
     }
 
     private void apply(Job job, boolean member) {
@@ -244,7 +278,10 @@ public class ZaloDeputyReconcileService implements ZaloTickHook {
         }
         if (!stillEligible(job) || claimWrite(job) != 1) return;
         auto.log(ZaloGroupSettings.A_GROUP, null, null, "PHO_NHOM_GOI", "GROUP_" + job.group().id(), "system");
-        var result = link.reconcileDeputy(job.group().groupCode(), job.config().uid(), member, job.config().tag(), () -> stillEligible(job));
+        afterWrite(job, link.reconcileDeputy(job.group().groupCode(), job.config().uid(), member, job.config().tag(), () -> stillEligible(job)));
+    }
+
+    private void afterWrite(Job job, ZaloGroupMaker.DeputyResult result) {
         String fallback = result.outcome() == ZaloGroupMaker.GroupOutcome.OK ? "DEPUTY_FAILED" : result.outcome().name();
         String code = code(result.code(), result.ok() ? null : fallback);
         boolean skipped = result.outcome() == ZaloGroupMaker.GroupOutcome.UNREACHABLE
