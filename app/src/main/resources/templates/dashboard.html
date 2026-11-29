@@ -46,8 +46,16 @@
                     <span><span class="todo-num red" th:text="${friend.waitingGroup}">0</span>khách đã kết bạn mà chưa có nhóm hợp khu vực. Hãy mở nhóm Zalo mới ở khu vực đó, khách sẽ hiện thành việc thêm vào nhóm</span>
                     <a class="btn secondary" th:href="@{/groups}">Mở nhóm</a>
                 </li>
-                <li th:if="${friend.noReply > 0}">
+                <li class="has-fold" th:if="${friend.noReply > 0}">
                     <span><span class="todo-num" th:text="${friend.noReply}">0</span><th:block th:text="'khách đã nhắn quá ' + ${noReplyDays} + ' ngày chưa kết bạn (không nhắn lại)'">khách đã nhắn lâu chưa kết bạn</th:block></span>
+                    <details class="no-reply-list">
+                        <summary>Xem danh sách (chỉ để xem)</summary>
+                        <ul>
+                            <li th:each="r : ${noReplyList}"><span th:text="${r.name != null and !r.name.isBlank()} ? ${r.name} : 'Khách chưa có tên'">Nguyễn Văn A</span>
+                                <span class="muted" th:text="'· ' + ${r.campaignName} + ' · nhắn ' + ${#temporals.format(r.sentAt, 'dd/MM/yyyy')}">· Đợt 1 · nhắn 01/11/2026</span></li>
+                        </ul>
+                        <p class="muted" th:if="${noReplyMore > 0}" th:text="'và ' + ${noReplyMore} + ' khách nữa'">và 5 khách nữa</p>
+                    </details>
                 </li>
                 <li th:if="${proposalsOpen > 0}">
                     <span><span class="todo-num blue" th:text="${proposalsOpen}">0</span>đề xuất chiến dịch của AI đang chờ bạn xem (AI chỉ đề xuất, bạn bấm duyệt mới tạo chiến dịch)</span>

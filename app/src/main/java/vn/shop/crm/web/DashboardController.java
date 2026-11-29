@@ -20,6 +20,9 @@ import java.util.List;
 @Controller
 public class DashboardController {
 
+    /** Danh sách "chưa kết bạn" ở Tổng quan chỉ để xem: hiện tối đa chừng này khách, phần còn lại ghi số. */
+    private static final int NO_REPLY_LIST_MAX = 20;
+
     public record ShipmentCount(String carrier, String status, long count) {
     }
 
@@ -92,6 +95,9 @@ public class DashboardController {
         model.addAttribute("friend", invites.friendStats());
         model.addAttribute("overdueDays", invites.overdueDays());
         model.addAttribute("noReplyDays", invites.noReplyDays());
+        var noReplyAll = invites.noReplyQueue();
+        model.addAttribute("noReplyList", noReplyAll.stream().limit(NO_REPLY_LIST_MAX).toList());
+        model.addAttribute("noReplyMore", Math.max(0, noReplyAll.size() - NO_REPLY_LIST_MAX));
         model.addAttribute("handoffOpen", handoffs.openCount() + replies.openCount() + warranty.openCount());
         model.addAttribute("refusalHeld", refusals.heldCount());
         model.addAttribute("privacyOpen", privacy.openCount());

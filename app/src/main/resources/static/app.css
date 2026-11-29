@@ -450,6 +450,13 @@ body.landing { background: #fff; }
 .todo li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); font-size: 15px; }
 .todo li:first-child { border-top: 0; }
 .todo li > span { flex: 1; min-width: 0; }
+.todo li.has-fold { flex-wrap: wrap; }
+.todo .no-reply-list { flex-basis: 100%; }
+.todo .no-reply-list > summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14px; }
+.todo .no-reply-list ul { margin-top: 8px; max-height: 260px; overflow-y: auto; }
+.todo .no-reply-list li { display: block; border-top: 0; padding: 4px 0; font-size: 14px; }
+.todo .no-reply-list li > span { display: inline; }
+.todo .no-reply-list p { margin: 6px 0 0; font-size: 14px; }
 .todo li > .btn { flex-shrink: 0; font-size: 14px; line-height: 20px; padding-inline: 12px; }
 .todo .todo-num { display: inline-block; min-width: 56px; margin-right: 16px; font-size: 28px; font-weight: 700; line-height: 1.4;
     color: var(--warn); vertical-align: middle; }
