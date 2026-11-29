@@ -60,7 +60,7 @@
         </th:block>
         <form class="stack" th:action="@{/zalo/reopen(account=${haltAccount})}" method="post">
             <label class="field"><input type="checkbox" name="checked" value="true">
-                Tôi đã xem nhật ký và đã kiểm tra trên Zalo bằng mắt (bắt buộc nếu hệ thống dừng vì Zalo cảnh báo, lỗi lạ hoặc không biết kết quả).</label>
+                Tôi đã xem nhật ký và kiểm tra Zalo (cần khi dừng vì Zalo cảnh báo hoặc lỗi lạ).</label>
             <div><button type="submit" class="btn sm"
                          th:text="${haltAccount == account} ? 'Mở lại' : 'Mở lại ở ' + ${haltAccountLabel}">Mở lại</button></div>
         </form>
@@ -422,7 +422,7 @@
                 <span class="sub-line" th:if="${m.name() == 'CONFIRM'}">Mỗi khách hiện nút Duyệt; bạn bấm thì hệ thống mới thêm vào nhóm. Nên dừng ở mức này.</span>
                 <span class="sub-line" th:if="${m.name() == 'AUTO'}">Tự thêm khi đủ điều kiện, trong hạn mức. Chỉ bật sau khi đã chạy thử xong ở mức "Bạn duyệt từng người". Khi bật, cả những khách đang chờ duyệt cũng sẽ được thêm dần, trong hạn mức.</span>
             </label>
-            <label class="field"><input type="checkbox" name="confirmedTested" value="true">
+            <label class="field auto-only"><input type="checkbox" name="confirmedTested" value="true">
                 Tôi đã chạy thử xong ở mức "Bạn duyệt từng người" và thấy hoạt động đúng (bắt buộc để bật mức tự thêm).</label>
             <div><button type="submit" class="btn">Lưu cách thêm</button></div>
         </form>
@@ -446,7 +446,7 @@
                 <span class="sub-line" th:if="${m.name() == 'CONFIRM'}">Hệ thống chỉ đề xuất; bạn bấm Duyệt thì mới tạo. Nên chạy mức này cho vài nhóm đầu.</span>
                 <span class="sub-line" th:if="${m.name() == 'AUTO'}">Tự tạo khi đủ điều kiện (không giới hạn số nhóm mỗi ngày). Chỉ bật sau khi đã thử tay một nhóm thật.</span>
             </label>
-            <label class="field"><input type="checkbox" name="confirmedTested" value="true">
+            <label class="field auto-only"><input type="checkbox" name="confirmedTested" value="true">
                 Tôi đã thử tay một nhóm thật (1 nhóm, 2 số của tôi) và thấy hoạt động đúng (bắt buộc để bật mức tự động).</label>
             <div><button type="submit" class="btn">Lưu cách tạo nhóm</button></div>
         </form>

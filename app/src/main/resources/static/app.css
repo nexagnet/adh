@@ -867,3 +867,8 @@ fieldset.field > legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 
 /* Lựa chọn dạng radio/tick: câu giải thích nằm dòng riêng dưới nhãn, thụt vào thẳng hàng với chữ */
 label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--muted); font-weight: 400; font-size: 15px; }
+
+/* Ô tick "đã chạy thử xong" chỉ cần khi chọn mức Tự động: các mức khác ẩn đi cho gọn (máy chủ vẫn kiểm tra như cũ khi lưu mức Tự động). */
+@supports selector(:has(*)) {
+    form:not(:has(input[type=radio][value=AUTO]:checked)) .auto-only { display: none; }
+}
