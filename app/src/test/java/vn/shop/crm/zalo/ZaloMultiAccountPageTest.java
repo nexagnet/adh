@@ -272,4 +272,27 @@ class ZaloMultiAccountPageTest extends AbstractPostgresTest {
         assertThat(two).contains("action=\"/zalo/reopen?account=2\"").contains(">Mở lại</button>")
                 .doesNotContain("Mở lại ở Tài khoản phụ 2").doesNotContain("chưa có nhãn");
     }
+
+    @Test
+    void tongQuanBaoKhiBatKyTaiKhoanNaoDungKhongChiTaiKhoanMot() throws Exception {
+        ZaloAccountContext.run(1, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        mvc.perform(get("/").with(owner())).andExpect(content().string(not(containsString("Hệ thống Zalo đang dừng"))));
+
+        // Lệnh dừng chỉ của tài khoản 2 (không dừng chung): Tổng quan vẫn phải báo, ghi rõ tài khoản nào
+        ZaloAccountContext.run(2, () -> auto.trip("DUNG_TAY", "test"));
+        String home = mvc.perform(get("/").with(owner())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(home).contains("Tài khoản phụ 2: Hệ thống Zalo đang dừng vì: Có người bấm dừng")
+                .contains("/zalo?account=2").doesNotContain("Bộ nối Zalo đã DỪNG").doesNotContain("chưa có nhãn");
+    }
+
+    @Test
+    void tongQuanChiHienMotDongKhiDungChung() throws Exception {
+        ZaloAccountContext.run(1, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.setMode(ZaloMode.CONFIRM, false, "test"));
+        ZaloAccountContext.run(2, () -> auto.trip("SYSTEM_ERROR:Z216", "test"));
+        String home = mvc.perform(get("/").with(owner())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(home.split("Hệ thống Zalo đang dừng vì", -1)).hasSize(2);
+        assertThat(home).contains("Tài khoản phụ 2 báo:");
+    }
 }

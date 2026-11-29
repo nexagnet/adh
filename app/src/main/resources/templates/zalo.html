@@ -168,7 +168,8 @@
         <h2>Đăng nhập tài khoản phụ</h2>
         <p th:if="${bridge.state.name() == 'LOGIN_REQUIRED'}">Chưa có phiên Zalo hoặc phiên đã hết hạn. Bấm nút dưới rồi dùng
             <strong>điện thoại của tài khoản phụ</strong> quét mã QR. Không cần mật khẩu hay mã OTP, hệ thống không hỏi những thứ đó.</p>
-        <p th:unless="${bridge.state.name() == 'LOGIN_REQUIRED'}">Tài khoản phụ đang được nối. Chỉ cần quét lại khi hệ thống báo phiên hết hạn.</p>
+        <p th:if="${bridge.state.name() == 'TRIPPED' or bridge.state.name() == 'STOPPED'}">Tài khoản phụ vẫn còn đăng nhập, nhưng Zalo đang dừng (xem khung đỏ ở đầu trang). Không cần quét lại mã QR.</p>
+        <p th:if="${bridge.state.name() != 'LOGIN_REQUIRED' and bridge.state.name() != 'TRIPPED' and bridge.state.name() != 'STOPPED'}">Tài khoản phụ đang được nối. Chỉ cần quét lại khi hệ thống báo phiên hết hạn.</p>
         <div class="formrow">
             <form th:action="@{/zalo/login/start(account=${account})}" method="post"><button type="submit" class="btn"
                   th:classappend="${bridge.state.name() != 'LOGIN_REQUIRED'} ? 'secondary'">Quét mã QR</button></form>

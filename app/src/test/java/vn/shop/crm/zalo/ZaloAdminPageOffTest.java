@@ -43,7 +43,7 @@ class ZaloAdminPageOffTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("id=\"zalo-account-config\"")))
                 .andExpect(content().string(containsString("Đang tắt trong cấu hình máy chủ")))
                 .andExpect(content().string(not(containsString("/zalo/login/start"))));
-        mvc.perform(get("/").with(owner)).andExpect(content().string(not(containsString("Bộ nối Zalo đã DỪNG"))));
+        mvc.perform(get("/").with(owner)).andExpect(content().string(not(containsString("Hệ thống Zalo đang dừng"))));
     }
 
     @Test
