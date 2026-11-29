@@ -19,13 +19,26 @@ jobs:
       actions: read
       issues: read
       pull-requests: write
-    uses: nexagnet/.github/.github/workflows/claude-reviewer.yml@3830e26333771c6c0895b59b88fe2b62e24907a8
+    uses: nexagnet/.github/.github/workflows/claude-reviewer.yml@4b804389808a3faa6b5b0a29a573aad016b3bd0d
     with:
       pr_number: ${{ github.event.workflow_run.pull_requests[0].number }}
       expected_head_sha: ${{ github.event.workflow_run.head_sha }}
       ci_run_id: ${{ github.event.workflow_run.id }}
       required_jobs_csv: test,lint
       trusted_authors_csv: phungtienviet14-sketch
+      review_drafts: true
+      allow_protected_paths: true
+      extra_review_instructions: |
+        Adh is a Zalo customer-messaging CRM. Treat these as high-risk areas and check each one that the diff touches
+        (the PR description marks them too, but verify against the diff):
+        1) Send gate: every Zalo call must go through ZaloLink/SafeZaloLink; no new send path, no random timing,
+           no fingerprint, proxy, account rotation or other bot-detection evasion; test mode (APP_ZALO_LIVE) filters stay intact.
+        2) Circuit breaker, daily quota, fixed gaps and send window must not be loosened or bypassed.
+        3) Zalo error codes: ZALO_PERSON_ERROR_CODES handling, unknown results are marked UNKNOWN or GUI_CHUA_RO and never auto-resent.
+        4) Customer phone numbers must never be deleted automatically; opt-out and refusal records stay.
+        5) Config and secrets: no password, token, Zalo account or group id, phone number or customer data in the repo, logs or PR; .env changes need extra care.
+        6) Duplicate protection: one Tin 1 per customer for life, no double send, every account-scoped query filters by account_id.
+        Also flag missing tests for any behavior change in these areas, and migrations that reuse a version number.
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       CLAUDE_CODE_OAUTH_TOKEN_FALLBACK: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK }}
