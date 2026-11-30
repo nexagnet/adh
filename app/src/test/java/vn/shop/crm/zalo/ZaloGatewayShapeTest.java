@@ -103,7 +103,7 @@ class ZaloGatewayShapeTest {
         assertThat(users).containsExactlyInAnyOrder("ZaloFriendAcceptSender.java", "ZaloMessageService.java", "ZcaBridgeGateway.java", "ZaloMessenger.java",
                 "SafeZaloLink.java", "ManualZaloGateway.java");
         String sender = Files.readString(Path.of("src/main/java/vn/shop/crm/zalo/ZaloFriendAcceptSender.java"));
-        assertThat(sender).contains("Kind.ACCEPT_FRIEND", "incomingRequests", "i.zalo_target_uid IN", "friend_accept_at IS NULL", "policy.blocker",
+        assertThat(sender).contains("Kind.ACCEPT_FRIEND", "incomingRequests", "i.zalo_target_uid IN", "friend_accept_at IS NULL", "i.status IN ('SENT', 'CLICKED')",
                         "testMode.onlyTestSql", "contacts.stillEligible", "UNKNOWN")
                 .doesNotContain("sendByPhone", "sendByUid", "addToGroup", "createGroup", "findByPhone", "while", "Random");
     }
