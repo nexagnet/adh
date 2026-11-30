@@ -17,7 +17,6 @@ import vn.shop.crm.invite.GroupService;
 import vn.shop.crm.invite.GroupStatus;
 import vn.shop.crm.invite.InviteService;
 import vn.shop.crm.shipping.Carrier;
-import vn.shop.crm.zalo.CampaignGroupTarget.Target;
 import vn.shop.crm.zalo.ZaloInviteSender.Step;
 import vn.shop.crm.zalo.ZaloMessenger.Kind;
 
@@ -38,8 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * D21 PR 6: nhóm Zalo đích riêng của chiến dịch chỉ làm CHẶT hơn hệ thống: tắt "cho gom vào nhóm mới tự tạo". Để trống thì chạy y như trước.
- * (Tin 2 và chế độ "chỉ gửi link nhóm" đã bỏ 24/11/2026.)
+ * Nhóm Zalo theo khách, không theo chiến dịch (30/11/2026): cờ riêng của chiến dịch "cho gom vào nhóm mới tự tạo" đã bỏ. Còn kiểm nấc khách quay lại
+ * riêng của chiến dịch ở cùng tab Nhóm.
  */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
@@ -63,7 +62,6 @@ class CampaignGroupTargetTest extends AbstractPostgresTest {
     @Autowired AppSettings appSettings;
     @Autowired FakeZaloGateway fake;
     @Autowired ZaloTestClock clock;
-    @Autowired CampaignGroupTarget target;
     @Autowired ZaloGroupCreationService creation;
     @Autowired WebApplicationContext context;
 
@@ -117,43 +115,21 @@ class CampaignGroupTargetTest extends AbstractPostgresTest {
     }
 
     @Test
-    void chuaDatGiThiTuThemVaoNhomNhuCu() {
+    void khachDongYKetBanDuocTuThemVaoNhomTheoKhachKhongTheoChienDich() {
         long inv = friend();
-        assertThat(target.load(campaign)).isEqualTo(Target.SYSTEM);
         assertThat(col("zalo_add_state", inv)).isEqualTo("QUEUED");
         assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.ADDED);
         assertThat(fake.adds).hasSize(1);
     }
 
     @Test
-    void chienDichTatTaoNhomThiKhachKhongBiGomVaoNhomMoi() {
-        // khách ở miền Nam, chưa có nhóm hợp khu vực: bình thường sẽ nằm trong danh sách chờ tạo nhóm
+    void coCotCuChienDichTatTaoNhomCungKhongChanGomKhachVaoNhomMoi() {
+        // 30/11/2026: tạo nhóm hoàn toàn theo khách đồng ý kết bạn; cột allow_group_creation cũ của chiến dịch không còn được xét
         jdbc.sql("UPDATE customer SET province = 'tphcm'").update();
+        jdbc.sql("UPDATE invitation_campaign SET allow_group_creation = FALSE").update();
         long inv = friend();
         jdbc.sql("UPDATE invitation SET zalo_add_state = 'QUEUED'").update();
-        var all = creation.waitingCustomers();
-        long before = all.stream().filter(w -> w.invitationId() == inv).count();
-        assertThat(before).isEqualTo(1); // trước khi đặt gì, khách này đang chờ nhóm mới
-        target.save(campaign, new Target(false), "mẹ"); // tắt "cho gom vào nhóm mới tự tạo"
-        assertThat(creation.waitingCustomers().stream().filter(w -> w.invitationId() == inv)).isEmpty();
-        target.save(campaign, Target.SYSTEM, "mẹ");
-        assertThat(creation.waitingCustomers().stream().filter(w -> w.invitationId() == inv).count()).isEqualTo(before);
-    }
-
-    @Test
-    void trangLuuRoiHienLaiVaNutTheoHeThongXoa() throws Exception {
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        mvc.perform(post("/campaigns/" + campaign + "/group-target").with(csrf()).param("allowCreation", "false")).andExpect(status().is3xxRedirection());
-        assertThat(target.load(campaign)).isEqualTo(Target.SYSTEM); // chưa đăng nhập thì không lưu
-        mvc.perform(post("/campaigns/" + campaign + "/group-target").with(user("admin")).with(csrf())
-                        .param("allowCreation", "false"))
-                .andExpect(redirectedUrl("/campaigns/" + campaign));
-        assertThat(target.load(campaign)).isEqualTo(new Target(false));
-        mvc.perform(get("/campaigns/" + campaign + "?tab=nhom").with(user("admin")))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Nhóm Zalo của chiến dịch")));
-        mvc.perform(post("/campaigns/" + campaign + "/group-target").with(user("admin")).with(csrf()).param("reset", "true"))
-                .andExpect(redirectedUrl("/campaigns/" + campaign));
-        assertThat(target.load(campaign)).isEqualTo(Target.SYSTEM);
+        assertThat(creation.waitingCustomers().stream().filter(w -> w.invitationId() == inv).count()).isEqualTo(1);
     }
 
     @Autowired vn.shop.crm.inbox.ComebackService comebacks;

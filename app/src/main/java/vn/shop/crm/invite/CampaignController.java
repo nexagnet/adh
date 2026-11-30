@@ -25,7 +25,6 @@ public class CampaignController {
     private final vn.shop.crm.zalo.CampaignPolicy policy;
     private final CampaignSteps steps;
     private final vn.shop.crm.zalo.CampaignAutoStop autoStop;
-    private final vn.shop.crm.zalo.CampaignGroupTarget groupTarget;
     private final vn.shop.crm.inbox.ComebackService comebacks;
     private final vn.shop.crm.zalo.ManualAttention attention;
     private final vn.shop.crm.zalo.Tin1HistoryCheck historyCheck;
@@ -39,7 +38,7 @@ public class CampaignController {
                               vn.shop.crm.zalo.ZaloInviteSender autoSender, vn.shop.crm.zalo.ZaloMessageService messages,
                               vn.shop.crm.zalo.ZaloCampaignIntake intake, vn.shop.crm.zalo.CampaignPolicy policy,
                               CampaignSteps steps, vn.shop.crm.zalo.CampaignAutoStop autoStop,
-                              vn.shop.crm.zalo.CampaignGroupTarget groupTarget, vn.shop.crm.inbox.ComebackService comebacks,
+                              vn.shop.crm.inbox.ComebackService comebacks,
                               vn.shop.crm.zalo.ZaloQueueView queueView, CampaignArchive archive, vn.shop.crm.zalo.ManualAttention attention, vn.shop.crm.zalo.Tin1HistoryCheck historyCheck,
                               vn.shop.crm.zalo.CampaignFriendReconciliation friendReconciliation,
                               vn.shop.crm.zalo.CampaignReconciliationView reconciliationView, vn.shop.crm.advisor.ProposalService proposals,
@@ -53,7 +52,6 @@ public class CampaignController {
         this.historyCheck = historyCheck;
         this.archive = archive;
         this.comebacks = comebacks;
-        this.groupTarget = groupTarget;
         this.autoStop = autoStop;
         this.steps = steps;
         this.intake = intake;
@@ -228,7 +226,6 @@ public class CampaignController {
         model.addAttribute("friendAskDefault", vn.shop.crm.zalo.ZaloFriendAskSender.DEFAULT_TEXT);
         model.addAttribute("friendAskMax", vn.shop.crm.zalo.ZaloFriendAskSender.MAX_TEXT);
         model.addAttribute("extra", policy.loadExtra(id));
-        model.addAttribute("groupTarget", groupTarget.load(id));
         model.addAttribute("comebackOwn", comebacks.campaignMode(id));
         model.addAttribute("comebackSystem", comebacks.mode());
         model.addAttribute("comebackModes", vn.shop.crm.inbox.ComebackService.Mode.values());
@@ -312,24 +309,6 @@ public class CampaignController {
         redirect.addFlashAttribute("flash", reset
                 ? "Đã bỏ điều kiện gửi riêng: chiến dịch theo cài đặt chung của hệ thống."
                 : "Đã lưu điều kiện gửi riêng. Các giới hạn chung của hệ thống vẫn áp dụng thêm.");
-        return "redirect:/campaigns/" + id;
-    }
-
-    /**
-     * Nhóm Zalo đích riêng của chiến dịch (D21 PR 6): chỉ làm chặt hơn hệ thống (không cho vào nhóm tự tạo).
-     * Nút "Theo hệ thống" (reset) xóa hết.
-     */
-    @PostMapping("/campaigns/{id}/group-target")
-    public String saveGroupTarget(@PathVariable long id, @RequestParam(defaultValue = "false") boolean allowCreation,
-                                  @RequestParam(defaultValue = "false") boolean reset, RedirectAttributes redirect) {
-        invites.campaign(id).orElseThrow(() -> new ImportException("Không tìm thấy chiến dịch."));
-        var target = reset ? vn.shop.crm.zalo.CampaignGroupTarget.Target.SYSTEM
-                : new vn.shop.crm.zalo.CampaignGroupTarget.Target(allowCreation);
-        groupTarget.save(id, target, ContactService.actor());
-        redirect.addFlashAttribute("tab", "nhom");
-        redirect.addFlashAttribute("flash", reset
-                ? "Đã bỏ cài đặt nhóm riêng: chiến dịch theo cài đặt chung của hệ thống."
-                : "Đã lưu cài đặt nhóm Zalo của chiến dịch.");
         return "redirect:/campaigns/" + id;
     }
 

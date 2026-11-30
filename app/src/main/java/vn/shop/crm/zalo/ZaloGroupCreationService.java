@@ -288,7 +288,6 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                         FROM invitation i JOIN customer c ON c.id = i.customer_id
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         WHERE i.status = 'FRIENDED' AND i.zalo_uid IS NOT NULL AND i.group_id IS NULL
-                          AND k.allow_group_creation
                           AND i.group_link_sent_at IS NULL
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
@@ -610,7 +609,6 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                         JOIN invitation i ON i.id = m.invitation_id
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         WHERE m.proposal_id = :p AND i.account_id = :acct AND i.status = 'FRIENDED' AND i.zalo_uid IS NOT NULL AND i.group_id IS NULL
-                          AND k.allow_group_creation
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND NOT EXISTS (SELECT 1 FROM zalo_group_add_attempt a WHERE a.invitation_id = i.id AND a.state IN ('DISPATCHED', 'REVIEW'))
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
