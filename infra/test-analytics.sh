@@ -13,6 +13,7 @@ cat >"$T/bin/docker" <<'EOF2'
 case "$1" in
   info) exit 0 ;;
   ps) case "$*" in
+        *project=adh-zalo-bridge-2*service=zalo-bridge*) echo brg0fake0001xx ;;
         *service=app*) echo app0fake0001xx ;;
         *service=postgres*) echo pg0fake0001xx ;;
       esac ;;
@@ -44,6 +45,11 @@ echo "2. container bị tạo lại: log cũ đã lưu vẫn còn, log mới đ�
 rm -f "$FAKE/app0fake0001xx.log"
 "$SRC/log-archive.sh" >/dev/null 2>&1 || bad "lỗi khi container mất"
 [ "$(wc -l <"$T/logs/adh_app-2026-11-29.log")" -eq 2 ] && ok "log đã lưu không bị mất" || bad "log đã lưu bị mất"
+
+echo "2b. ADH_LOG_PROJECT chọn đúng dự án compose (cầu nối 2 ở MatBao)"
+printf '%s\n' '2026-11-29T10:00:00.000000000Z brg' >"$FAKE/brg0fake0001xx.log"
+ADH_LOG_PROJECT=adh-zalo-bridge-2 ADH_LOG_SERVICES=zalo-bridge "$SRC/log-archive.sh" >/dev/null 2>&1 || bad "lỗi với ADH_LOG_PROJECT"
+[ -s "$T/logs/adh-zalo-bridge-2_zalo-bridge-2026-11-29.log" ] && ok "log cầu nối 2 được lưu theo tên dự án" || bad "ADH_LOG_PROJECT không có tác dụng"
 
 echo "3. analytics-psql.sh từ chối câu nguy hiểm, không gọi docker exec"
 rm -f "$FAKE/exec.calls"
