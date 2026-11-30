@@ -50,9 +50,15 @@ public class AdvisorSnapshotService {
     private final JdbcClient jdbc;
     private final ContactService contacts;
     private final WeatherService weather;
-    /** Ngưỡng nhiệt độ cao nhất dự báo để được đề xuất (APP_ADVISOR_MIN_HOT_TEMP, mặc định 30°C). */
-    @org.springframework.beans.factory.annotation.Value("${app.advisor.min-hot-temp:30}")
-    private int minHotTemp = ProposalValidator.DEFAULT_MIN_HOT_TEMP;
+    /** Ngưỡng "điểm hợp mặc áo điều hòa" (APP_ADVISOR_HEAT_*): nhiệt độ cảm nhận Rất hợp/Hợp, độ ẩm và mưa lớn làm hạ một bậc. */
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.heat.very-feels:35}")
+    private int heatVeryFeels = HeatFit.Config.DEFAULT.veryFeels();
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.heat.fit-feels:31}")
+    private int heatFitFeels = HeatFit.Config.DEFAULT.fitFeels();
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.heat.humid-percent:90}")
+    private int heatHumidPercent = HeatFit.Config.DEFAULT.humidPercent();
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.heat.rainy-percent:50}")
+    private int heatRainyPercent = HeatFit.Config.DEFAULT.rainyPercent();
     private final ZaloMessageService messages;
     private final ZaloAutoSettings autoSettings;
     private final InviteService invites;
@@ -156,7 +162,7 @@ public class AdvisorSnapshotService {
         ZaloMessageService.Limits msg = messages.limits();
         AdvisorSnapshot.Limits limits = new AdvisorSnapshot.Limits(msg.daily(), msg.gapSeconds(),
                 autoSettings.props().msgWindowStart().toString(), autoSettings.props().msgWindowEnd().toString(),
-                invites.maxCampaign(), minHotTemp);
+                invites.maxCampaign(), heatConfig());
 
         List<AdvisorSnapshot.Season> seasons = new ArrayList<>();
         AdvisorCalendar.seasons(today.getMonthValue()).forEach((r, label) -> seasons.add(new AdvisorSnapshot.Season(r.label(), label)));
@@ -171,6 +177,10 @@ public class AdvisorSnapshotService {
         return new AdvisorSnapshot(today.toString(), calendar, limits, overall, areas, slots(), campaigns(perf, today, failures.byCampaign()), pastProposals(perf, now),
                 notes.active().stream().map(n -> new AdvisorSnapshot.OwnerNote(n.body(), n.daysLeft())).toList(),
                 insights(overview.total(), areas));
+    }
+
+    private HeatFit.Config heatConfig() {
+        return new HeatFit.Config(heatVeryFeels, heatFitFeels, heatHumidPercent, heatRainyPercent);
     }
 
     private AdvisorSnapshot.Area area(SubRegion sub, Acc acc, List<Map.Entry<Province, Acc>> provinces,
@@ -188,11 +198,12 @@ public class AdvisorSnapshotService {
         return new AdvisorSnapshot.Area(GeoArea.sub(sub).code(), sub.label(), sub.region().label(), acc.customers,
                 acc.oneTime, acc.eligible, acc.awaiting, acc.new30,
                 new AdvisorSnapshot.Recency(acc.r30, acc.r90, acc.r180, acc.rOld, acc.rUnknown), acc.funnel(),
-                weatherOf(provinces, forecasts, java.time.LocalDate.now(clock.withZone(ZONE))), top, new AdvisorSnapshot.Products(acc.gShirt, acc.gBattery, acc.gOther, acc.gUnknown));
+                weatherOf(provinces, forecasts, java.time.LocalDate.now(clock.withZone(ZONE)), heatConfig()), top, new AdvisorSnapshot.Products(acc.gShirt, acc.gBattery, acc.gOther, acc.gUnknown));
     }
 
     /** Trung bình theo số khách của từng tỉnh; null nếu chưa có dự báo nào cho vùng này. */
-    private static AdvisorSnapshot.Weather weatherOf(List<Map.Entry<Province, Acc>> provinces, Map<String, Forecast> forecasts, LocalDate today) {
+    private static AdvisorSnapshot.Weather weatherOf(List<Map.Entry<Province, Acc>> provinces, Map<String, Forecast> forecasts, LocalDate today,
+                                                     HeatFit.Config heat) {
         double weightAll = 0;
         double weightWith = 0;
         double weightedMin = 0;
@@ -218,7 +229,7 @@ public class AdvisorSnapshotService {
         }
         return new AdvisorSnapshot.Weather(round1(weightedMin / weightWith), round1(weightedMax / weightWith),
                 (int) Math.round(100 * weightRainy / weightWith), (int) Math.round(100 * weightWith / weightAll),
-                outlook(provinces, forecasts, today));
+                outlook(provinces, forecasts, today, heat));
     }
 
     /** Một ngày có tổng mưa từ mức này (mm) thì coi là ngày mưa đáng kể. */
@@ -227,7 +238,7 @@ public class AdvisorSnapshotService {
 
     /** Dự báo từng ngày kể từ hôm nay, trung bình theo số khách; ngày nào chưa có tỉnh nào dự báo thì bỏ, và dừng ở ngày đầu tiên thiếu. */
     private static List<AdvisorSnapshot.OutlookDay> outlook(List<Map.Entry<Province, Acc>> provinces, Map<String, Forecast> forecasts,
-                                                            LocalDate today) {
+                                                            LocalDate today, HeatFit.Config heat) {
         List<AdvisorSnapshot.OutlookDay> out = new ArrayList<>();
         for (int d = 0; d < OUTLOOK_DAYS; d++) {
             LocalDate date = today.plusDays(d);
@@ -235,6 +246,12 @@ public class AdvisorSnapshotService {
             double min = 0;
             double max = 0;
             double rainy = 0;
+            // độ ẩm, nhiệt độ cảm nhận và mây chỉ tính trên các tỉnh có số liệu đó
+            double wHum = 0;
+            double hum = 0;
+            double feels = 0;
+            double wCloud = 0;
+            double cloud = 0;
             for (Map.Entry<Province, Acc> e : provinces) {
                 Forecast f = forecasts.get(e.getKey().code());
                 double weight = e.getValue().customers;
@@ -251,11 +268,26 @@ public class AdvisorSnapshotService {
                 if (day.rain() >= RAIN_DAY_MM) {
                     rainy += weight;
                 }
+                if (day.humidity() != null) {
+                    wHum += weight;
+                    hum += weight * day.humidity();
+                    feels += weight * HeatFit.feelsLike(day.maxTemp(), day.humidity());
+                }
+                if (day.cloud() != null) {
+                    wCloud += weight;
+                    cloud += weight * day.cloud();
+                }
             }
             if (w == 0) {
                 break;
             }
-            out.add(new AdvisorSnapshot.OutlookDay(d, round1(min / w), round1(max / w), (int) Math.round(100 * rainy / w)));
+            int rainyPercent = (int) Math.round(100 * rainy / w);
+            Double avgFeels = wHum == 0 ? null : round1(feels / wHum);
+            Integer avgHum = wHum == 0 ? null : (int) Math.round(hum / wHum);
+            Integer avgCloud = wCloud == 0 ? null : (int) Math.round(cloud / wCloud);
+            HeatFit.DayInput input = new HeatFit.DayInput(avgFeels, avgHum, avgCloud, rainyPercent, round1(max / w));
+            out.add(new AdvisorSnapshot.OutlookDay(d, round1(min / w), round1(max / w), rainyPercent, avgFeels, avgHum, avgCloud,
+                    HeatFit.dayFit(input, heat)));
         }
         return out;
     }

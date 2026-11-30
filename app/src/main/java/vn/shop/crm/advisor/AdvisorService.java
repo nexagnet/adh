@@ -108,7 +108,7 @@ public class AdvisorService {
                 risks.add("Bộ lọc chỉ khớp " + matched + " khách nên lô giảm còn " + matched + ".");
                 kept.add(new AdvisorProposal(p.title(), p.area(), (int) matched, p.startOn(), p.endOn(), p.windowFrom(), p.windowTo(), p.dailyCap(),
                         p.messageAngle(), p.reasons(), java.util.List.copyOf(risks), p.confidence(), p.confidenceCapped(), p.weekdays(), p.pickOrder(),
-                        p.minDays(), p.maxDays(), p.productGroup(), p.filter(), p.hotTemp()));
+                        p.minDays(), p.maxDays(), p.productGroup(), p.filter(), p.heatFit(), p.heatNote()));
             } else {
                 kept.add(p);
             }

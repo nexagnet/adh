@@ -34,8 +34,6 @@ class AdvisorController {
     private final InviteService invites;
     private final ZaloMessageService messages;
     private final FailureStats failureStats;
-    @org.springframework.beans.factory.annotation.Value("${app.advisor.min-hot-temp:30}")
-    private int minHotTemp = ProposalValidator.DEFAULT_MIN_HOT_TEMP;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
                       AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview,
@@ -164,7 +162,7 @@ class AdvisorController {
     private java.util.Map<Long, ProposalCard.Light> heats(java.util.List<ProposalService.Proposal> open) {
         java.util.Map<Long, ProposalCard.Light> out = new java.util.HashMap<>();
         for (ProposalService.Proposal p : open) {
-            out.put(p.id(), ProposalCard.heat(p.hotTemp(), minHotTemp));
+            out.put(p.id(), ProposalCard.heat(p.heatFit(), p.heatNote()));
         }
         return out;
     }
@@ -182,7 +180,7 @@ class AdvisorController {
             try {
                 var pv = previews.get(p.id());
                 int matched = pv != null && pv.ok() ? (int) Math.min(Integer.MAX_VALUE, pv.matched()) : p.batchSize();
-                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped(), p.hotTemp(), minHotTemp,
+                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped(), p.heatFit(), p.heatNote(),
                         rates.get(p.area())));
             } catch (RuntimeException e) {
                 // không đếm được lịch sử thì không hiện đèn, các phần còn lại của thẻ vẫn dùng được

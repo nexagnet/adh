@@ -167,6 +167,32 @@ class AdvisorSnapshotTest extends AbstractPostgresTest {
     }
 
     @Test
+    void duBaoNhieuNgayCoDoAmThiTinhNhietDoCamNhanVaNhanHopMacAo() {
+        java.time.LocalDate today = java.time.LocalDate.now(AdvisorSnapshotService.ZONE);
+        // TP.HCM (12 khách): hôm nay 34°C ẩm 70%, mây 20%, mưa ít; ngày mai 30°C ẩm 95%. Bình Dương (5 khách): hôm nay 36°C ẩm 60%, mây 40%, và không có độ ẩm ngày mai.
+        String hcmDaily = "[[\"" + today + "\",24.0,34.0,1.0,70,20],[\"" + today.plusDays(1) + "\",25.0,30.0,0.0,95,60]]";
+        String bdDaily = "[[\"" + today + "\",26.0,36.0,2.0,60,40],[\"" + today.plusDays(1) + "\",26.0,31.0,0.0]]";
+        jdbc.sql("""
+                INSERT INTO weather_forecast (province, min_temp, max_temp, symbol, hourly, daily, expires_at)
+                VALUES ('tphcm', 24, 34, 'cloudy', '[]'::jsonb, CAST(:d AS jsonb), now() + interval '3 hours'),
+                       ('binh-duong', 26, 36, 'cloudy', '[]'::jsonb, CAST(:b AS jsonb), now() + interval '3 hours')""")
+                .param("d", hcmDaily).param("b", bdDaily).update();
+        var snap = service.build();
+        var outlook = snap.areas().getFirst().weather().outlook();
+        var d0 = outlook.get(0);
+        assertThat(d0.avgHumidity()).isEqualTo(67);     // (12*70 + 5*60) / 17
+        assertThat(d0.avgCloud()).isEqualTo(26);        // (12*20 + 5*40) / 17
+        assertThat(d0.avgFeels()).isBetween(40.0, 52.0); // 34°C ẩm 70% và 36°C ẩm 60% đều nóng bức rất cao
+        assertThat(d0.fit()).isEqualTo("RAT_HOP");
+        var d1 = outlook.get(1);
+        assertThat(d1.avgHumidity()).isEqualTo(95);     // chỉ TP.HCM có độ ẩm ngày mai
+        assertThat(d1.fit()).isEqualTo("HOP");          // 30°C ẩm 95% rất bức nhưng ẩm quá nên hạ một bậc
+        // ngưỡng đưa cho AI có trong giới hạn
+        assertThat(snap.limits().heat()).isEqualTo(HeatFit.Config.DEFAULT);
+        assertThat(snap.toJson()).contains("\"avg_feels\"").contains("\"avg_humidity\"").contains("\"fit\":\"RAT_HOP\"").contains("\"very_feels\":35");
+    }
+
+    @Test
     void ketQuaTheoBuocChiHienKhiDuKhachVaCoKetQuaDeXuatTruoc() {
         long campaign = invites.createCampaign("Đợt đã gửi", null, 14, 6, "P:tphcm");
         List<Long> inv = jdbc.sql("SELECT id FROM invitation WHERE campaign_id = :c ORDER BY id").param("c", campaign).query(Long.class).list();

@@ -14,8 +14,14 @@ import java.util.List;
  */
 public record Forecast(double minTemp, double maxTemp, String symbol, OffsetDateTime fetchedAt, List<Hour> hourly, List<Day> daily) {
 
-    /** Một ngày (giờ Việt Nam) trong dự báo nhiều ngày: nhiệt độ thấp nhất/cao nhất (°C) và tổng lượng mưa (mm). */
-    public record Day(java.time.LocalDate date, double minTemp, double maxTemp, double rain) {
+    /**
+     * Một ngày (giờ Việt Nam) trong dự báo nhiều ngày: nhiệt độ thấp nhất/cao nhất (°C), tổng lượng mưa (mm), độ ẩm tương đối (%) vào lúc nóng nhất trong ngày
+     * và độ phủ mây trung bình ban ngày (%). Hai số cuối là null nếu dự báo lưu từ bản cũ hoặc nguồn không có.
+     */
+    public record Day(java.time.LocalDate date, double minTemp, double maxTemp, double rain, Double humidity, Double cloud) {
+        public Day(java.time.LocalDate date, double minTemp, double maxTemp, double rain) {
+            this(date, minTemp, maxTemp, rain, null, null);
+        }
     }
 
     public Forecast(double minTemp, double maxTemp, String symbol, OffsetDateTime fetchedAt, List<Hour> hourly) {
@@ -49,7 +55,7 @@ public record Forecast(double minTemp, double maxTemp, String symbol, OffsetDate
     static String dailyToJson(List<Day> days) {
         List<List<Object>> rows = new ArrayList<>();
         for (Day d : days) {
-            rows.add(java.util.Arrays.asList(d.date().toString(), d.minTemp(), d.maxTemp(), d.rain()));
+            rows.add(java.util.Arrays.asList(d.date().toString(), d.minTemp(), d.maxTemp(), d.rain(), d.humidity(), d.cloud()));
         }
         return JSON.writeValueAsString(rows);
     }
@@ -62,12 +68,19 @@ public record Forecast(double minTemp, double maxTemp, String symbol, OffsetDate
         }
         try {
             for (JsonNode row : JSON.readTree(json)) {
-                out.add(new Day(java.time.LocalDate.parse(row.get(0).asString()), row.get(1).asDouble(), row.get(2).asDouble(), row.get(3).asDouble()));
+                out.add(new Day(java.time.LocalDate.parse(row.get(0).asString()), row.get(1).asDouble(), row.get(2).asDouble(), row.get(3).asDouble(),
+                        optional(row, 4), optional(row, 5)));
             }
         } catch (Exception e) {
             return new ArrayList<>();
         }
         return out;
+    }
+
+    /** Phần tử tùy chọn của một hàng: dự báo lưu từ bản cũ không có (hoặc là null) thì trả null. */
+    private static Double optional(JsonNode row, int index) {
+        JsonNode n = row.get(index);
+        return n == null || !n.isNumber() ? null : n.asDouble();
     }
 
     /** Đọc lại chuỗi do {@link #hourlyToJson} ghi; dữ liệu hỏng thì trả rỗng, không làm hỏng trang. */

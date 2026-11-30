@@ -63,41 +63,46 @@ class ProposalCardTest {
     }
 
     @Test
-    void thoiTietKhongNongHoacChuaRoThiDenKhongXanh() {
-        var cold = ProposalCard.light(50, 40, 40, false, 21.0, 30);
+    void thoiTietChuaHopHoacChuaRoThiDenKhongXanh() {
+        var cold = ProposalCard.light(50, 40, 40, false, "CHUA_HOP", "Chưa hợp: nóng cảm nhận khoảng 21°C, cần từ 31°C.");
         assertThat(cold.level()).isEqualTo("KHONG_NONG");
         assertThat(cold.css()).isEqualTo("bad");
-        var unknown = ProposalCard.light(50, 40, 40, false, null, 30);
+        assertThat(cold.reasons().getFirst()).contains("21°C");
+        var unknown = ProposalCard.light(50, 40, 40, false, null, null);
         assertThat(unknown.level()).isEqualTo("CAN_DE_Y");
         assertThat(unknown.reasons()).anyMatch(r -> r.contains("Chưa rõ thời tiết"));
-        var firstTry = ProposalCard.light(2, 40, 40, false, null, 30);
+        var firstTry = ProposalCard.light(2, 40, 40, false, null, null);
         assertThat(firstTry.level()).isEqualTo("THU");
         assertThat(firstTry.reasons()).anyMatch(r -> r.contains("Chưa rõ thời tiết"));
-        assertThat(ProposalCard.heat(33.4, 30).css()).isEqualTo("ok");
-        assertThat(ProposalCard.heat(33.4, 30).reasons().getFirst()).contains("33°C");
-        assertThat(ProposalCard.heat(null, 30).label()).isEqualTo("Chưa rõ thời tiết");
-        assertThat(ProposalCard.heat(25.0, 30).css()).isEqualTo("bad");
+        var very = ProposalCard.heat("RAT_HOP", "Rất hợp: nóng cảm nhận khoảng 38°C, độ ẩm khoảng 62%, ít mưa.");
+        assertThat(very.css()).isEqualTo("ok");
+        assertThat(very.label()).isEqualTo("Rất hợp");
+        assertThat(very.reasons().getFirst()).contains("38°C");
+        assertThat(ProposalCard.heat("HOP", "Hợp: x.").label()).isEqualTo("Hợp");
+        assertThat(ProposalCard.heat(null, null).label()).isEqualTo("Chưa rõ thời tiết");
+        assertThat(ProposalCard.heat(null, null).css()).isEqualTo("warn");
+        assertThat(ProposalCard.heat("CHUA_HOP", null).css()).isEqualTo("bad");
     }
 
     @Test
     void mucChacBaBac() {
-        var thu = ProposalCard.light(2, 40, 40, false, 33.0, 30);
+        var thu = ProposalCard.light(2, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.");
         assertThat(thu.level()).isEqualTo("THU");
         assertThat(thu.reasons().getFirst()).contains("mới nhắn 2 khách");
 
-        var canYYit = ProposalCard.light(12, 40, 40, false, 33.0, 30);
+        var canYYit = ProposalCard.light(12, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.");
         assertThat(canYYit.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYYit.reasons()).anyMatch(r -> r.contains("dưới 20"));
 
-        var canYHaTin = ProposalCard.light(50, 40, 40, true, 33.0, 30);
+        var canYHaTin = ProposalCard.light(50, 40, 40, true, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.");
         assertThat(canYHaTin.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYHaTin.reasons()).anyMatch(r -> r.contains("hạ độ tin cậy"));
 
-        var canYThieuKhach = ProposalCard.light(50, 8, 40, false, 33.0, 30);
+        var canYThieuKhach = ProposalCard.light(50, 8, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.");
         assertThat(canYThieuKhach.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYThieuKhach.reasons()).anyMatch(r -> r.contains("chỉ còn 8 khách khớp"));
 
-        var chac = ProposalCard.light(50, 40, 40, false, 33.0, 30);
+        var chac = ProposalCard.light(50, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.");
         assertThat(chac.level()).isEqualTo("CHAC");
         assertThat(chac.css()).isEqualTo("ok");
     }
@@ -105,14 +110,14 @@ class ProposalCardTest {
     @Test
     void tiLeNhanLoiCaoHaXuongCanDeY() {
         // 50 khách đã nhắn, 20 không nhắn được (40%): đèn từ Chắc xuống Cần để ý kèm lý do
-        var high = ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(50, 20));
+        var high = ProposalCard.light(50, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.", new FailureStats.AreaRate(50, 20));
         assertThat(high.level()).isEqualTo("CAN_DE_Y");
         assertThat(high.reasons()).anyMatch(r -> r.contains("40%") && r.contains("không nhận được tin"));
         // dưới 30% thì vẫn Chắc
-        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(50, 10)).level()).isEqualTo("CHAC");
+        assertThat(ProposalCard.light(50, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.", new FailureStats.AreaRate(50, 10)).level()).isEqualTo("CHAC");
         // dưới 10 khách đã thử thì tỉ lệ còn nhiễu, không tính
-        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(8, 6)).level()).isEqualTo("CHAC");
+        assertThat(ProposalCard.light(50, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.", new FailureStats.AreaRate(8, 6)).level()).isEqualTo("CHAC");
         // chưa có số liệu lỗi (null) thì y như trước
-        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, null).level()).isEqualTo("CHAC");
+        assertThat(ProposalCard.light(50, 40, 40, false, "HOP", "Hợp: nóng cảm nhận khoảng 33°C.", null).level()).isEqualTo("CHAC");
     }
 }

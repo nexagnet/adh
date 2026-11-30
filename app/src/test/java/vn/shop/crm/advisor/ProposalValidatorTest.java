@@ -298,27 +298,80 @@ class ProposalValidatorTest {
         assertThat(CampaignAdvisor.SYSTEM).contains("\"filter\":{").contains("vì sao bây giờ").contains("tối đa 100 ký tự");
     }
 
-    private static AdvisorSnapshot withOutlook(double... maxTemps) {
+    /** Một ngày dự báo của khu vực với độ ẩm, mây và % mưa lớn cho trước; nhiệt độ cảm nhận và nhãn tính bằng đúng công thức của mã. */
+    private static AdvisorSnapshot.OutlookDay day(int inDays, double max, Integer humidity, Integer cloud, int rainyPercent) {
+        Double feels = humidity == null ? null : (double) HeatFit.feelsLike(max, humidity);
+        var input = new HeatFit.DayInput(feels, humidity, cloud, rainyPercent, max);
+        return new AdvisorSnapshot.OutlookDay(inDays, max - 8, max, rainyPercent, feels, humidity, cloud, HeatFit.dayFit(input, HeatFit.Config.DEFAULT));
+    }
+
+    private static AdvisorSnapshot withDays(AdvisorSnapshot.Limits limits, List<AdvisorSnapshot.OutlookDay> days) {
         var base = snapshot(100, true);
-        var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();
-        for (int i = 0; i < maxTemps.length; i++) {
-            days.add(new AdvisorSnapshot.OutlookDay(i, maxTemps[i] - 8, maxTemps[i], 0));
-        }
         var a = base.areas().getFirst();
+        double max = days.getFirst().avgMaxTemp();
         var area = new AdvisorSnapshot.Area(a.code(), a.label(), a.region(), a.customers(), a.oneTime(), a.eligible(),
                 a.awaitingApproval(), a.newLast30Days(), a.recency(), a.funnel(),
-                new AdvisorSnapshot.Weather(maxTemps[0] - 8, maxTemps[0], 0, 100, days), a.topProvinces());
-        return new AdvisorSnapshot(base.generatedOn(), base.calendar(), base.limits(), base.overall(), List.of(area, base.areas().get(1)), base.sendSlots());
+                new AdvisorSnapshot.Weather(max - 8, max, 0, 100, days), a.topProvinces());
+        return new AdvisorSnapshot(base.generatedOn(), base.calendar(), limits == null ? base.limits() : limits, base.overall(),
+                List.of(area, base.areas().get(1)), base.sendSlots());
+    }
+
+    /** Mọi ngày cùng độ ẩm 70%, ít mây, không mưa lớn; chỉ khác nhiệt độ cao nhất. */
+    private static AdvisorSnapshot withOutlook(double... maxTemps) {
+        var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();
+        for (int i = 0; i < maxTemps.length; i++) {
+            days.add(day(i, maxTemps[i], 70, 60, 0));
+        }
+        return withDays(null, days);
+    }
+
+    /** Tám ngày giống nhau (in_days 0 đến 7) để phủ cả ngày gửi 25/11 đến 02/12 của {@link #one}. */
+    private static AdvisorSnapshot sameDays(double max, Integer humidity, Integer cloud, int rainyPercent) {
+        var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();
+        for (int i = 0; i < 8; i++) {
+            days.add(day(i, max, humidity, cloud, rainyPercent));
+        }
+        return withDays(null, days);
     }
 
     @Test
-    void vungRetBiLoaiBangMaVaVungNongDuocNhanKemNhietDo() {
+    void vungRetBiLoaiBangMaVaVungNongDuocNhanKemDiem() {
         // 23/11 đến 30/11: ngày gửi 25/11 đến 02/12 chỉ có dự báo 25/11 đến 30/11 (in_days 2 đến 7)
         var cold = ProposalValidator.validate(wrap(one()), withOutlook(20, 21, 20, 21, 22, 21, 20, 21), TODAY);
         assertThat(cold.accepted()).isEmpty();
-        assertThat(cold.rejected()).singleElement().asString().contains("không đủ nóng").contains("21°C").contains("30°C");
+        assertThat(cold.rejected()).singleElement().asString().contains("không hợp thời tiết").contains("Chưa hợp").contains("21°C").contains("31°C");
         var hot = ProposalValidator.validate(wrap(one()), withOutlook(34, 35, 34, 35, 36, 35, 34, 35), TODAY);
-        assertThat(hot.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isCloseTo(34.8, org.assertj.core.data.Offset.offset(0.5)));
+        assertThat(hot.accepted()).singleElement().satisfies(p -> {
+            assertThat(p.heatFit()).isEqualTo("RAT_HOP");
+            assertThat(p.heatNote()).startsWith("Rất hợp:").contains("nóng cảm nhận").contains("độ ẩm khoảng 70%").contains("ít mưa");
+        });
+    }
+
+    @Test
+    void nhietDoCaoMaAmCaoHoacMuaLonThiHaMotBac() {
+        // 30°C ẩm 70%: cảm nhận khoảng 35°C = Rất hợp; ẩm 95% thì hạ một bậc xuống Hợp (mồ hôi khó bay hơi)
+        assertThat(ProposalValidator.validate(wrap(one()), sameDays(30, 70, 60, 0), TODAY).accepted().getFirst().heatFit()).isEqualTo("RAT_HOP");
+        var humid = ProposalValidator.validate(wrap(one()), sameDays(30, 95, 60, 0), TODAY).accepted().getFirst();
+        assertThat(humid.heatFit()).isEqualTo("HOP");
+        assertThat(humid.heatNote()).contains("ẩm rất cao").contains("hạ một bậc");
+        // mưa lớn ở nhiều nơi cũng hạ một bậc
+        var rainy = ProposalValidator.validate(wrap(one()), sameDays(30, 70, 60, 60), TODAY).accepted().getFirst();
+        assertThat(rainy.heatFit()).isEqualTo("HOP");
+        assertThat(rainy.heatNote()).contains("mưa lớn").contains("hạ một bậc");
+        // vừa ẩm vừa mưa lớn từ Hợp thì xuống Chưa hợp và bị loại bằng mã
+        var both = ProposalValidator.validate(wrap(one()), sameDays(28, 95, 80, 60), TODAY);
+        assertThat(both.accepted()).isEmpty();
+        assertThat(both.rejected()).singleElement().asString().contains("không hợp thời tiết").contains("mưa lớn");
+    }
+
+    @Test
+    void nangNongKhoThiLenMotBacNhungNgayMatMatHoacChuaDuNongThiKhong() {
+        // 30°C, ẩm 50%, ít mây: cảm nhận 31°C = Hợp, nắng khô nên lên Rất hợp
+        var dry = ProposalValidator.validate(wrap(one()), sameDays(30, 50, 20, 0), TODAY).accepted().getFirst();
+        assertThat(dry.heatFit()).isEqualTo("RAT_HOP");
+        assertThat(dry.heatNote()).contains("nắng khô").contains("lên một bậc");
+        // trời mát mà khô và quang thì KHÔNG được cộng điểm: vẫn Chưa hợp và bị loại
+        assertThat(ProposalValidator.validate(wrap(one()), sameDays(24, 40, 10, 0), TODAY).accepted()).isEmpty();
     }
 
     @Test
@@ -326,25 +379,40 @@ class ProposalValidatorTest {
         // ngày gửi 25/11 đến 02/12; dự báo chỉ tới 25/11 (in_days 2): đang lạnh ở 2 ngày đầu nhưng nóng đúng ngày gửi
         var snap = withOutlook(18, 18, 33);
         var o = ProposalValidator.validate(wrap(one()), snap, TODAY);
-        assertThat(o.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isEqualTo(33.0));
+        assertThat(o.accepted()).singleElement().satisfies(p -> assertThat(p.heatFit()).isEqualTo("RAT_HOP"));
         // ngày gửi nằm hẳn ngoài vùng có dự báo: chưa rõ (null), không loại nhưng độ tin cậy bị chặn
         var far = ProposalValidator.validate(wrap(one("start_date", "\"2026-12-10\"", "end_date", "\"2026-12-12\"", "confidence", "0.9")), withOutlook(18, 18, 18), TODAY);
         assertThat(far.accepted()).singleElement().satisfies(p -> {
-            assertThat(p.hotTemp()).isNull();
+            assertThat(p.heatFit()).isNull();
+            assertThat(p.heatNote()).isNull();
             assertThat(p.confidence()).isLessThanOrEqualTo(ProposalValidator.CAP_BEYOND_FORECAST);
         });
         // vùng không có dự báo nào: chưa rõ, không loại
         var none = ProposalValidator.validate(wrap(one("area", "\"S:DB_SONG_HONG\"", "batch_size", "10")), snapshot(100, true), TODAY);
-        assertThat(none.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isNull());
+        assertThat(none.accepted()).singleElement().satisfies(p -> assertThat(p.heatFit()).isNull());
     }
 
     @Test
-    void nguongNhietDoLayTuGioiHanCuaSoLieu() {
-        var base = withOutlook(29, 29, 29, 29, 29, 29, 29, 29);
-        var hotter = new AdvisorSnapshot(base.generatedOn(), base.calendar(), new AdvisorSnapshot.Limits(10, 120, "08:00", "20:00", 300, 28),
-                base.overall(), base.areas(), base.sendSlots());
-        assertThat(ProposalValidator.validate(wrap(one()), base, TODAY).accepted()).isEmpty();
-        assertThat(ProposalValidator.validate(wrap(one()), hotter, TODAY).accepted()).hasSize(1);
+    void thieuDoAmThiChuaRoKhongXanhTruNhietDoQuaThapThiChacChanChuaHop() {
+        // chưa có độ ẩm, nhiệt độ cao nhất 35°C: chưa rõ (không loại, không xanh)
+        var unknown = ProposalValidator.validate(wrap(one()), sameDays(35, null, null, 0), TODAY);
+        assertThat(unknown.accepted()).singleElement().satisfies(p -> assertThat(p.heatFit()).isNull());
+        // chưa có độ ẩm nhưng nhiệt độ cao nhất chỉ 22°C: chắc chắn chưa đủ nóng, vẫn bị loại như chốt cũ
+        var cold = ProposalValidator.validate(wrap(one()), sameDays(22, null, null, 0), TODAY);
+        assertThat(cold.accepted()).isEmpty();
+        assertThat(cold.rejected()).singleElement().asString().contains("nhiệt độ cao nhất chỉ khoảng 22°C");
+    }
+
+    @Test
+    void nguongDiemLayTuGioiHanCuaSoLieu() {
+        // 33°C ẩm 70%: cảm nhận khoảng 43°C. Mức Hợp đặt 50°C thì Chưa hợp
+        var strict = new AdvisorSnapshot.Limits(10, 120, "08:00", "20:00", 300, new HeatFit.Config(55, 50, 90, 50));
+        var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();
+        for (int i = 0; i < 8; i++) {
+            days.add(day(i, 33, 70, 60, 0));
+        }
+        assertThat(ProposalValidator.validate(wrap(one()), withDays(null, days), TODAY).accepted()).hasSize(1);
+        assertThat(ProposalValidator.validate(wrap(one()), withDays(strict, days), TODAY).accepted()).isEmpty();
     }
 
     /** Bản chụp có mục "audience" (cho phép lọc theo đơn đổi và theo tiền thu được tùy cờ). */

@@ -71,20 +71,22 @@ public final class ProposalCard {
     }
 
     /**
-     * Dòng thời tiết của thẻ: áo điều hòa chỉ bán khi trời nóng. {@code hotTemp} là nhiệt độ cao nhất dự báo trung bình trong các ngày gửi (null = chưa rõ).
+     * Dòng thời tiết của thẻ: áo điều hòa chỉ bán khi trời nóng. {@code heatFit} là "điểm hợp mặc áo điều hòa" mã đã tính lúc kiểm cứng
+     * (RAT_HOP, HOP, CHUA_HOP; null = chưa rõ), {@code heatNote} là một câu lý do do mã sinh ra từ số dự báo.
      */
-    public static Light heat(Double hotTemp, int minHotTemp) {
-        if (hotTemp == null) {
-            return new Light("CHUA_RO", "Chưa rõ thời tiết", "warn",
-                    List.of("Chưa có dự báo cho các ngày gửi, chưa biết trời có đủ nóng (cần từ " + minHotTemp + "°C) hay không."));
+    public static Light heat(String heatFit, String heatNote) {
+        if (HeatFit.VERY.equals(heatFit) || HeatFit.FIT.equals(heatFit)) {
+            return new Light(heatFit, HeatFit.label(heatFit), "ok", List.of(note(heatNote, "Trời đủ nóng để mặc áo điều hòa trong các ngày gửi.")));
         }
-        long t = Math.round(hotTemp);
-        if (hotTemp < minHotTemp) {
-            return new Light("KHONG_NONG", "Chưa đủ nóng", "bad",
-                    List.of("Nhiệt độ cao nhất dự báo trung bình khoảng " + t + "°C, dưới mức " + minHotTemp + "°C cần để bán áo điều hòa."));
+        if (HeatFit.NOT.equals(heatFit)) {
+            return new Light(heatFit, HeatFit.label(heatFit), "bad", List.of(note(heatNote, "Trời chưa đủ nóng để mặc áo điều hòa trong các ngày gửi.")));
         }
-        return new Light("NONG", "Đủ nóng", "ok",
-                List.of("Nhiệt độ cao nhất dự báo trung bình khoảng " + t + "°C trong các ngày gửi (cần từ " + minHotTemp + "°C)."));
+        return new Light("CHUA_RO", "Chưa rõ thời tiết", "warn",
+                List.of("Chưa có đủ dự báo (nhiệt độ và độ ẩm) cho các ngày gửi, chưa biết trời có hợp mặc áo điều hòa hay không."));
+    }
+
+    private static String note(String note, String fallback) {
+        return note == null || note.isBlank() ? fallback : note;
     }
 
     static String weekdayLabel(DayOfWeek d) {
@@ -94,8 +96,8 @@ public final class ProposalCard {
     /**
      * Mức chắc theo số khách THẬT đã nhắn Tin 1 ở khu vực của đề xuất (bỏ số thử), AI có tự nhận cao hơn số liệu không, và số khách khớp so với lô.
      */
-    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, Double hotTemp, int minHotTemp) {
-        return light(sentInArea, matched, batchSize, confidenceCapped, hotTemp, minHotTemp, null);
+    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, String heatFit, String heatNote) {
+        return light(sentInArea, matched, batchSize, confidenceCapped, heatFit, heatNote, null);
     }
 
     /** Dưới chừng này khách đã thử thì tỉ lệ lỗi gửi còn nhiễu, không đưa vào mức chắc. */
@@ -104,18 +106,15 @@ public final class ProposalCard {
     static final double HIGH_FAILURE_PERCENT = 30;
 
     /** Như trên, thêm tỉ lệ nhắn lỗi của khu vực (null nếu chưa có số liệu): lỗi cao thì số khách thật sự nhận được tin ít hơn lô. */
-    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, Double hotTemp, int minHotTemp,
+    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, String heatFit, String heatNote,
                               FailureStats.AreaRate rate) {
         List<String> weatherWhy = new ArrayList<>();
-        boolean cold = false;
-        if (hotTemp == null) {
-            weatherWhy.add("Chưa rõ thời tiết ở các ngày gửi nên chưa biết trời có đủ nóng cho áo điều hòa không.");
-        } else if (hotTemp < minHotTemp) {
-            cold = true;
-            weatherWhy.add("Nhiệt độ cao nhất dự báo chỉ khoảng " + Math.round(hotTemp) + "°C, dưới mức " + minHotTemp + "°C: áo điều hòa không hợp lúc này.");
+        if (HeatFit.NOT.equals(heatFit)) {
+            return new Light("KHONG_NONG", "Chưa hợp thời tiết", "bad",
+                    List.of(note(heatNote, "Trời chưa đủ nóng để mặc áo điều hòa.") + " Áo điều hòa không hợp lúc này."));
         }
-        if (cold) {
-            return new Light("KHONG_NONG", "Chưa đủ nóng", "bad", List.copyOf(weatherWhy));
+        if (heatFit == null) {
+            weatherWhy.add("Chưa rõ thời tiết ở các ngày gửi nên chưa biết trời có hợp mặc áo điều hòa không.");
         }
         if (sentInArea < MIN_HISTORY) {
             List<String> why = new ArrayList<>();
