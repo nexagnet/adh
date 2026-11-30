@@ -219,6 +219,24 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(not(containsString("hệ thống hạ xuống"))));
     }
 
+    @Test
+    void theHienBanDoNhoVaBangSoKhachTheoTinh() throws Exception {
+        proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        String name = vn.shop.crm.geo.VnGeo.byCode("tphcm").orElseThrow().name();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Khách khớp nằm ở đâu")))
+                .andExpect(content().string(containsString("class=\"mini-map\"")))
+                .andExpect(content().string(containsString("&quot;tphcm&quot;")))
+                .andExpect(content().string(containsString("/map/vn-provinces.geojson")))
+                .andExpect(content().string(containsString("advisor-map.js")))
+                .andExpect(content().string(containsString(name)))
+                .andExpect(content().string(not(containsString("Exception"))));
+        // không còn khách khớp thì không vẽ bản đồ
+        jdbc.sql("DELETE FROM contact_basis").update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Khách khớp nằm ở đâu"))));
+    }
+
     private long proposalsSent() {
         return jdbc.sql("SELECT count(*) FROM invitation WHERE sent_at IS NOT NULL").query(Long.class).single();
     }

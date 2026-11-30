@@ -37,6 +37,7 @@
         <a th:href="@{/advisor/runs/{id}(id=${job.id})}">Xem chi tiết lượt đề xuất</a>
     </div>
     <script th:src="@{/advisor-progress.js}" defer></script>
+    <script th:src="@{/advisor-map.js}" defer></script>
 
     <section>
         <h2>Đang chờ bạn quyết định</h2>
@@ -78,6 +79,28 @@
                             </tr>
                             </tbody>
                         </table>
+                    </div>
+                    <div class="mini-map-wrap" th:if="${pv.matched > 0}">
+                        <h4>Khách khớp nằm ở đâu</h4>
+                        <div class="mini-map-grid">
+                            <div class="mini-map" role="img" th:attr="data-geojson=@{/map/vn-provinces.geojson},data-counts=${pv.provinceJson()},aria-label='Bản đồ số khách khớp theo tỉnh'">
+                                <noscript><span class="muted small">Cần bật JavaScript để xem bản đồ; bảng bên cạnh vẫn đủ số.</span></noscript>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="history">
+                                    <thead><tr><th scope="col">Tỉnh/thành</th><th scope="col">Khách khớp</th><th scope="col"></th></tr></thead>
+                                    <tbody>
+                                    <tr th:each="pc, st : ${pv.byProvince}" th:if="${st.index < 6 and pc.count > 0}">
+                                        <td th:text="${pc.name}">Hồ Chí Minh</td>
+                                        <td th:text="${pc.count}">8</td>
+                                        <td><progress th:max="${pv.matched}" th:value="${pc.count}" aria-hidden="true"></progress></td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                                <p class="muted small" th:if="${pv.byProvince.size() > 6}" th:text="'Còn ' + ${pv.byProvince.size() - 6} + ' tỉnh/nhóm khác nữa.'">Còn 3 tỉnh khác nữa.</p>
+                            </div>
+                        </div>
+                        <p class="muted small" th:if="${pv.unknownProvince() > 0}" th:text="${pv.unknownProvince()} + ' khách chưa rõ tỉnh nên không lên bản đồ.'">3 khách chưa rõ tỉnh.</p>
                     </div>
                     <p class="muted small">Chỉ đếm lúc mở trang: chưa tạo chiến dịch, chưa gửi gì cho ai.</p>
                 </th:block>

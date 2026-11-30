@@ -3,7 +3,9 @@ package vn.shop.crm.contact;
 import org.springframework.stereotype.Service;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.geo.GeoArea;
+import vn.shop.crm.geo.Province;
 import vn.shop.crm.geo.Region;
+import vn.shop.crm.geo.VnGeo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,19 +25,45 @@ public class CampaignPreview {
     public record AreaCount(String label, long count) {
     }
 
+    /** Số khách khớp ở một tỉnh (mã tỉnh khớp tệp bản đồ); mã rỗng là khách chưa rõ tỉnh. */
+    public record ProvinceCount(String code, String name, long count) {
+    }
+
     /**
      * @param matched    số khách khớp (đủ điều kiện mời, chưa từng được mời, đúng khu vực và bộ lọc)
      * @param willInvite số khách chiến dịch sẽ lấy: nhỏ hơn của {@code matched} và số khách tối đa
      * @param base       số khách đủ điều kiện mời (chưa lọc, trong khu vực đã chọn)
      * @param error      lỗi bằng chữ tiếng Việt (ví dụ chưa cài đơn đổi); khi có lỗi các số khác bằng 0
      */
-    public record Result(long matched, long willInvite, long base, List<Step> steps, List<AreaCount> byArea, String error) {
+    public record Result(long matched, long willInvite, long base, List<Step> steps, List<AreaCount> byArea, List<ProvinceCount> byProvince,
+                         String error) {
         public boolean ok() {
             return error == null;
         }
 
+        /** Số khách theo tỉnh ở dạng JSON gọn cho bản đồ nhỏ: {"ma-tinh":{"n":"Tên","c":3}}; chỉ chứa tỉnh đã biết và có khách. */
+        public String provinceJson() {
+            StringBuilder sb = new StringBuilder("{");
+            for (ProvinceCount p : byProvince) {
+                if (p.code().isEmpty() || p.count() <= 0) {
+                    continue;
+                }
+                if (sb.length() > 1) {
+                    sb.append(',');
+                }
+                sb.append('"').append(p.code().replaceAll("[^a-z0-9-]", "")).append("\":{\"n\":\"")
+                        .append(p.name().replace("\\", "").replace("\"", "")).append("\",\"c\":").append(p.count()).append('}');
+            }
+            return sb.append('}').toString();
+        }
+
+        /** Số khách chưa rõ tỉnh (không vẽ được lên bản đồ). */
+        public long unknownProvince() {
+            return byProvince.stream().filter(p -> p.code().isEmpty()).mapToLong(ProvinceCount::count).sum();
+        }
+
         public static Result failed(String error) {
-            return new Result(0, 0, 0, List.of(), List.of(), error);
+            return new Result(0, 0, 0, List.of(), List.of(), List.of(), error);
         }
     }
 
@@ -71,7 +99,14 @@ public class CampaignPreview {
                 }
                 byArea.add(new AreaCount("Chưa rõ khu vực", contacts.countEligibleNotInvited(GeoArea.UNKNOWN, filter)));
             }
-            return new Result(matched, Math.min(matched, Math.max(0, maxCount)), base, List.copyOf(steps), List.copyOf(byArea), null);
+            List<ProvinceCount> byProvince = new ArrayList<>();
+            contacts.countEligibleNotInvitedByProvince(scope, filter).forEach((code, n) -> {
+                String name = code.isEmpty() ? "Chưa rõ tỉnh" : VnGeo.byCode(code).map(Province::name).orElse(code);
+                byProvince.add(new ProvinceCount(code, name, n));
+            });
+            byProvince.sort(java.util.Comparator.comparingLong(ProvinceCount::count).reversed().thenComparing(ProvinceCount::name));
+            return new Result(matched, Math.min(matched, Math.max(0, maxCount)), base, List.copyOf(steps), List.copyOf(byArea),
+                    List.copyOf(byProvince), null);
         } catch (ImportException e) {
             return Result.failed(e.getMessage());
         }
