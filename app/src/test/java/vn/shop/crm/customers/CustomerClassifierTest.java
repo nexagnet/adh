@@ -193,6 +193,29 @@ class CustomerClassifierTest {
     }
 
     @Test
+    void donKetHoacLaCuHonMotDonGiaoThanhCongThiKhongChanKhach() {
+        Classification stuckOld = CustomerClassifier.classify(List.of(
+                fact(1, Carrier.JT_EXPRESS, "JT1", "DH1", CanonicalStatus.IN_TRANSIT),
+                fact(2, Carrier.VIETTEL_POST, "VTP2", "DH2", CanonicalStatus.DELIVERED)), LATE);
+        assertThat(stuckOld.segment()).isEqualTo(Segment.ONE_TIME);
+        assertThat(stuckOld.staleShipmentIds()).containsExactly(1L);
+        assertThat(stuckOld.needsReview()).isFalse();
+
+        Classification unknownOld = classify(List.of(
+                fact(1, Carrier.JT_EXPRESS, "JT1", "DH1", CanonicalStatus.UNKNOWN),
+                fact(2, Carrier.VIETTEL_POST, "VTP2", "DH2", CanonicalStatus.DELIVERED)));
+        assertThat(unknownOld.needsReview()).isFalse();
+    }
+
+    @Test
+    void donMoiNhatConKetHoacLaThiVanChanKhach() {
+        Classification unknownLatest = classify(List.of(
+                fact(1, Carrier.VIETTEL_POST, "VTP1", "DH1", CanonicalStatus.DELIVERED),
+                fact(2, Carrier.JT_EXPRESS, "JT2", "DH2", CanonicalStatus.UNKNOWN)));
+        assertThat(unknownLatest.reasons()).containsExactly(ReviewReason.UNKNOWN_STATUS);
+    }
+
+    @Test
     void donKetDuocGiaoSauKhiCapNhatThiHetKet() {
         Classification c = CustomerClassifier.classify(List.of(
                 fact(1, Carrier.JT_EXPRESS, "JT1", "DH1", CanonicalStatus.DELIVERED)), LATE);
