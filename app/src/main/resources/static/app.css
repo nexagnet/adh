@@ -896,3 +896,4 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 .msg-lines { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
 .msg-lines li { background: var(--info-bg); border-radius: 10px 10px 10px 3px; padding: 8px 12px; font-size: 15px; max-width: 46rem; }
 .light-box > p { margin-bottom: 2px; }
+.history td:nth-child(n+2), .history th:nth-child(n+2) { text-align: right; white-space: nowrap; }

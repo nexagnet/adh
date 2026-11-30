@@ -178,6 +178,47 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Khu vực này mới nhắn 5 khách (dưới 20)")));
     }
 
+    @Test
+    void theSoVoiCacLanTruocHienPhuBatKhiDuSoLieuVaBaoChuaDuKhiIt() throws Exception {
+        proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("So với các lần trước")))
+                .andExpect(content().string(containsString("Khu vực này mới nhắn 0 khách (dưới 5)")))
+                .andExpect(content().string(containsString("Chưa đủ số liệu")));
+        long campaign = jdbc.sql("INSERT INTO invitation_campaign (name, message_template, expires_days, created_by) VALUES ('c', 't', 14, 'admin') RETURNING id")
+                .query(Long.class).single();
+        var ids = jdbc.sql("SELECT id FROM customer ORDER BY id LIMIT 5").query(Long.class).list();
+        for (int i = 0; i < ids.size(); i++) {
+            jdbc.sql("""
+                    INSERT INTO invitation (campaign_id, customer_id, token, status, expires_at, sent_at, friended_at, joined_at)
+                    VALUES (:k, :c, :t, 'SENT', now() + interval '10 days', now(),
+                            CASE WHEN :i < 2 THEN now() END, CASE WHEN :i < 1 THEN now() END)""")
+                    .param("c", ids.get(i)).param("k", campaign).param("t", "tok" + ids.get(i)).param("i", i).update();
+        }
+        String html = mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("So với các lần trước")))
+                .andExpect(content().string(containsString("2 (40%)")))
+                .andExpect(content().string(containsString("1 (20%)")))
+                .andExpect(content().string(containsString("0 (0%)")))
+                .andExpect(content().string(containsString("Mọi khu vực")))
+                .andExpect(content().string(not(containsString("Exception"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).doesNotContain("Khu vực này mới nhắn 5 khách (dưới 5)");
+    }
+
+    @Test
+    void nhipGuiHienHanMucThatKhiDeXuatCaoHonTranHeThong() throws Exception {
+        long id = proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        jdbc.sql("UPDATE campaign_proposal SET daily_cap = 40 WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("AI đề xuất 40, hệ thống hạ xuống vì trần chung")));
+        // đề xuất thấp hơn trần thì không có ghi chú
+        jdbc.sql("UPDATE campaign_proposal SET daily_cap = 5 WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("5 khách mỗi ngày")))
+                .andExpect(content().string(not(containsString("hệ thống hạ xuống"))));
+    }
+
     private long proposalsSent() {
         return jdbc.sql("SELECT count(*) FROM invitation WHERE sent_at IS NOT NULL").query(Long.class).single();
     }
