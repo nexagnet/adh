@@ -47,10 +47,11 @@ class AdvisorStore {
         return jdbc.sql("SELECT id FROM advisor_run ORDER BY id DESC LIMIT 1").query(Long.class).optional();
     }
 
+    /** Mốc quá hạn PHẢI lớn hơn thời gian chờ AI tối đa (HARD_MAX_TIMEOUT_THINKING 360 giây) cộng thời gian dựng số liệu, nếu không kết quả đến sau bị bỏ. */
     void expire() {
         jdbc.sql("""
                 UPDATE advisor_run SET status = 'UNAVAILABLE', detail = 'Lượt đề xuất quá thời gian xử lý. Vui lòng thử lại.'
-                WHERE status = 'RUNNING' AND created_at <= now() - interval '5 minutes'""").update();
+                WHERE status = 'RUNNING' AND created_at <= now() - interval '10 minutes'""").update();
     }
 
     @Transactional

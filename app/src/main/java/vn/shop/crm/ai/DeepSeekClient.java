@@ -98,8 +98,9 @@ public class DeepSeekClient implements AiClient {
                 throw new AiUnavailableException("AI trả câu trả lời rỗng hoặc lạ");
             }
             if ("length".equals(choice.path("finish_reason").asString(""))) {
-                // Bị cắt vì hết token (token suy nghĩ cũng tính). Vẫn trả nội dung để nơi gọi tự kiểm: JSON cụt bị loại, câu cụt
-                // không qua được kiểm cứng. Chỉ ghi log để biết nguyên nhân, không ghi nội dung.
+                // Bị cắt vì hết token (token suy nghĩ cũng tính). Vẫn trả nội dung như cũ để nơi gọi tự kiểm: JSON cụt bị loại ở
+                // ProposalValidator. Lưu ý kiểm cứng câu trả lời khách KHÔNG phát hiện được câu cụt (chưa xử lý, hỏi chủ dự án).
+                // Chỉ ghi log để biết nguyên nhân, không ghi nội dung.
                 log.warn("AI bị cắt vì hết token (max_tokens={}, suy nghĩ sâu={})", maxTokens, think);
             }
             return content.asString();

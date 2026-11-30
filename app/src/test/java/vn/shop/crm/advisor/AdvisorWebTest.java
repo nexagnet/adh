@@ -348,7 +348,11 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(status().isOk()).andExpect(content().string(containsString("AI đang xử lý")));
         mvc.perform(get("/advisor/status/" + id).with(user("admin")))
                 .andExpect(status().isOk()).andExpect(content().json("{\"running\":true}"));
-        jdbc.sql("UPDATE advisor_run SET created_at = now() - interval '6 minutes' WHERE id = :id").param("id", id).update();
+        // Lượt suy nghĩ sâu được chờ AI tới 300 giây (trần 360): 7 phút vẫn là đang chạy, 11 phút mới quá hạn.
+        jdbc.sql("UPDATE advisor_run SET created_at = now() - interval '7 minutes' WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/advisor/status/" + id).with(user("admin")))
+                .andExpect(status().isOk()).andExpect(content().json("{\"running\":true}"));
+        jdbc.sql("UPDATE advisor_run SET created_at = now() - interval '11 minutes' WHERE id = :id").param("id", id).update();
         mvc.perform(get("/advisor/status/" + id).with(user("admin")))
                 .andExpect(status().isOk()).andExpect(content().json("{\"running\":false}"));
         mvc.perform(get("/advisor").param("job", Long.toString(id)).with(user("admin")))
