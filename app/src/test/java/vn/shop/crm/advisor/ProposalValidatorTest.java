@@ -263,6 +263,33 @@ class ProposalValidatorTest {
         assertThat(outside.accepted().getFirst().confidenceCapped()).isTrue();
     }
 
+    @Test
+    void doMoiLanMuaVaThuTuLayKhachNamTrongMotBoLocDuy() {
+        var ok = check(wrap(one("filter", "{\"cancelled\":\"NO\",\"min_days_since_purchase\":0,\"max_days_since_purchase\":90,\"pick_order\":\"NEWEST_PURCHASE\"}")));
+        assertThat(ok.accepted()).singleElement().satisfies(p -> {
+            assertThat(p.filter().minDays()).isEqualTo(0);
+            assertThat(p.filter().maxDays()).isEqualTo(90);
+            assertThat(p.filter().pickOrder()).isEqualTo("NEWEST_PURCHASE");
+            assertThat(p.minDays()).isNull();
+            assertThat(p.pickOrder()).isEqualTo("OLDEST_APPROVED");
+        });
+        // lưu vào cơ sở dữ liệu rồi đọc lại (toJson/fromJson) không làm mất độ mới và thứ tự lấy khách
+        var saved = ok.accepted().getFirst().filter();
+        assertThat(vn.shop.crm.contact.CustomerFilter.fromJson(saved.toJson())).isEqualTo(saved);
+        rejected(one("filter", "{\"pick_order\":\"RANDOM\"}"), "pick_order");
+        rejected(one("filter", "{\"min_days_since_purchase\":30,\"max_days_since_purchase\":10}"), "max_days_since_purchase");
+        rejected(one("filter", "{\"max_days_since_purchase\":-1}"), "số nguyên");
+        // đặt cùng một việc ở hai chỗ (khóa cũ ngoài filter và trong filter) thì bỏ, không đoán chỗ nào đúng
+        rejected(one("min_days_since_purchase", "0", "filter", "{\"min_days_since_purchase\":5}"), "hai chỗ");
+        rejected(one("pick_order", "\"NEWEST_PURCHASE\"", "filter", "{\"pick_order\":\"OLDEST_PURCHASE\"}"), "hai chỗ");
+    }
+
+    @Test
+    void cauLenhKhongConNhacCacNutRiengVaYeuCauLyDoNgan() {
+        assertThat(CampaignAdvisor.SYSTEM).doesNotContain("product_group").doesNotContain("\"pick_order\":\"NEWEST_PURCHASE\",\"min_days_since_purchase\":0,\"max_days_since_purchase\":90,\"product_group\"");
+        assertThat(CampaignAdvisor.SYSTEM).contains("\"filter\":{").contains("vì sao bây giờ").contains("tối đa 100 ký tự");
+    }
+
     private static AdvisorSnapshot withOutlook(double... maxTemps) {
         var base = snapshot(100, true);
         var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();

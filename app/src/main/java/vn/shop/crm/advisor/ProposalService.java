@@ -362,16 +362,16 @@ public class ProposalService {
         return campaignId;
     }
 
-    /**
-     * Số ngày lời mời còn hạn. Lời mời tính hạn từ lúc TẠO chiến dịch, mà đề xuất có thể bắt đầu muộn tới 30 ngày sau: nếu để mặc định
-     * 14 ngày thì lời mời hết hạn trước khi tới ngày gửi và bị đóng "Link đã hết hạn" mà không gửi. Nên hạn = tới hết ngày kết thúc
-     * của đề xuất + {@link #EXPIRES_DAYS} ngày để khách kịp phản hồi (tối thiểu {@link #EXPIRES_DAYS}, tối đa 90 theo {@link InviteService}).
-     */
     /** Hạn link mặc định cho đề xuất này tính từ hôm nay (dùng khi mở đề xuất trong form tạo chiến dịch). */
     public int defaultExpiresDays(Proposal p) {
         return expiresDaysFor(p, today());
     }
 
+    /**
+     * Số ngày lời mời còn hạn. Lời mời tính hạn từ lúc TẠO chiến dịch, mà đề xuất có thể bắt đầu muộn tới 30 ngày sau: nếu để mặc định
+     * 14 ngày thì lời mời hết hạn trước khi tới ngày gửi và bị đóng "Link đã hết hạn" mà không gửi. Nên hạn = tới hết ngày kết thúc
+     * của đề xuất + {@link #EXPIRES_DAYS} ngày để khách kịp phản hồi (tối thiểu {@link #EXPIRES_DAYS}, tối đa 90 theo {@link InviteService}).
+     */
     static int expiresDaysFor(Proposal p, LocalDate today) {
         long untilEnd = Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(today, p.endOn()));
         return (int) Math.min(90, Math.max(EXPIRES_DAYS, untilEnd + EXPIRES_DAYS));

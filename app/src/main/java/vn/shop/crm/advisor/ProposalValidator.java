@@ -54,7 +54,8 @@ final class ProposalValidator {
     private static final Set<String> OPTIONAL_KEYS = Set.of("weekdays", "pick_order", "min_days_since_purchase", "max_days_since_purchase", "product_group", "filter");
     /** Khóa của đối tượng {@code filter} (cùng khuôn với bộ lọc khách của người dùng, {@link CustomerFilter}). */
     private static final Set<String> FILTER_KEYS = Set.of("purchases_min", "purchases_max", "exchange", "cancelled", "returned", "no_open_orders",
-            "max_shipments", "bought", "bought_mode", "not_bought", "cod_min", "cod_max", "skip_open_cases");
+            "max_shipments", "bought", "bought_mode", "not_bought", "cod_min", "cod_max", "skip_open_cases",
+            "min_days_since_purchase", "max_days_since_purchase", "pick_order");
     private static final Set<String> PICK_ORDERS = Set.of("OLDEST_APPROVED", "NEWEST_PURCHASE", "OLDEST_PURCHASE");
     static final int MAX_DAYS_SINCE_PURCHASE = 1100;
     private static final Set<String> PRODUCT_GROUPS = Set.of("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC");
@@ -295,6 +296,12 @@ final class ProposalValidator {
             if (productGroup != null && !filter.bought().isEmpty()) {
                 return "product_group và filter.bought không dùng cùng lúc (chỉ dùng filter.bought)";
             }
+            if ((minDays != null || maxDays != null) && (filter.minDays() != null || filter.maxDays() != null)) {
+                return "độ mới của lần mua đặt hai chỗ (min/max_days_since_purchase ngoài và trong filter): chỉ dùng trong filter";
+            }
+            if (!"OLDEST_APPROVED".equals(pickOrder) && !"OLDEST_APPROVED".equals(filter.pickOrder())) {
+                return "pick_order đặt hai chỗ (ngoài và trong filter): chỉ dùng trong filter";
+            }
         }
 
         Double hot = hotTemp(a.get().weather(), today, start, end);
@@ -421,6 +428,21 @@ final class ProposalValidator {
             return "filter.cod chưa dùng được: chưa có file đối soát";
         }
         b.cod(codMin, codMax);
+        Integer minDays = optionalDays(f, "min_days_since_purchase");
+        Integer maxDays = optionalDays(f, "max_days_since_purchase");
+        if (minDays != null && minDays == -1 || maxDays != null && maxDays == -1) {
+            return "filter.min_days_since_purchase và max_days_since_purchase phải là số nguyên từ 0 đến " + MAX_DAYS_SINCE_PURCHASE + " hoặc null";
+        }
+        if (minDays != null && maxDays != null && maxDays < minDays) {
+            return "filter.max_days_since_purchase không được nhỏ hơn min_days_since_purchase";
+        }
+        b.days(minDays, maxDays);
+        if (f.has("pick_order") && !f.get("pick_order").isNull()) {
+            if (!f.get("pick_order").isString() || !PICK_ORDERS.contains(f.get("pick_order").asString())) {
+                return "filter.pick_order chỉ nhận OLDEST_APPROVED, NEWEST_PURCHASE hoặc OLDEST_PURCHASE";
+            }
+            b.pickOrder(f.get("pick_order").asString());
+        }
         try {
             return b.build();
         } catch (vn.shop.crm.common.ImportException e) {

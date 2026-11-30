@@ -136,7 +136,7 @@
                 <span th:if="${p.confidenceCapped}">(AI tự nhận cao hơn, hệ thống đã hạ xuống vì chưa đủ số liệu)</span>
             </p>
             <div>
-                <strong>Vì sao đề xuất</strong>
+                <strong>Vì sao bây giờ</strong>
                 <ul><li th:each="r : ${p.reasons}" th:text="${r}">Lý do</li></ul>
             </div>
             <div th:if="${!p.risks.isEmpty()}">
