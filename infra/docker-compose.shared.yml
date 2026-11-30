@@ -5,6 +5,13 @@
 # Dùng qua infra/deploy.sh; không gọi trực tiếp trừ khi cần gỡ lỗi.
 name: adh
 
+x-logging: &adh-logging
+  # Xoay vòng log của Docker để không đầy ổ đĩa; bản lưu lâu dài do infra/log-archive.sh chép ra tệp (log mất khi container bị tạo lại).
+  driver: json-file
+  options:
+    max-size: ${ADH_LOG_MAX_SIZE:-20m}
+    max-file: "${ADH_LOG_MAX_FILE:-5}"
+
 services:
   postgres:
     image: postgres:18
@@ -91,6 +98,7 @@ services:
       - "127.0.0.1:${ADH_HOST_PORT:-8081}:8080"
     networks: [internal, zalo]
     mem_limit: 512m
+    logging: *adh-logging
 
   # Cầu nối Zalo không chính thức (D16, docs/ADR-0002). MẶC ĐỊNH KHÔNG KHỞI ĐỘNG: chỉ chạy khi bật profile "zalo-auto"
   # (đặt COMPOSE_PROFILES=zalo-auto trong .env). Không công bố cổng; chỉ ứng dụng (cùng mạng "zalo") gọi được.
@@ -121,6 +129,7 @@ services:
       - zalo-bridge-data:/data
     networks: [zalo]
     mem_limit: 160m
+    logging: *adh-logging
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
