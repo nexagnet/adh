@@ -1,10 +1,6 @@
-// Bản đồ nhỏ ở thẻ đề xuất của AI: tô tỉnh theo số khách khớp (chỉ số đếm theo tỉnh, không có dữ liệu khách). Vẽ bằng SVG từ tệp ranh giới sẵn có,
+// Bản đồ nhỏ theo tỉnh (thẻ đề xuất của AI, xem trước chiến dịch, chi tiết chiến dịch): tô tỉnh theo số khách khớp (chỉ số đếm theo tỉnh, không có dữ liệu khách). Vẽ bằng SVG từ tệp ranh giới sẵn có,
 // không cần tải nền bản đồ từ bên ngoài. Bảng bên cạnh vẫn có đủ số khi không chạy được script.
 (function () {
-    var boxes = document.querySelectorAll('.mini-map[data-geojson]');
-    if (!boxes.length) {
-        return;
-    }
     var NS = 'http://www.w3.org/2000/svg';
     var source = null;
 
@@ -90,11 +86,19 @@
         box.appendChild(svg);
     }
 
-    boxes.forEach(function (box) {
-        load(box.getAttribute('data-geojson')).then(function (geo) {
-            draw(box, geo);
-        }).catch(function () {
-            box.textContent = '';
+    // Vẽ mọi bản đồ chưa vẽ trong một vùng của trang (mặc định cả trang); trang chèn đoạn mới bằng fetch gọi lại hàm này.
+    function init(root) {
+        var boxes = (root || document).querySelectorAll('.mini-map[data-geojson]:not([data-drawn])');
+        Array.prototype.forEach.call(boxes, function (box) {
+            box.setAttribute('data-drawn', '1');
+            load(box.getAttribute('data-geojson')).then(function (geo) {
+                draw(box, geo);
+            }).catch(function () {
+                box.textContent = '';
+            });
         });
-    });
+    }
+
+    window.initMiniMaps = init;
+    init(document);
 })();

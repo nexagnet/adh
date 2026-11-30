@@ -228,7 +228,7 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("class=\"mini-map\"")))
                 .andExpect(content().string(containsString("&quot;tphcm&quot;")))
                 .andExpect(content().string(containsString("/map/vn-provinces.geojson")))
-                .andExpect(content().string(containsString("advisor-map.js")))
+                .andExpect(content().string(containsString("mini-map.js")))
                 .andExpect(content().string(containsString(name)))
                 .andExpect(content().string(not(containsString("Exception"))));
         // không còn khách khớp thì không vẽ bản đồ
@@ -250,6 +250,80 @@ class AdvisorWebTest extends AbstractPostgresTest {
         jdbc.sql("UPDATE campaign_proposal SET hot_temp = 22 WHERE id = :id").param("id", id).update();
         mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Chưa đủ nóng")));
+    }
+
+    @Test
+    void theCoNutSuaTrongFormVaFormDuocDienSanTuDeXuat() throws Exception {
+        long id = proposal("Nóng đợt 1, miền Nam", "R:NAM", 5, today());
+        jdbc.sql("UPDATE campaign_proposal SET filter_json = CAST(:f AS jsonb), product_group = 'PIN' WHERE id = :id")
+                .param("f", vn.shop.crm.contact.CustomerFilter.builder().cancelled(vn.shop.crm.contact.CustomerFilter.Tri.NO).build().toJson())
+                .param("id", id).update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sửa trong form")))
+                .andExpect(content().string(containsString("/campaigns?tab=moi&amp;proposal=" + id)));
+        String html = mvc.perform(get("/campaigns").param("tab", "moi").param("proposal", String.valueOf(id)).with(user("admin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đang sửa đề xuất của AI")))
+                .andExpect(content().string(containsString("name=\"proposalId\"")))
+                .andExpect(content().string(containsString("value=\"" + id + "\"")))
+                .andExpect(content().string(containsString("value=\"Nóng đợt 1, miền Nam\"")))
+                .andExpect(content().string(containsString("id=\"prefill-values\"")))
+                .andExpect(content().string(containsString("&quot;cancelled&quot;:&quot;NO&quot;")))
+                .andExpect(content().string(containsString("&quot;bought&quot;:[&quot;PIN&quot;]")))
+                .andExpect(content().string(containsString("tối đa 10 khách mỗi ngày")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).containsPattern("<option value=\"R:NAM\"[^>]*selected");
+        assertThat(html).containsPattern("name=\"count\"[^>]*value=\"5\"");
+        // đề xuất không còn chờ thì form để trống và báo rõ
+        jdbc.sql("UPDATE campaign_proposal SET state = 'REJECTED' WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/campaigns").param("tab", "moi").param("proposal", String.valueOf(id)).with(user("admin")))
+                .andExpect(content().string(containsString("không còn chờ quyết định")))
+                .andExpect(content().string(not(containsString("name=\"proposalId\""))));
+    }
+
+    @Test
+    void taoTuFormSuaDuocDatLichCuaDeXuatVaDanhDauDaDuyet() throws Exception {
+        long id = proposal("Nóng đợt 1, miền Nam", "R:NAM", 5, today());
+        mvc.perform(post("/campaigns").with(user("admin")).with(csrf())
+                        .param("name", "Nóng đợt 1, đã sửa").param("count", "3").param("expiresDays", "20").param("area", "R:NAM")
+                        .param("proposalId", String.valueOf(id)))
+                .andExpect(redirectedUrlPattern("/campaigns/*"));
+        long campaign = jdbc.sql("SELECT campaign_id FROM campaign_proposal WHERE id = :id").param("id", id).query(Long.class).single();
+        assertThat(state(id)).isEqualTo("APPROVED");
+        assertThat(jdbc.sql("SELECT name FROM invitation_campaign WHERE id = :c").param("c", campaign).query(String.class).single())
+                .isEqualTo("Nóng đợt 1, đã sửa");
+        assertThat(jdbc.sql("SELECT expires_days FROM invitation_campaign WHERE id = :c").param("c", campaign).query(Integer.class).single()).isEqualTo(20);
+        assertThat(jdbc.sql("SELECT count(*) FROM invitation WHERE campaign_id = :c").param("c", campaign).query(Long.class).single()).isEqualTo(3);
+        // lịch của đề xuất được đặt vào chiến dịch (khung giờ AI đề xuất 09:00 đến 11:00)
+        assertThat(jdbc.sql("SELECT window_from::text FROM invitation_campaign WHERE id = :c").param("c", campaign).query(String.class).single())
+                .startsWith("09:00");
+        // bấm tạo lần hai với cùng đề xuất thì bị từ chối, không tạo thêm chiến dịch
+        long before = count("invitation_campaign");
+        try {
+            mvc.perform(post("/campaigns").with(user("admin")).with(csrf())
+                    .param("name", "Lần hai").param("count", "3").param("proposalId", String.valueOf(id)));
+        } catch (Exception ignored) {
+            // lỗi nghiệp vụ được ném ra cho bộ xử lý lỗi chung
+        }
+        assertThat(count("invitation_campaign")).isEqualTo(before);
+    }
+
+    @Test
+    void manhTomTatDungChungOXemTruocVaChiTietChienDich() throws Exception {
+        mvc.perform(post("/campaigns/preview").with(user("admin")).with(csrf()).param("area", "R:NAM").param("count", "5"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"reach-funnel\"")))
+                .andExpect(content().string(containsString("class=\"mini-map\"")))
+                .andExpect(content().string(containsString("&quot;tphcm&quot;")));
+        long campaign = invitesCampaign();
+        mvc.perform(get("/campaigns/" + campaign).with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Khách còn khớp bộ lọc, chưa từng được mời")))
+                .andExpect(content().string(containsString("class=\"reach-funnel\"")));
+    }
+
+    private long invitesCampaign() {
+        return jdbc.sql("INSERT INTO invitation_campaign (name, message_template, expires_days, created_by, geo_scope) VALUES ('c', 't', 14, 'admin', 'R:NAM') RETURNING id")
+                .query(Long.class).single();
     }
 
     private long proposalsSent() {

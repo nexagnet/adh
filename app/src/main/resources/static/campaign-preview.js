@@ -24,6 +24,9 @@
             box.textContent = '';
             if (node) {
                 box.appendChild(node);
+                if (window.initMiniMaps) {
+                    window.initMiniMaps(box);
+                }
                 if (submit) {
                     submit.disabled = node.getAttribute('data-matched') === '0';
                 }

@@ -42,7 +42,10 @@ public class CampaignController {
                               vn.shop.crm.zalo.CampaignGroupTarget groupTarget, vn.shop.crm.inbox.ComebackService comebacks,
                               vn.shop.crm.zalo.ZaloQueueView queueView, CampaignArchive archive, vn.shop.crm.zalo.ManualAttention attention, vn.shop.crm.zalo.Tin1HistoryCheck historyCheck,
                               vn.shop.crm.zalo.CampaignFriendReconciliation friendReconciliation,
-                              vn.shop.crm.zalo.CampaignReconciliationView reconciliationView) {
+                              vn.shop.crm.zalo.CampaignReconciliationView reconciliationView, vn.shop.crm.advisor.ProposalService proposals,
+                              vn.shop.crm.contact.CampaignPreview preview) {
+        this.preview = preview;
+        this.proposals = proposals;
         this.friendReconciliation = friendReconciliation;
         this.reconciliationView = reconciliationView;
         this.filterForm = filterForm;
@@ -63,8 +66,12 @@ public class CampaignController {
         this.queueView = queueView;
     }
 
+    private final vn.shop.crm.advisor.ProposalService proposals;
+    private final vn.shop.crm.contact.CampaignPreview preview;
+
     @GetMapping("/campaigns")
-    public String list(@RequestParam(defaultValue = "ds") String tab, @RequestParam(defaultValue = "false") boolean luutru, Model model) {
+    public String list(@RequestParam(defaultValue = "ds") String tab, @RequestParam(defaultValue = "false") boolean luutru,
+                       @RequestParam(required = false) Long proposal, Model model) {
         // "moi" = tab tạo chiến dịch; mọi giá trị khác về danh sách (tab mặc định).
         model.addAttribute("tab", "moi".equals(tab) ? "moi" : "ds");
         var all = invites.campaigns();
@@ -84,7 +91,24 @@ public class CampaignController {
         model.addAttribute("unknownAvailable", contacts.countEligibleNotInvited(vn.shop.crm.geo.GeoArea.UNKNOWN));
         model.addAttribute("defaultTemplate", invites.defaultTemplate());
         filterForm.addOptions(model);
+        model.addAttribute("prefill", "moi".equals(tab) && proposal != null ? prefill(proposal) : null);
         return "campaigns";
+    }
+
+    /** Các ô của form tạo chiến dịch được điền sẵn từ một đề xuất của AI còn chờ quyết định (chỉ điền, chưa tạo gì). */
+    public record Prefill(long proposalId, String title, String name, String area, int count, int expiresDays, String valuesJson, String schedule) {
+    }
+
+    private Prefill prefill(long proposalId) {
+        return proposals.openProposal(proposalId).map(p -> {
+            var f = p.fullFilter();
+            String schedule = "từ " + p.startOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " đến "
+                    + p.endOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ", khung giờ " + p.windowFrom() + " đến " + p.windowTo()
+                    + ", tối đa " + p.dailyCap() + " khách mỗi ngày";
+            return new Prefill(p.id(), p.title(), p.title().length() <= 100 ? p.title() : p.title().substring(0, 100), p.area(),
+                    Math.min(p.batchSize(), invites.maxCampaign()), proposals.defaultExpiresDays(p),
+                    CampaignTemplates.valuesJson(f), schedule);
+        }).orElse(null);
     }
 
     /** Số khách đã duyệt, chưa từng được mời, ở một miền: để chọn khu vực khi tạo chiến dịch. */
@@ -95,8 +119,12 @@ public class CampaignController {
     public String create(@RequestParam String name, @RequestParam(required = false) String template,
                          @RequestParam(defaultValue = "14") int expiresDays, @RequestParam int count,
                          @RequestParam(required = false) String area,
+                         @RequestParam(required = false) Long proposalId,
                          @RequestParam org.springframework.util.MultiValueMap<String, String> all, RedirectAttributes redirect) {
-        long id = invites.createCampaign(name, template, expiresDays, count, area, filterForm.parse(all));
+        var filter = filterForm.parse(all);
+        long id = proposalId == null
+                ? invites.createCampaign(name, template, expiresDays, count, area, filter)
+                : proposals.approveEdited(proposalId, ContactService.actor(), new vn.shop.crm.advisor.ProposalService.Edit(name.strip(), template, expiresDays, count, area, filter));
         redirect.addFlashAttribute("flash", "Đã tạo chiến dịch. Chưa có tin nào được gửi: hãy xem lại lịch và số lần gửi, "
                 + "rồi duyệt cho hệ thống tự gửi ở tab \"Tổng quan và lời mời\".");
         return "redirect:/campaigns/" + id;
@@ -173,6 +201,8 @@ public class CampaignController {
         }
         var filter = invites.campaignFilter(id);
         model.addAttribute("filterLines", filter.describe());
+        // Tóm tắt khách còn khớp bộ lọc (cùng mảnh với thẻ đề xuất và Bước 3); chỉ tính ở tab Tổng quan, lỗi đếm thì bỏ phần này.
+        model.addAttribute("summary", "tong-quan".equals(model.asMap().get("tab")) ? summaryOf(campaign, filter) : null);
         model.addAttribute("filterPick", filter.pickLabel());
         model.addAttribute("rows", invites.invitations(id, campaign.template()));
         model.addAttribute("paused", settings.paused());
@@ -207,6 +237,15 @@ public class CampaignController {
         model.addAttribute("stoppedReason", autoStop.stoppedReason(id).orElse(null));
         model.addAttribute("schedBlock", policy.blocker(id).map(vn.shop.crm.zalo.CampaignPolicy.Block::label).orElse(null));
         return "campaign-detail";
+    }
+
+    private vn.shop.crm.contact.CampaignPreview.Result summaryOf(InviteService.Campaign campaign, vn.shop.crm.contact.CustomerFilter filter) {
+        try {
+            var r = preview.preview(campaign.geoScope(), 0, filter);
+            return r.ok() ? r : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     @GetMapping("/campaigns/{id}/reconcile/{account}")

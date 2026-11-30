@@ -11,14 +11,7 @@
         </p>
         <p class="muted" th:if="${!preview.byArea.isEmpty()}">Theo khu vực:
             <span th:each="a, st : ${preview.byArea}"><span th:text="${a.label}">Miền Nam</span> <strong th:text="${a.count}">3</strong><span th:if="${!st.last}"> · </span></span></p>
-        <table class="table" th:if="${!preview.steps.isEmpty()}">
-            <caption class="muted">Từng điều kiện loại bớt bao nhiêu khách (tính lần lượt từ trên xuống)</caption>
-            <thead><tr><th>Điều kiện</th><th>Còn lại</th><th>Bị loại</th></tr></thead>
-            <tbody>
-            <tr><td>Đủ điều kiện mời, chưa từng được mời<span class="muted"> (trong khu vực đã chọn)</span></td><td th:text="${preview.base}">400</td><td>&ndash;</td></tr>
-            <tr th:each="s : ${preview.steps}"><td th:text="${s.label}">Không có đơn hủy</td><td th:text="${s.remaining}">380</td><td th:text="${s.removed}">20</td></tr>
-            </tbody>
-        </table>
+        <th:block th:replace="~{campaign-summary :: breakdown(${preview}, 'khu vực đã chọn')}"></th:block>
         <p class="hint">Chỉ đếm: chưa tạo chiến dịch, chưa gửi gì cho ai.</p>
     </th:block>
 </div>
