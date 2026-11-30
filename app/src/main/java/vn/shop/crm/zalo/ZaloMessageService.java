@@ -658,7 +658,7 @@ public class ZaloMessageService {
                       AND friended_at IS NULL AND joined_at IS NULL AND inbound_at IS NULL
                       AND (friend_transport_retry_after IS NULL OR friend_transport_retry_after <= :at)
                       AND EXISTS (SELECT 1 FROM invitation_campaign k WHERE k.id = invitation.campaign_id
-                                  AND k.auto_send_approved_at IS NOT NULL)
+                                  AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL))
                     RETURNING id
                 )
                 """;

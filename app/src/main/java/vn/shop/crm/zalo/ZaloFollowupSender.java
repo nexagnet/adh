@@ -130,7 +130,7 @@ public class ZaloFollowupSender {
                           AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL
                           AND i.tin1_blocked_at IS NULL
                           AND i.expires_at > :now
-                          AND k.auto_send_approved_at IS NOT NULL
+                          AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL)
                           AND (k.hold_on_rain = false OR c.province IS NULL OR NOT (c.province = ANY(:rainy)))
                           AND NOT EXISTS (SELECT 1 FROM invitation_touch t WHERE t.invitation_id = i.id AND t.step_no = s.step_no)
                           AND ((s.step_no = 2 AND i.sent_at <= :now - s.gap_days * interval '1 day')

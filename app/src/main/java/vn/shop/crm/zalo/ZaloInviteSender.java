@@ -437,7 +437,7 @@ public class ZaloInviteSender {
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         WHERE i.tin1_blocked_at IS NOT NULL AND i.tin1_resent_at IS NULL AND i.friended_at IS NOT NULL
                           AND i.status IN ('SENT', 'CLICKED', 'FRIENDED') AND i.zalo_target_uid IS NOT NULL
-                          AND i.inbound_at IS NULL AND i.joined_at IS NULL AND i.expires_at > :now AND k.auto_send_approved_at IS NOT NULL
+                          AND i.inbound_at IS NULL AND i.joined_at IS NULL AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL)
                         """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.friended_at, i.id LIMIT :n")
                 .param("now", OffsetDateTime.now(clock)).param("n", SCAN)
                 .query((rs, n) -> new Resend(new Invite(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"),

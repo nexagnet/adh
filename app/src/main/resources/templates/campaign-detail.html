@@ -220,7 +220,7 @@
             <p th:if="${campaign.pastEnd()}"><span class="badge warn">HẾT HẠN</span> Chiến dịch đã quá ngày kết thúc nên hệ thống không gửi nữa. Nên lưu trữ để AI không nhầm là còn chạy.</p>
             <p class="hint">Lưu trữ khi chiến dịch đã xong hoặc không còn dùng. Hệ thống sẽ ngừng gửi Tin 1 mới, tắt tự nhận khách mới, trả các khách chưa nhắn về danh sách chưa được mời
                 (để AI và chiến dịch mới đề xuất lại) và AI đề xuất không còn coi chiến dịch này là đang chạy. Khách đã nhận Tin 1 vẫn được chăm tiếp (kết bạn, nhóm, AI trả lời).
-                Không xóa khách hay số điện thoại nào, kết quả thật được giữ để AI học, và khôi phục được.</p>
+                Không xóa khách hay số điện thoại nào, kết quả thật được giữ để AI học, và khôi phục được (khôi phục chỉ bỏ dấu lưu trữ, các khách chưa nhắn đã quay về kho sẽ không tự vào lại chiến dịch).</p>
             <form th:action="@{/campaigns/{id}/archive(id=${campaign.id})}" method="post" class="stack">
                 <p class="hint" th:if="${campaign.ready > 0}"><span th:text="${campaign.ready}">3</span> khách chưa nhắn sẽ quay về danh sách chưa được mời.</p>
                 <div class="actions"><button type="submit" class="btn secondary">Lưu trữ chiến dịch</button></div>
