@@ -13,7 +13,7 @@
         </div>
     </header>
 
-    <section class="panel stack" th:if="${!r.alerts.isEmpty()}">
+    <section class="panel stack" th:if="${!r.alerts.isEmpty()}" data-sub="Cảnh báo" th:attr="data-sub-badge=${r.alerts.size()}">
         <h2>Cảnh báo đang mở</h2>
         <ul>
             <li th:each="a : ${r.alerts}"><strong th:text="${a.severity == 'CRITICAL'} ? 'Khẩn' : 'Lưu ý'">Khẩn</strong>
@@ -33,7 +33,7 @@
         <div class="card"><div class="big" th:text="${r.unknownMessages}">0</div><div class="label">Tin chưa rõ kết quả (không tự gửi lại)</div></div>
     </div>
 
-    <section>
+    <section data-sub="Từng tài khoản">
         <h2>Từng tài khoản Zalo phụ</h2>
         <div class="table-wrap" th:if="${!r.byAccount.isEmpty()}">
             <table class="compact-m">
@@ -51,7 +51,7 @@
         <p class="muted" th:if="${r.byAccount.isEmpty()}">Chưa có lời mời nào.</p>
     </section>
 
-    <section>
+    <section data-sub="Tin gửi mỗi ngày">
         <h2>Tin gửi mỗi ngày (<span th:text="${days}">14</span> ngày, giờ Việt Nam)</h2>
         <p class="hint">Mỗi ô là "tổng tin / trong đó không thành công". Tin 1 và nhắc: lời mời nhắn đầu. Kết bạn: gửi, nhờ kết bạn lại, thu hồi, nhận lời mời. Khác: trợ lý AI trả lời, tin chào.</p>
         <div class="table-wrap">
@@ -67,7 +67,7 @@
         </div>
     </section>
 
-    <section>
+    <section data-sub="Lỗi theo mã Zalo">
         <h2>Lỗi theo mã Zalo (<span th:text="${errorDays}">7</span> ngày qua)</h2>
         <div class="table-wrap" th:if="${!r.errors.isEmpty()}">
             <table class="compact-m">
@@ -83,7 +83,7 @@
         <p class="muted" th:if="${r.errors.isEmpty()}">Không có tin lỗi trong thời gian này.</p>
     </section>
 
-    <section>
+    <section data-sub="Nhóm Zalo">
         <h2>Nhóm Zalo</h2>
         <div class="table-wrap" th:if="${!r.groups.isEmpty()}">
             <table class="compact-m">

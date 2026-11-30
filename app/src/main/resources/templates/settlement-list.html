@@ -29,7 +29,7 @@
         Nhập lại một kỳ đã nhập thì kỳ cũ được thay bằng bản mới.
     </div>
 
-    <section>
+    <section data-sub="Tải file lên">
         <h2>Tải file lên</h2>
         <p class="hint" th:if="${latestEnd != null}">Kỳ mới nhất đã nhập kết thúc ngày
             <strong th:text="${#temporals.format(latestEnd, 'dd/MM/yyyy')}">01/01/2026</strong>;
@@ -44,7 +44,7 @@
         </form>
     </section>
 
-    <section>
+    <section data-sub="Các kỳ đã nhập">
         <h2>Các kỳ đã nhập</h2>
         <div class="table-wrap">
             <table data-filter>

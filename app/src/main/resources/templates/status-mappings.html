@@ -12,7 +12,7 @@
         </div>
     </header>
 
-    <section>
+    <section data-sub="Cần chọn nghĩa">
         <h2>Cần chọn nghĩa (<span th:text="${unmapped.size()}">0</span>)</h2>
         <p class="muted" th:if="${unmapped.isEmpty()}">Không có trạng thái nào cần gán.</p>
         <div class="table-wrap" th:if="${!unmapped.isEmpty()}">
@@ -39,7 +39,7 @@
         </div>
     </section>
 
-    <section>
+    <section data-sub="Đơn kẹt">
         <h2>Đơn kẹt, chưa xác định (<span th:text="${stuckTotal}">0</span> đơn)</h2>
         <p class="hint">Hãng báo "đã lấy hàng" hoặc "đang giao" từ quá <span th:text="${staleDays}">30</span> ngày mà không cập nhật thêm.
             Hệ thống coi các đơn này là <strong>chưa xác định</strong>: không tính là mua thành công, cũng không tính là hủy.
@@ -59,7 +59,7 @@
         </div>
     </section>
 
-    <details class="more">
+    <details class="more" data-sub="Đã biết nghĩa">
         <summary>Đã biết nghĩa (<span th:text="${mappings.size()}">0</span>): bấm để xem hoặc đổi</summary>
         <div class="table-wrap">
             <table data-filter>
