@@ -214,4 +214,50 @@ class StrangerBlockedResendTest extends AbstractPostgresTest {
         sender.step();
         assertThat(fake.messages).hasSize((int) messages);
     }
+
+    private void archiveCampaignKeepingInvites() {
+        // như CampaignArchive.archive: bỏ duyệt tự gửi và đặt dấu lưu trữ
+        jdbc.sql("UPDATE invitation_campaign SET archived_at = now(), auto_send_approved_at = NULL WHERE id = :id").param("id", campaign).update();
+    }
+
+    @Test
+    void chienDichLuuTruVanGuiLoiMoiKetBanChoKhachBiChanTinLa() {
+        blockedInvite();
+        archiveCampaignKeepingInvites();
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+        assertThat(fake.friendRequests).singleElement().satisfies(r -> assertThat(r.uid()).isEqualTo(UID));
+    }
+
+    @Test
+    void chienDichLuuTruVanGuiLaiTin1KhiKhachDongYKetBan() {
+        long invitation = blockedInvite();
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+        archiveCampaignKeepingInvites();
+        friended(invitation);
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.INVITE_SENT);
+        assertThat(count("SELECT count(*) FROM invitation WHERE tin1_resent_at IS NOT NULL")).isEqualTo(1);
+    }
+
+    @Test
+    void chienDichTamDungBoDuyetThiVanDungViecKetBan() {
+        blockedInvite();
+        jdbc.sql("UPDATE invitation_campaign SET auto_send_approved_at = NULL WHERE id = :id").param("id", campaign).update();
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isNotEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+        assertThat(fake.friendRequests).isEmpty();
+    }
+
+    @Test
+    void chienDichTuDungViKhachTuChoiNhieuThiLuuTruRoiVanDungViecKetBan() {
+        blockedInvite();
+        jdbc.sql("""
+                UPDATE invitation_campaign SET archived_at = now(), auto_send_approved_at = NULL,
+                       auto_stopped_at = now(), auto_stopped_reason = 'test' WHERE id = :id""").param("id", campaign).update();
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isNotEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+        assertThat(fake.friendRequests).isEmpty();
+    }
 }
