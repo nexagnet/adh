@@ -37,7 +37,7 @@
         <a th:href="@{/advisor/runs/{id}(id=${job.id})}">Xem chi tiết lượt đề xuất</a>
     </div>
     <script th:src="@{/advisor-progress.js}" defer></script>
-    <script th:src="@{/advisor-map.js}" defer></script>
+    <script th:src="@{/mini-map.js}" defer></script>
 
     <section>
         <h2>Đang chờ bạn quyết định</h2>
@@ -64,48 +64,7 @@
                     </p>
                     <p class="notice warn" th:if="${pv.matched > 0 and pv.matched < p.batchSize}"
                        th:text="'AI đề xuất ' + ${p.batchSize} + ' khách nhưng bây giờ chỉ còn ' + ${pv.matched} + ' khách khớp, nên chiến dịch sẽ lấy tối đa ' + ${pv.matched} + '.'">Ít hơn đề xuất.</p>
-                    <div class="table-wrap">
-                        <table class="reach-funnel">
-                            <caption class="muted small">Từng điều kiện loại bớt bao nhiêu khách (tính lần lượt từ trên xuống)</caption>
-                            <thead><tr><th scope="col">Điều kiện</th><th scope="col">Còn lại</th><th scope="col">So với ban đầu</th><th scope="col">Bị loại</th></tr></thead>
-                            <tbody>
-                            <tr>
-                                <td>Đủ điều kiện mời, chưa từng được mời <span class="muted">(trong <span th:text="${p.areaLabel}">Miền Nam</span>)</span></td>
-                                <td th:text="${pv.base}">412</td>
-                                <td><progress th:if="${pv.base > 0}" th:max="${pv.base}" th:value="${pv.base}" aria-hidden="true"></progress></td>
-                                <td>&ndash;</td>
-                            </tr>
-                            <tr th:each="s : ${pv.steps}">
-                                <td th:text="${s.label}">Không có đơn hủy</td>
-                                <td th:text="${s.remaining}">380</td>
-                                <td><progress th:if="${pv.base > 0}" th:max="${pv.base}" th:value="${s.remaining}" aria-hidden="true"></progress></td>
-                                <td th:text="${s.removed}">20</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="mini-map-wrap" th:if="${pv.matched > 0}">
-                        <h4>Khách khớp nằm ở đâu</h4>
-                        <div class="mini-map-grid">
-                            <div class="mini-map" role="img" th:attr="data-geojson=@{/map/vn-provinces.geojson},data-counts=${pv.provinceJson()},aria-label='Bản đồ số khách khớp theo tỉnh'">
-                                <noscript><span class="muted small">Cần bật JavaScript để xem bản đồ; bảng bên cạnh vẫn đủ số.</span></noscript>
-                            </div>
-                            <div class="table-wrap">
-                                <table class="history">
-                                    <thead><tr><th scope="col">Tỉnh/thành</th><th scope="col">Khách khớp</th><th scope="col"></th></tr></thead>
-                                    <tbody>
-                                    <tr th:each="pc, st : ${pv.byProvince}" th:if="${st.index < 6 and pc.count > 0}">
-                                        <td th:text="${pc.name}">Hồ Chí Minh</td>
-                                        <td th:text="${pc.count}">8</td>
-                                        <td><progress th:max="${pv.matched}" th:value="${pc.count}" aria-hidden="true"></progress></td>
-                                    </tr>
-                                    </tbody>
-                                </table>
-                                <p class="muted small" th:if="${pv.byProvince.size() > 6}" th:text="'Còn ' + ${pv.byProvince.size() - 6} + ' tỉnh/nhóm khác nữa.'">Còn 3 tỉnh khác nữa.</p>
-                            </div>
-                        </div>
-                        <p class="muted small" th:if="${pv.unknownProvince() > 0}" th:text="${pv.unknownProvince()} + ' khách chưa rõ tỉnh nên không lên bản đồ.'">3 khách chưa rõ tỉnh.</p>
-                    </div>
+                    <th:block th:replace="~{campaign-summary :: breakdown(${pv}, ${p.areaLabel})}"></th:block>
                     <p class="muted small">Chỉ đếm lúc mở trang: chưa tạo chiến dịch, chưa gửi gì cho ai.</p>
                 </th:block>
             </div></th:block>
@@ -192,6 +151,7 @@
                 <form th:action="@{/advisor/proposals/{id}/approve(id=${p.id})}" method="post">
                     <button type="submit" class="btn">Triển khai</button>
                 </form>
+                <a class="btn secondary" th:href="@{/campaigns(tab='moi',proposal=${p.id})}">Sửa trong form</a>
                 <form th:action="@{/advisor/proposals/{id}/reject(id=${p.id})}" method="post" class="formrow">
                     <label class="field grow2">Lý do bỏ qua (không bắt buộc)
                         <input type="text" name="note" maxlength="300" placeholder="Ví dụ: đợt này đang bận đơn"></label>

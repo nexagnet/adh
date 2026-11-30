@@ -2,7 +2,8 @@
 (function () {
     var buttons = document.querySelectorAll('button[data-template]');
     var note = document.getElementById('template-note');
-    if (!buttons.length) {
+    var prefill = document.getElementById('prefill-values');
+    if (!buttons.length && !prefill) {
         return;
     }
 
@@ -26,6 +27,26 @@
                 el.value = wanted[0];
             }
         });
+    }
+
+    // Mở form từ một đề xuất của AI ("Sửa trong form"): điền sẵn các ô lọc khách ngay khi tải trang (chỉ điền, không gửi gì).
+    if (prefill) {
+        var pform = prefill.closest('form');
+        var pvalues = null;
+        try {
+            pvalues = JSON.parse(prefill.getAttribute('data-values'));
+        } catch (e) {
+            pvalues = null;
+        }
+        if (pform && pvalues) {
+            Object.keys(pvalues).forEach(function (key) {
+                setValue(pform, key, pvalues[key]);
+            });
+            var pdetails = pform.querySelector('details.more');
+            if (pdetails) {
+                pdetails.open = true;
+            }
+        }
     }
 
     buttons.forEach(function (button) {

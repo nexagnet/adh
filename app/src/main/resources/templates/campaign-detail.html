@@ -191,6 +191,11 @@
             <ul th:if="${!filterLines.isEmpty()}"><li th:each="l : ${filterLines}" th:text="${l}">Không có đơn đổi</li></ul>
             <p th:if="${filterLines.isEmpty()}">Không lọc thêm: mọi khách đã duyệt, đủ điều kiện mời<span th:if="${campaign.geoScope != null and !campaign.geoScope.isBlank()}"> trong khu vực của chiến dịch</span>.</p>
             <p class="muted" th:text="${filterPick}">Khách được duyệt sớm nhất trước</p>
+            <th:block th:if="${summary != null}">
+                <h4>Khách còn khớp bộ lọc, chưa từng được mời</h4>
+                <p><strong th:text="${summary.matched}">46</strong> khách hiện còn khớp (chỉ đếm lúc mở trang; khách đã có lời mời trong chiến dịch này không tính).</p>
+                <th:block th:replace="~{campaign-summary :: breakdown(${summary}, ${campaign.scopeLabel})}"></th:block>
+            </th:block>
             <p class="hint">Bộ lọc được đặt lúc tạo chiến dịch và dùng cả cho chế độ tự nhận khách mới. Muốn đổi, hãy hủy các lời mời chưa gửi rồi tạo chiến dịch mới.</p>
         </details>
         <details class="more" th:if="${autoApproved}">
@@ -380,6 +385,7 @@
     </th:block>
 </main>
 <script th:src="@{/copy.js}" defer></script>
+<script th:src="@{/mini-map.js}" defer></script>
 <script th:src="@{/countdown.js}" defer></script>
 </body>
 </html>

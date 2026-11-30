@@ -31,22 +31,34 @@
         Hệ thống chỉ tự gửi khi công tắc ở <a th:href="@{/zalo}">Zalo tài khoản phụ</a> đã bật và bạn đã duyệt chiến dịch ở trang chi tiết. Đang ở chế độ thử thì chỉ nhắn các số thử.
     </div>
 
+    <div class="notice info" th:if="${!paused and tab == 'moi' and prefill != null}">
+        <strong>Đang sửa đề xuất của AI: <span th:text="${prefill.title}">Nóng đợt 1, miền Nam</span></strong>
+        Các ô khu vực, số khách, hạn link và bộ lọc đã được điền sẵn theo đề xuất, bạn sửa tùy ý. Khi bấm tạo, chiến dịch được đặt sẵn lịch của đề xuất
+        (<span th:text="${prefill.schedule}">từ 01/12 đến 05/12</span>; luôn nằm trong giới hạn chung) và đề xuất được đánh dấu đã duyệt.
+        Chưa gửi gì cho ai. Không muốn sửa thì bấm Triển khai ngay ở <a th:href="@{/advisor}">Đề xuất của AI</a>.
+    </div>
+    <div class="notice warn" th:if="${!paused and tab == 'moi' and param.proposal != null and prefill == null}">
+        Đề xuất đó không còn chờ quyết định (đã xử lý hoặc quá hạn), nên form để trống như bình thường.
+    </div>
+
     <form th:action="@{/campaigns}" method="post" th:if="${!paused and tab == 'moi'}" class="stack">
+        <input type="hidden" name="proposalId" th:if="${prefill != null}" th:value="${prefill.proposalId}">
+        <span id="prefill-values" hidden th:if="${prefill != null}" th:attr="data-values=${prefill.valuesJson}"></span>
         <div class="panel stack">
             <h2>Bước 1. Chọn khu vực và số khách</h2>
             <div class="formrow">
-                <label class="field grow2">Tên chiến dịch <input type="text" name="name" required maxlength="100" placeholder="Rét đợt 1, miền Nam"></label>
+                <label class="field grow2">Tên chiến dịch <input type="text" name="name" required maxlength="100" placeholder="Nóng đợt 1, miền Nam" th:value="${prefill != null ? prefill.name : null}"></label>
                 <label class="field grow2">Khu vực khách
                     <select name="area">
                         <option value="">Mọi khu vực</option>
-                        <option value="U">Chưa rõ khu vực</option>
+                        <option value="U" th:selected="${prefill != null and prefill.area == 'U'}">Chưa rõ khu vực</option>
                         <optgroup th:each="g : ${areaGroups}" th:label="${g.label}">
-                            <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}">Miền Nam</option>
+                            <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}" th:selected="${prefill != null and prefill.area == o.code}">Miền Nam</option>
                         </optgroup>
                     </select></label>
                 <label class="field grow">Số khách tối đa (tối đa <span th:text="${maxCampaign}">300</span>)
-                    <input type="number" name="count" value="30" min="1" th:max="${maxCampaign}" required></label>
-                <label class="field grow">Link có hiệu lực (ngày) <input type="number" name="expiresDays" value="14" min="1" max="90" required></label>
+                    <input type="number" name="count" value="30" min="1" th:max="${maxCampaign}" required th:value="${prefill != null ? prefill.count : 30}"></label>
+                <label class="field grow">Link có hiệu lực (ngày) <input type="number" name="expiresDays" value="14" min="1" max="90" required th:value="${prefill != null ? prefill.expiresDays : 14}"></label>
             </div>
             <p class="hint"><strong th:text="${contact.eligible}">3</strong> khách đã duyệt và đủ điều kiện mời.
                 ADH ưu tiên khách được duyệt sớm nhất trong khu vực bạn chọn.</p>
@@ -270,5 +282,6 @@
 </main>
 <script th:src="@{/campaign-preview.js}" defer></script>
 <script th:src="@{/campaign-templates.js}" defer></script>
+<script th:src="@{/mini-map.js}" defer></script>
 </body>
 </html>

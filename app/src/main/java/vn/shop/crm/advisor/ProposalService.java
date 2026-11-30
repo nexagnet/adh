@@ -322,14 +322,35 @@ public class ProposalService {
         expireOld();
         Proposal p = lock(id);
         requireOpen(p);
-        long available = contacts.countEligibleNotInvited(p.area(), p.fullFilter());
-        int count = (int) Math.min(p.batchSize(), Math.min(available, invites.maxCampaign()));
+        String name = p.title().length() <= MAX_NAME ? p.title() : p.title().substring(0, MAX_NAME);
+        return createFrom(p, by, new Edit(name, null, expiresDaysFor(p, today()), p.batchSize(), p.area(), p.fullFilter()));
+    }
+
+    /** Những gì người dùng sửa ở form tạo chiến dịch khi mở đề xuất bằng "Sửa trong form" (cùng các ô như khi tạo tay). */
+    public record Edit(String name, String template, int expiresDays, int count, String area, vn.shop.crm.contact.CustomerFilter filter) {
+    }
+
+    /**
+     * Như {@link #approve}, nhưng tên, tin, hạn link, số khách, khu vực và bộ lọc lấy từ form người dùng đã sửa. Lịch, khung giờ, hạn mức ngày và
+     * hoãn khi mưa vẫn là của đề xuất (kẹp trong trần hệ thống) và đề xuất vẫn được đánh dấu đã duyệt, nên bấm Tạo ở form không để lại đề xuất treo.
+     */
+    @Transactional
+    public long approveEdited(long id, String by, Edit edit) {
+        expireOld();
+        Proposal p = lock(id);
+        requireOpen(p);
+        return createFrom(p, by, edit);
+    }
+
+    private long createFrom(Proposal p, String by, Edit e) {
+        long id = p.id();
+        long available = contacts.countEligibleNotInvited(e.area(), e.filter());
+        int count = (int) Math.min(e.count(), Math.min(available, invites.maxCampaign()));
         if (count < 1) {
             throw new ImportException("Hiện không còn khách nào ở khu vực này (theo cách chọn khách của đề xuất) đủ điều kiện mời và chưa từng được mời, nên chưa tạo được chiến dịch. "
                     + "Hãy duyệt thêm khách ở mục Danh sách mời, hoặc bỏ qua đề xuất này.");
         }
-        String name = p.title().length() <= MAX_NAME ? p.title() : p.title().substring(0, MAX_NAME);
-        long campaignId = invites.createCampaign(name, null, expiresDaysFor(p, today()), count, p.area(), p.fullFilter());
+        long campaignId = invites.createCampaign(e.name(), e.template(), e.expiresDays(), count, e.area(), e.filter());
         // Lịch, khung giờ và hạn mức ngày AI đề xuất được đặt vào chiến dịch, nhưng luôn KẸP trong trần hệ thống (chỉ chặt hơn, không bao giờ nới).
         policy.saveClamped(campaignId, new CampaignPolicy.Raw(p.startOn(), p.endOn(), p.windowFrom(), p.windowTo(), p.dailyCap(), null), by);
         // Cấu hình sẵn thêm: hoãn khi mưa lớn (chỉ HOÃN, không bao giờ gửi nhanh hơn hay nhiều hơn); ngày trong tuần và ngưỡng tự dừng theo hệ thống.
@@ -346,9 +367,20 @@ public class ProposalService {
      * 14 ngày thì lời mời hết hạn trước khi tới ngày gửi và bị đóng "Link đã hết hạn" mà không gửi. Nên hạn = tới hết ngày kết thúc
      * của đề xuất + {@link #EXPIRES_DAYS} ngày để khách kịp phản hồi (tối thiểu {@link #EXPIRES_DAYS}, tối đa 90 theo {@link InviteService}).
      */
+    /** Hạn link mặc định cho đề xuất này tính từ hôm nay (dùng khi mở đề xuất trong form tạo chiến dịch). */
+    public int defaultExpiresDays(Proposal p) {
+        return expiresDaysFor(p, today());
+    }
+
     static int expiresDaysFor(Proposal p, LocalDate today) {
         long untilEnd = Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(today, p.endOn()));
         return (int) Math.min(90, Math.max(EXPIRES_DAYS, untilEnd + EXPIRES_DAYS));
+    }
+
+    /** Đề xuất còn chờ quyết định (để mở trong form tạo chiến dịch); rỗng nếu không có hoặc đã xử lý. */
+    public Optional<Proposal> openProposal(long id) {
+        expireOld();
+        return jdbc.sql(SELECT + " WHERE p.id = :id").param("id", id).query(this::map).optional().filter(Proposal::open);
     }
 
     /** Bỏ qua, kèm lý do (không bắt buộc) để sau này đo AI đoán trúng hay trượt. */
