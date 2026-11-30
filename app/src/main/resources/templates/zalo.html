@@ -13,7 +13,7 @@
 
     <div th:if="${tab != 'thu'}"><div th:replace="~{fragments :: testModeAlert}"></div></div>
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
-    <div class="notice bad" role="alert" th:if="${flashError}"><strong>Chưa lưu được.</strong> <span th:text="${flashError}">Thông báo lỗi.</span> Nội dung trang vẫn như cũ, bạn sửa rồi thử lại.</div>
+    <div class="notice bad" role="alert" th:if="${flashError}"><strong>Chưa lưu được.</strong> <span th:text="${flashError}" data-popup-error>Thông báo lỗi.</span> Nội dung trang vẫn như cũ, bạn sửa rồi thử lại.</div>
 
     <nav class="tabs" aria-label="Chọn tài khoản Zalo phụ" th:if="${multi}">
         <a th:each="a : ${accounts}" th:href="@{/zalo(account=${a.id}, tab=${tab})}"
@@ -80,7 +80,7 @@
         <section th:replace="~{zalo-config :: accountConfig}"></section>
     </th:block>
 
-    <section th:if="${tab == 'thu'}" class="panel stack" id="che-do-thu">
+    <section th:if="${tab == 'thu'}" class="panel stack" id="che-do-thu" data-sub="Số thử">
         <h2>Chế độ thử: chỉ nhắn các số thử đã khai báo</h2>
         <div class="notice info" th:if="${@testMode.testOnly()}">
             <strong>Đang ở chế độ thử (an toàn)</strong>
@@ -136,22 +136,22 @@
     </div>
 
     <th:block th:if="${enabled and tab == 'tinh-trang'}">
-    <div class="notice warn" id="tom-tat" th:if="${!tripped and bridge.state.name() == 'LOGIN_REQUIRED'}">
+    <div class="notice warn" id="tom-tat" data-sub="Tổng quan" th:if="${!tripped and bridge.state.name() == 'LOGIN_REQUIRED'}">
         <strong>Chưa đăng nhập Zalo</strong> Bấm <em>Quét mã QR</em> ở mục "Đăng nhập" bên dưới rồi quét bằng điện thoại của tài khoản phụ. Cho tới lúc đó hệ thống chưa gửi được gì.
     </div>
-    <div class="notice ok" id="tom-tat" th:if="${!tripped and bridge.state.name() != 'LOGIN_REQUIRED' and msg.enabled}">
+    <div class="notice ok" id="tom-tat" data-sub="Tổng quan" th:if="${!tripped and bridge.state.name() != 'LOGIN_REQUIRED' and msg.enabled}">
         <strong>Đang chạy</strong> Hệ thống tự gửi tin cho khách của các chiến dịch bạn đã duyệt, chỉ trong giờ gửi và trong hạn mức mỗi ngày.
     </div>
-    <div class="notice info" id="tom-tat" th:if="${!tripped and bridge.state.name() != 'LOGIN_REQUIRED' and !msg.enabled}">
+    <div class="notice info" id="tom-tat" data-sub="Tổng quan" th:if="${!tripped and bridge.state.name() != 'LOGIN_REQUIRED' and !msg.enabled}">
         <strong>Tự gửi tin đang tắt</strong> Hệ thống chưa nhắn cho ai. Bật ở mục "Tự gửi tin cho khách" bên dưới khi sẵn sàng.
     </div>
 
-    <div class="notice warn" id="canh-bao-pho-nhom" th:if="${deputyCurrent.person == null or deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG' or deputyConfigBlocker == 'UNVERIFIED_CONFIG'}">
+    <div class="notice warn" id="canh-bao-pho-nhom" data-sub="Tổng quan" th:if="${deputyCurrent.person == null or deputyCurrent.stale or deputyConfigBlocker == 'STALE_CONFIG' or deputyConfigBlocker == 'UNVERIFIED_CONFIG'}">
         <strong th:text="${deputyCurrent.person == null} ? 'Chưa khai báo mẹ làm phó nhóm cho ' + ${accountLabel} : 'Cần xác nhận lại mẹ làm phó nhóm cho ' + ${accountLabel}">Chưa khai báo mẹ làm phó nhóm</strong>
         Các nhóm của tài khoản này sẽ thiếu mẹ. <a th:href="@{/zalo(tab='nhom', account=${account})} + '#pho-nhom'">Khai báo ngay</a>.
     </div>
 
-    <div class="cards c4">
+    <div class="cards c4" data-sub="Tổng quan">
         <div class="card"><div class="big long" th:text="${@zaloLabels.bridgeState(bridge.state.name())}">Đang nghe</div><div class="label">Kết nối Zalo</div></div>
         <div class="card"><div class="big"><span th:text="${msg.usedToday}">0</span> / <span th:text="${msg.limits.daily}">10</span></div>
             <div class="label">Khách đã được nhắn hôm nay</div></div>
@@ -161,10 +161,10 @@
             <div class="label">Khách đã thêm vào nhóm hôm nay</div>
             <div class="sub-line">Cách thêm: <span th:text="${effective.label()}">Tắt</span> · trong 1 giờ qua <span th:text="${quota.usedLastHour}">0</span>/<span th:text="${quota.limits.hourly}">15</span></div></div>
     </div>
-    <p class="muted small">Các con số trên là số đã dùng so với hạn mức. Chỉnh hạn mức ở tab <a th:href="@{/zalo(tab='gioi-han', account=${account})}">Giới hạn</a>.
+    <p class="muted small" data-sub="Tổng quan">Các con số trên là số đã dùng so với hạn mức. Chỉnh hạn mức ở tab <a th:href="@{/zalo(tab='gioi-han', account=${account})}">Giới hạn</a>.
         <span th:unless="${quota.inWindow}">Ngoài khung giờ thêm người (<span th:text="${props.windowStart}">07:00</span> đến <span th:text="${props.windowEnd}">22:00</span>): lúc này hệ thống không thêm ai vào nhóm.</span></p>
 
-    <section class="panel stack" id="dang-nhap">
+    <section class="panel stack" id="dang-nhap" data-sub="Đăng nhập">
         <h2>Đăng nhập tài khoản phụ</h2>
         <details class="more" th:attr="open=${bridge.state.name() == 'LOGIN_REQUIRED'} ? 'open'">
         <summary th:text="${bridge.state.name() == 'LOGIN_REQUIRED'} ? 'Chưa đăng nhập: quét mã QR' : 'Quét lại mã QR hoặc đăng xuất'">Quét lại mã QR hoặc đăng xuất</summary>
@@ -180,7 +180,7 @@
         </details>
     </section>
 
-    <section th:if="${tab == 'tinh-trang'}" class="panel stack" id="suc-khoe">
+    <section th:if="${tab == 'tinh-trang'}" class="panel stack" id="suc-khoe" data-sub="Sức khỏe">
         <h2>Sức khỏe tài khoản phụ</h2>
         <p class="muted" th:if="${healthOpen.isEmpty()}">Chưa thấy dấu hiệu bất thường: không bị đăng xuất, không có lỗi lạ, tỷ lệ tin lỗi thấp.</p>
         <div class="notice" th:each="h : ${healthOpen}" th:classappend="${h.critical} ? 'bad' : 'warn'">
@@ -205,7 +205,7 @@
         </details>
     </section>
 
-    <section class="panel stack" id="tu-gui">
+    <section class="panel stack" id="tu-gui" data-sub="Tự gửi tin">
         <h2>Tự gửi tin cho khách</h2>
         <p>Hôm nay đã nhắn <strong th:text="${msg.usedToday}">0</strong>/<strong th:text="${msg.limits.daily}">10</strong> khách
             · nghỉ <strong th:text="${msg.limits.gapSeconds}">120</strong> giây giữa hai tin
@@ -274,9 +274,9 @@
     </th:block>
 
     <th:block th:if="${enabled and tab == 'gioi-han'}">
-    <p class="hint">Mỗi ô dưới đây là một hạn mức riêng. Hệ thống không bao giờ vượt các số này; muốn nâng trần cứng phải nhờ người quản máy chủ.</p>
+    <p class="hint" data-sub="Nhắn tin">Mỗi ô dưới đây là một hạn mức riêng. Hệ thống không bao giờ vượt các số này; muốn nâng trần cứng phải nhờ người quản máy chủ.</p>
 
-    <section class="panel stack" id="gioi-han-tin">
+    <section class="panel stack" id="gioi-han-tin" data-sub="Nhắn tin">
         <h2>Nhắn tin cho khách</h2>
         <form class="formrow" th:action="@{/zalo/messages/limits(account=${account})}" method="post">
             <label class="field">Số khách được nhắn mỗi ngày (Tin 1) <input type="number" name="daily" th:value="${msg.limits.daily}" min="1" th:max="${msg.maxDaily}"></label>
@@ -286,7 +286,7 @@
         <p class="muted small">Hôm nay đã nhắn <strong th:text="${msg.usedToday}">0</strong>/<strong th:text="${msg.limits.daily}">10</strong> khách. Trần cứng <span th:text="${msg.maxDaily}">50</span> khách mỗi ngày.</p>
     </section>
 
-    <section class="panel stack" id="gioi-han-moi">
+    <section class="panel stack" id="gioi-han-moi" data-sub="Lời mời kết bạn">
         <h2>Lời mời kết bạn</h2>
         <p>Sau Tin 1, tài khoản phụ <strong>tự gửi lời mời kết bạn</strong> (kèm một câu ngắn); ai đồng ý thì hệ thống tự thêm vào nhóm.
             Hôm nay đã mời <strong th:text="${friendUsed}">0</strong>/<strong th:text="${friendDaily}">10</strong> người (trần cứng <span th:text="${friendMax}">50</span>). Đặt 0 để tắt.</p>
@@ -313,7 +313,7 @@
         </details>
     </section>
 
-    <section class="panel stack" id="gioi-han-nhom">
+    <section class="panel stack" id="gioi-han-nhom" data-sub="Thêm vào nhóm">
         <h2>Thêm khách vào nhóm</h2>
         <p class="hint">Mọi lần gọi Zalo đều tính, kể cả lần lỗi. Trần cứng: <span th:text="${props.maxDaily}">100</span> người mỗi ngày,
             <span th:text="${props.maxHourly}">10</span> người mỗi giờ. Hôm nay đã thêm <strong th:text="${quota.usedToday}">0</strong>/<strong th:text="${quota.limits.daily}">150</strong>.</p>
@@ -325,7 +325,7 @@
         </form>
     </section>
 
-    <section class="panel stack" id="gioi-han-tong" th:if="${multi}">
+    <section class="panel stack" id="gioi-han-tong" data-sub="Trần tổng" th:if="${multi}">
         <h2>Trần tổng của mọi tài khoản</h2>
         <p>Mỗi tài khoản giữ hạn mức riêng ở trên; đây là trần chung cho số khách được nhắn mỗi ngày của TẤT CẢ tài khoản cộng lại.
             Hôm nay đã nhắn <strong th:text="${totalUsed}">0</strong>/<strong th:text="${totalDaily}">50</strong> khách (trần cứng <span th:text="${totalMax}">200</span>).
@@ -336,14 +336,13 @@
         </form>
     </section>
 
-    <p class="hint">Chiến dịch chỉ được tự gửi sau khi bạn bấm <em>Duyệt cho hệ thống tự gửi</em> ở trang chi tiết chiến dịch (tự tạo, hoặc từ <a th:href="@{/advisor}">Đề xuất của AI</a>).
+    <p class="hint" data-sub="Tự gửi tin">Chiến dịch chỉ được tự gửi sau khi bạn bấm <em>Duyệt cho hệ thống tự gửi</em> ở trang chi tiết chiến dịch (tự tạo, hoặc từ <a th:href="@{/advisor}">Đề xuất của AI</a>).
         Chiến dịch gửi nhiều lần chỉ nhắc khi trợ lý AI đang đọc tin riêng để nghe được khách xin ngừng (xem <a th:href="@{/zalo/reply(tab=bat-tat, account=${account})}">Trợ lý AI trả lời khách</a>).
         Muốn thử trước: khai báo số thử ở tab "Thử và nhật ký". Kết quả từng đợt xem ở <a th:href="@{/performance}">Hiệu quả chiến dịch</a>.</p>
     </th:block>
 
     <th:block th:if="${enabled and tab == 'nhom'}">
-    <h2 class="group-title">Việc cần làm hằng ngày</h2>
-    <section th:if="${tab == 'nhom'}" id="cho-vao-nhom">
+    <section th:if="${tab == 'nhom'}" id="cho-vao-nhom" data-sub="Khách chờ vào nhóm">
         <h2>Khách chờ vào nhóm</h2>
         <p class="hint">Khách đã kết bạn, đang chờ được thêm vào nhóm Zalo.</p>
         <p><a th:href="@{/zalo/group-add-preview(account=${account})}">Mô phỏng xếp nhóm</a>
@@ -374,7 +373,7 @@
             </table>
         </div>
     </section>
-    <section th:if="${tab == 'nhom'}">
+    <section th:if="${tab == 'nhom'}" data-sub="Chưa rõ là khách nào">
         <h2>Kết bạn nhưng không biết là khách nào</h2>
         <p class="hint">Người này đã kết bạn nhưng Zalo không cho biết số điện thoại. Hệ thống không lưu tên hay số. Bạn nhìn tên trên Zalo rồi chọn đúng khách
             trong danh sách đã nhắn mời.</p>
@@ -404,14 +403,13 @@
         </div>
     </section>
 
-    <h2 class="group-title">Nhóm Zalo và cách thêm khách vào nhóm</h2>
     <section th:replace="~{zalo-deputy :: deputyPanel}"></section>
-    <section th:if="${tab == 'nhom'}" class="panel stack">
+    <section th:if="${tab == 'nhom'}" class="panel stack" data-sub="Gán mã nhóm">
         <h2>Gán mã nhóm Zalo</h2>
         <p class="hint">Mỗi nhóm của Adh cần gắn với một nhóm thật trên Zalo thì hệ thống mới thêm khách vào được. Chọn từ danh sách các nhóm tài khoản phụ đang tham gia, không cần tự đi tìm mã.</p>
         <div class="actions"><a class="btn secondary" th:href="@{/zalo/groups(account=${account})}">Xem nhóm Zalo và gán mã</a> <a class="btn secondary" th:href="@{/groups}">Quản lý nhóm của Adh</a></div>
     </section>
-    <section th:if="${tab == 'nhom'}" class="panel stack">
+    <section th:if="${tab == 'nhom'}" class="panel stack" data-sub="Cách thêm khách">
         <h2>Cách thêm khách vào nhóm</h2>
         <details class="more"><summary th:text="'Đổi cách thêm khách vào nhóm (đang: ' + ${chosen.label()} + ')'">Đổi cách thêm khách vào nhóm</summary>
         <form class="stack" th:action="@{/zalo/mode(account=${account})}" method="post">
@@ -429,7 +427,7 @@
         </form>
         </details>
     </section>
-    <section th:if="${tab == 'nhom'}" class="panel stack" id="tao-nhom">
+    <section th:if="${tab == 'nhom'}" class="panel stack" id="tao-nhom" data-sub="Tự tạo nhóm">
         <h2>Tự tạo nhóm Zalo theo khu vực</h2>
         <p class="hint">Khi có <strong th:text="${groupMin}">3</strong> khách trở lên đã kết bạn mà chưa có nhóm hợp khu vực, hệ thống đề xuất tạo một nhóm mới ở khu vực
             nhỏ nhất đủ khách (tỉnh, rồi vùng, rồi miền). Tài khoản phụ là trưởng nhóm; mẹ làm phó nhóm (đặt ở mục <a href="#pho-nhom">Mẹ làm phó nhóm</a> phía trên).</p>
@@ -507,7 +505,7 @@
     </th:block>
 
     <th:block th:if="${enabled and tab == 'thu'}">
-    <section th:if="${tab == 'thu'}">
+    <section th:if="${tab == 'thu'}" data-sub="Nhật ký Zalo">
         <h2>Nhật ký gần đây</h2>
         <p class="hint">Nhật ký không có số điện thoại, tên hay mã Zalo của khách.</p>
         <div class="table-wrap">
@@ -527,7 +525,7 @@
 
     </th:block>
 
-    <section th:if="${tab == 'thu'}" id="gui-tay" class="stack">
+    <section th:if="${tab == 'thu'}" id="gui-tay" class="stack" data-sub="Tạm dừng và nhật ký gửi">
         <h2>Tạm dừng và nhật ký gửi</h2>
         <p class="hint">Nút Tạm dừng ở đầu trang dừng mọi chiến dịch ngay. Hạn mức và khoảng nghỉ chỉnh ở tab "Giới hạn". Mục này liệt kê các trường hợp hệ thống tự dừng và nhật ký gửi.</p>
 

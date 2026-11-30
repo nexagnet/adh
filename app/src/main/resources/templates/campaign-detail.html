@@ -89,7 +89,7 @@
             </table>
         </div>
     </div>
-    <div class="panel stack" th:if="${tab == 'tong-quan' and campaign.archived()}">
+    <div class="panel stack" th:if="${tab == 'tong-quan' and campaign.archived()}" data-sub="Lưu trữ">
         <h2>Chiến dịch đã lưu trữ</h2>
         <p><span class="badge">ĐÃ LƯU TRỮ</span> Hệ thống không tự gửi gì cho chiến dịch này và AI đề xuất chiến dịch không còn coi nó là đang chạy.
             Tin đã gửi và kết quả (kết bạn, vào nhóm) vẫn được giữ và vẫn tính vào thống kê.</p>
@@ -98,7 +98,7 @@
         </form>
     </div>
     <th:block th:if="${tab == 'tong-quan'}">
-        <div class="panel stack" th:unless="${campaign.archived()}">
+        <div class="panel stack" th:unless="${campaign.archived()}" data-sub="Tự gửi">
             <h2>Tự gửi qua Zalo tài khoản phụ</h2>
             <div class="notice bad" th:if="${paused}">
                 <strong>Đã tạm dừng tất cả chiến dịch.</strong>
@@ -131,7 +131,7 @@
                 </form>
             </div>
         </div>
-        <section class="stack" aria-labelledby="campaign-progress">
+        <section class="stack" aria-labelledby="campaign-progress" data-sub="Tiến độ">
             <h2 id="campaign-progress">Tiến độ chiến dịch</h2>
             <div class="cards">
                 <div class="card"><div class="big" th:text="${campaign.total}">0</div><div class="label">Lời mời</div></div>
@@ -142,11 +142,11 @@
                 <div class="card"><div class="big" th:text="${campaign.clicked}">0</div><div class="label">Đã bấm link</div></div>
             </div>
         </section>
-        <section class="stack" aria-labelledby="campaign-queue">
+        <section class="stack" aria-labelledby="campaign-queue" data-sub="Hàng chờ gửi">
             <h2 id="campaign-queue">Hàng chờ gửi của hệ thống</h2>
             <div th:replace="~{fragments :: nextSend(${queue})}"></div>
         </section>
-        <section class="stack" aria-labelledby="campaign-invitations">
+        <section class="stack" aria-labelledby="campaign-invitations" data-sub="Lời mời">
             <h2 id="campaign-invitations">Lời mời</h2>
             <p class="hint" th:with="waiting=${#lists.size(rows.?[tin1Blocked and !tin1Resent and status != 'CANCELLED' and status != 'FAILED'])}"
                th:if="${waiting > 0}">
@@ -179,14 +179,14 @@
             </div>
             </details>
         </section>
-        <details class="more" th:unless="${rows.isEmpty()}">
+        <details class="more" th:unless="${rows.isEmpty()}" data-sub="Lời mời">
             <summary>Xem trước tin gửi cho từng khách</summary>
             <details th:each="r : ${rows}">
                 <summary th:text="${r.name != null ? r.name : 'Khách #' + r.customerId}">Nguyen Van A</summary>
                 <p class="mono" th:text="${r.message}">Chào ...</p>
             </details>
         </details>
-        <details class="more">
+        <details class="more" data-sub="Bộ lọc và tự nhận khách">
             <summary>Chiến dịch này mời ai</summary>
             <ul th:if="${!filterLines.isEmpty()}"><li th:each="l : ${filterLines}" th:text="${l}">Không có đơn đổi</li></ul>
             <p th:if="${filterLines.isEmpty()}">Không lọc thêm: mọi khách đã duyệt, đủ điều kiện mời<span th:if="${campaign.geoScope != null and !campaign.geoScope.isBlank()}"> trong khu vực của chiến dịch</span>.</p>
@@ -198,7 +198,7 @@
             </th:block>
             <p class="hint">Bộ lọc được đặt lúc tạo chiến dịch và dùng cả cho chế độ tự nhận khách mới. Muốn đổi, hãy hủy các lời mời chưa gửi rồi tạo chiến dịch mới.</p>
         </details>
-        <details class="more" th:if="${autoApproved}">
+        <details class="more" th:if="${autoApproved}" data-sub="Bộ lọc và tự nhận khách">
             <summary>Tự nhận khách mới <span class="badge ok" th:if="${intake.active}">Đang bật</span></summary>
             <p class="hint">Thay cho duyệt từng người: chiến dịch có <strong>tiêu chí duyệt sẵn</strong>. Khi bật, khách <strong>mới nhập về từ lúc bật</strong> (đồng bộ hoặc nhập đơn hằng ngày)
                 mà <strong>mua một lần, không cần kiểm tra, chưa từ chối, chưa bị chặn</strong>, thuộc khu vực <strong th:text="${campaign.scopeLabel}">Miền Nam</strong>, sẽ tự được duyệt và vào chiến dịch này,
@@ -215,7 +215,7 @@
                 </form>
             </div>
         </details>
-        <details class="more" th:unless="${campaign.archived()}" th:attr="open=${campaign.pastEnd()} ? 'open' : null">
+        <details class="more" th:unless="${campaign.archived()}" th:attr="open=${campaign.pastEnd()} ? 'open' : null" data-sub="Lưu trữ">
             <summary>Lưu trữ chiến dịch cũ</summary>
             <p th:if="${campaign.pastEnd()}"><span class="badge warn">HẾT HẠN</span> Chiến dịch đã quá ngày kết thúc nên hệ thống không gửi nữa. Nên lưu trữ để AI không nhầm là còn chạy.</p>
             <p class="hint">Lưu trữ khi chiến dịch đã xong hoặc không còn dùng. Hệ thống sẽ ngừng gửi Tin 1 mới, tắt tự nhận khách mới, trả các khách chưa nhắn về danh sách chưa được mời
@@ -227,7 +227,7 @@
             </form>
         </details>
     </th:block>
-    <div class="panel stack" th:if="${tab == 'lich'}">
+    <div class="panel stack" th:if="${tab == 'lich'}" data-sub="Lịch và nhịp">
         <h2>Lịch và nhịp riêng của chiến dịch</h2>
         <p class="hint">Mặc định chiến dịch theo cài đặt chung ở <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Ở đây bạn chỉ có thể làm <strong>chặt hơn</strong>
             (khung giờ hẹp hơn, hạn mức ngày thấp hơn, nghỉ giữa hai tin dài hơn, giới hạn ngày), không thể nới. Để trống ô nào là theo hệ thống.
@@ -250,7 +250,7 @@
             </div>
         </form>
     </div>
-    <div class="panel stack" th:if="${tab == 'lich'}">
+    <div class="panel stack" th:if="${tab == 'lich'}" data-sub="Điều kiện gửi">
         <h2>Điều kiện gửi riêng</h2>
         <div class="notice bad" th:if="${stoppedReason != null}">
             <strong>Hệ thống đã tự dừng chiến dịch này</strong>: <span th:text="${stoppedReason}">Khách từ chối 2/20</span>.
@@ -277,11 +277,11 @@
             </div>
         </form>
     </div>
-    <div class="panel stack" th:if="${tab == 'nhom'}">
+    <div class="panel stack" th:if="${tab == 'nhom'}" data-sub="Nhóm Zalo">
         <h2>Nhóm Zalo</h2>
         <p class="hint">Việc thêm khách vào nhóm theo khách, không theo chiến dịch: khách đồng ý kết bạn được tự thêm vào nhóm Zalo cùng khu vực, hoặc vào nhóm mới do hệ thống tự tạo theo cài đặt ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Lỗi riêng người thì khách ở trạng thái lỗi để người thật xử lý, hệ thống không tự gửi link.</p>
     </div>
-    <div class="panel stack" th:if="${tab == 'nhom'}">
+    <div class="panel stack" th:if="${tab == 'nhom'}" data-sub="Khách quay lại">
         <h2>Khách từng từ chối nhưng nhắn lại muốn mua</h2>
         <p class="hint">Nấc chung của hệ thống hiện là <strong th:text="${comebackSystem.label}">Tắt</strong> (đổi ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>).
             Ở đây bạn chỉ có thể làm <strong>chặt hơn</strong>: nấc có hiệu lực luôn là nấc thấp hơn giữa hệ thống và chiến dịch.
@@ -295,7 +295,7 @@
             <div class="actions"><button type="submit" class="btn">Lưu</button></div>
         </form>
     </div>
-    <div class="panel stack" th:if="${tab == 'tin'}">
+    <div class="panel stack" th:if="${tab == 'tin'}" data-sub="Số lần gửi và tin">
         <h2>Số lần gửi mời</h2>
         <div class="notice">
             <strong>Tin nhắc chỉ tự gửi khi đủ điều kiện.</strong>
@@ -360,11 +360,11 @@
         </form>
     </div>
     <th:block th:if="${tab == 'tin'}">
-    <h2>Nội dung tin (mẫu)</h2>
-    <p th:text="${campaign.template}" class="mono">mẫu</p>
-    <p class="hint">Muốn sửa: mở mục "Sửa nội dung Tin 1 (mẫu)" ở phía trên trang này. Chỉ sửa được khi chưa gửi Tin 1 cho khách nào của chiến dịch.</p>
+    <h2 data-sub="Nội dung tin">Nội dung tin (mẫu)</h2>
+    <p th:text="${campaign.template}" class="mono" data-sub="Nội dung tin">mẫu</p>
+    <p class="hint" data-sub="Nội dung tin">Muốn sửa: mở mục "Sửa nội dung Tin 1 (mẫu)" ở phía trên trang này. Chỉ sửa được khi chưa gửi Tin 1 cho khách nào của chiến dịch.</p>
 
-    <div class="actions" th:if="${campaign.ready > 0}">
+    <div class="actions" th:if="${campaign.ready > 0}" data-sub="Nội dung tin">
         <form th:action="@{/campaigns/{id}/dry-run(id=${campaign.id})}" method="post">
             <button type="submit" class="btn secondary">Chạy thử (không gửi gì)</button>
         </form>

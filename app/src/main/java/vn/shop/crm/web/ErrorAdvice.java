@@ -19,7 +19,9 @@ public class ErrorAdvice {
     public String importError(ImportException e, HttpServletRequest request, Model model, HttpServletResponse response) {
         String back = backPath(request);
         // Lỗi nhập liệu ở trang /zalo: quay lại ĐÚNG trang, tab và tài khoản đã mở, báo lỗi ngay trên trang đó (không bỏ người dùng ở trang lỗi chung).
-        if ("POST".equals(request.getMethod()) && back != null) {
+        // Form gửi ngầm (ui.js, tiêu đề X-Adh-Fetch): trả lỗi 400 để trang hiện cửa sổ nhỏ, không chuyển trang.
+        boolean silent = request.getHeader("X-Adh-Fetch") != null;
+        if (!silent && "POST".equals(request.getMethod()) && back != null) {
             var flash = RequestContextUtils.getOutputFlashMap(request);
             String path = request.getRequestURI();
             if (path.startsWith("/zalo/deputy/")) {

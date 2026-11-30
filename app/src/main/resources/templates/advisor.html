@@ -20,7 +20,7 @@
     <nav th:replace="~{fragments :: campaignTabs('advisor')}"></nav>
 
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã xong.</div>
-    <div class="notice bad" th:if="${flashBad}" th:text="${flashBad}">Lỗi.</div>
+    <div class="notice bad" th:if="${flashBad}" th:text="${flashBad}" data-popup-error>Lỗi.</div>
     <div class="notice" th:unless="${enabled}">
         <strong>Tính năng đang tắt</strong>
         Chưa sẵn sàng: cần bật AI và phần đề xuất ở máy chủ. Các đề xuất đã có vẫn xem được.
@@ -39,7 +39,7 @@
     <script th:src="@{/advisor-progress.js}" defer></script>
     <script th:src="@{/mini-map.js}" defer></script>
 
-    <section>
+    <section data-sub="Đang chờ quyết định" th:attr="data-sub-badge=${open.isEmpty()} ? null : ${open.size()}">
         <h2>Đang chờ bạn quyết định</h2>
         <p class="muted" th:if="${open.isEmpty()}">Chưa có đề xuất nào đang chờ.</p>
         <article class="panel stack" th:each="p, pStat : ${open}">
@@ -180,7 +180,7 @@
         </article>
     </section>
 
-    <details class="more">
+    <details class="more" data-sub="Hồ sơ và ghi chú">
         <summary>Hồ sơ cửa hàng <span class="badge" th:if="${shop.empty()}">Chưa khai</span></summary>
         <p class="muted small">Những điều AI luôn nên biết về cửa hàng, khai một lần (để trống ô nào thì AI không nhận ô đó). Khác với ghi chú ở dưới, hồ sơ không có ngày hết hạn:
             hãy sửa khi có thay đổi. Đừng ghi số điện thoại, email hay đường dẫn.</p>
@@ -202,7 +202,7 @@
             </form>
     </details>
 
-    <details class="more">
+    <details class="more" data-sub="Hồ sơ và ghi chú">
         <summary>Ghi chú của bạn cho AI <span th:unless="${notes.isEmpty()}" th:text="|(${notes.size()})|"></span></summary>
         <p class="muted small">Viết những điều AI nên biết mà số liệu không có (ví dụ: "ưu tiên miền Bắc trước Tết", "tháng này hết hàng áo cỡ lớn", "đừng nhắn khu X vì đang có đợt khác").
             Mỗi ghi chú có ngày hết hạn, hết hạn là tự bỏ nên không bao giờ bị cũ. AI chỉ cân nhắc ghi chú, không vượt được giới hạn an toàn của hệ thống.
@@ -227,7 +227,7 @@
         <p class="muted small" th:if="${notes.size() >= noteMaxActive}" th:text="'Đã có ' + ${noteMaxActive} + ' ghi chú còn hiệu lực. Hãy gỡ bớt để thêm ghi chú mới.'">Đã đủ.</p>
     </details>
 
-    <section th:if="${!decided.isEmpty()}">
+    <section th:if="${!decided.isEmpty()}" data-sub="Đã xử lý">
         <h2>Đã xử lý</h2>
         <div class="table-wrap">
             <table>
@@ -247,7 +247,7 @@
         </div>
     </section>
 
-    <section th:if="${!track.outcomes().isEmpty()}">
+    <section th:if="${!track.outcomes().isEmpty()}" data-sub="Kết quả đã triển khai">
         <h2>Kết quả các đề xuất đã triển khai</h2>
         <p class="muted small">Để biết AI đề xuất trúng hay trượt: tỉ lệ thật của chiến dịch tạo từ đề xuất, so với các chiến dịch khác.
             Dưới 5 khách đã nhắn thì chưa kết luận được. AI cũng được xem các số này khi đề xuất lần sau.</p>
@@ -271,7 +271,7 @@
            th:text="'Các chiến dịch khác (' + ${track.baselineSent()} + ' khách đã nhắn): kết bạn ' + ${#numbers.formatDecimal(track.baselineFriendedPercent(), 1, 0)} + '%, vào nhóm ' + ${#numbers.formatDecimal(track.baselineJoinedPercent(), 1, 0)} + '%.'">Các chiến dịch khác: kết bạn 30%.</p>
     </section>
 
-    <section th:if="${!runs.isEmpty()}">
+    <section th:if="${!runs.isEmpty()}" data-sub="Các lần nhờ AI">
         <h2>Các lần nhờ AI gần đây</h2>
         <div class="table-wrap">
             <table>

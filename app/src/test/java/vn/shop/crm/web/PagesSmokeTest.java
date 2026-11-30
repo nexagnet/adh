@@ -149,6 +149,18 @@ class PagesSmokeTest extends AbstractPostgresTest {
     }
 
     @Test
+    void thanhPhanPhuVaHopBaoLoiDungChungMotTepUiJs() throws Exception {
+        var owner = user("admin").roles("OWNER");
+        // Mọi trang dùng chung một đoạn đầu trang: nạp ui.js (thanh phần phụ và cửa sổ báo lỗi).
+        mvc.perform(get("/campaigns").param("tab", "moi").with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/ui.js")))
+                .andExpect(content().string(containsString("data-sub=\"1. Chọn khách\"")))
+                .andExpect(content().string(containsString("data-sub=\"2. Soạn tin\"")))
+                .andExpect(content().string(containsString("data-sub=\"3. Tạo chiến dịch\"")));
+        mvc.perform(get("/ui.js").with(owner)).andExpect(status().isOk());
+    }
+
+    @Test
     void cacBuocNhapFileCoThanhBuocVaCanhBaoThieuMaDon() throws Exception {
         var owner = user("admin").roles("OWNER");
         long fresh = imports.createBatch(Carrier.JT_EXPRESS, "j.csv", ("Mã vận đơn,Trạng thái vận đơn,SĐT người nhận\n"
