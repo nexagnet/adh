@@ -539,14 +539,13 @@ public class CampaignController {
         return "redirect:/campaigns/" + id;
     }
 
-    /** Lưu trữ chiến dịch cũ: bỏ duyệt tự gửi, tắt tự nhận khách mới, AI không còn coi là đang chạy. Có thể hủy luôn các lời mời chưa gửi. */
+    /** Lưu trữ chiến dịch cũ: bỏ duyệt tự gửi, tắt tự nhận khách mới, AI không còn coi là đang chạy, và luôn trả khách chưa nhắn về kho. */
     @PostMapping("/campaigns/{id}/archive")
-    public String archiveCampaign(@PathVariable long id, @RequestParam(defaultValue = "false") boolean cancelUnsent,
-                                  RedirectAttributes redirect) {
-        int n = archive.archive(id, cancelUnsent, ContactService.actor());
-        redirect.addFlashAttribute("flash", "Đã lưu trữ chiến dịch: hệ thống không tự gửi cho chiến dịch này nữa và AI không còn coi nó là đang chạy. "
+    public String archiveCampaign(@PathVariable long id, RedirectAttributes redirect) {
+        int n = archive.archive(id, ContactService.actor());
+        redirect.addFlashAttribute("flash", "Đã lưu trữ chiến dịch: hệ thống không gửi Tin 1 mới cho chiến dịch này nữa và AI không còn coi nó là đang chạy. "
                 + "Tin đã gửi và kết quả giữ nguyên."
-                + (n > 0 ? " Đã hủy " + n + " lời mời chưa gửi, các khách này quay về danh sách chưa được mời." : ""));
+                + (n > 0 ? " Đã trả " + n + " khách chưa nhắn về danh sách chưa được mời." : ""));
         return "redirect:/campaigns/" + id;
     }
 
