@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.shop.crm.common.ImportException;
+import vn.shop.crm.contact.CampaignPreview;
 import vn.shop.crm.contact.ContactService;
 
 /**
@@ -27,9 +28,11 @@ class AdvisorController {
     private final ShopProfile shop;
     private final AdvisorStore store;
     private final TaskExecutor executor;
+    private final CampaignPreview preview;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
-                      AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
+                      AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview) {
+        this.preview = preview;
         this.shop = shop;
         this.advisor = advisor;
         this.proposals = proposals;
@@ -45,7 +48,9 @@ class AdvisorController {
         model.addAttribute("activeJob", active.orElse(null));
         java.util.Optional.ofNullable(job).or(store::latest)
                 .flatMap(proposals::run).ifPresent(detail -> model.addAttribute("job", detail.run()));
-        model.addAttribute("open", proposals.open());
+        var open = proposals.open();
+        model.addAttribute("open", open);
+        model.addAttribute("previews", previews(open));
         model.addAttribute("decided", proposals.decided());
         model.addAttribute("runs", proposals.runs());
         model.addAttribute("track", proposals.track());
@@ -58,6 +63,22 @@ class AdvisorController {
         model.addAttribute("noteDefaultExpiry", java.time.LocalDate.now(AdvisorSnapshotService.ZONE).plusDays(14));
         model.addAttribute("noteMaxExpiry", java.time.LocalDate.now(AdvisorSnapshotService.ZONE).plusDays(AdvisorNotes.MAX_DAYS));
         return "advisor";
+    }
+
+    /**
+     * Số khách khớp THẬT lúc này cho từng đề xuất đang chờ, dùng đúng phần xem trước của form tạo chiến dịch tay ({@link CampaignPreview}) và đúng bộ lọc
+     * mà nút Triển khai sẽ dùng. CHỈ ĐẾM: không ghi gì, không chạm Zalo. Lỗi đếm không làm hỏng trang.
+     */
+    private java.util.Map<Long, CampaignPreview.Result> previews(java.util.List<ProposalService.Proposal> open) {
+        java.util.Map<Long, CampaignPreview.Result> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            try {
+                out.put(p.id(), preview.preview(p.area(), p.batchSize(), p.fullFilter()));
+            } catch (RuntimeException e) {
+                out.put(p.id(), CampaignPreview.Result.failed("Chưa đếm được lúc này, bạn thử tải lại trang."));
+            }
+        }
+        return out;
     }
 
     @GetMapping("/advisor/runs/{id}")

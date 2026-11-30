@@ -879,3 +879,9 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 @supports selector(:has(*)) {
     form:not(:has(input[type=radio][value=AUTO]:checked)) .auto-only { display: none; }
 }
+
+/* Thẻ đề xuất của AI: số khách khớp thật và phễu thu hẹp (chỉ đếm). */
+.reach { display: grid; gap: 8px; margin: 6px 0; }
+.reach-n { font-size: 28px; line-height: 1; color: var(--primary-dark); }
+.reach-funnel td:nth-child(2), .reach-funnel td:nth-child(4), .reach-funnel th:nth-child(2), .reach-funnel th:nth-child(4) { text-align: right; white-space: nowrap; }
+.reach-funnel progress { width: min(10rem, 30vw); accent-color: var(--primary); vertical-align: middle; }
