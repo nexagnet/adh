@@ -244,7 +244,8 @@
         <h2>Lệch trạng thái</h2>
         <p class="hint">Những khách mà Zalo cho thấy khác với sổ của ADH: lời mời kết bạn không còn chờ, hoặc khách đã kết bạn nhưng không còn trong danh sách bạn.
             ADH chỉ đọc Zalo để biết, không tự gửi lại gì. Với lời mời không còn chờ, bấm <em>Gửi lại lời mời</em> sẽ xếp lại hàng chờ đúng một lần cho mỗi khách;
-            việc gửi vẫn theo giờ, hạn mức, khoảng nghỉ và cầu dao như thường. Rời nhóm chưa phát hiện được.</p>
+            việc gửi vẫn theo giờ, hạn mức, khoảng nghỉ và cầu dao như thường. Nếu cầu nối đã ghi nhớ lời mời đó thì nó sẽ từ chối gửi lại,
+            nên nút bị ẩn và dòng ghi rõ cách xử lý (kết bạn tay trên Zalo). Rời nhóm chưa phát hiện được.</p>
         <p class="muted" th:if="${driftRows == null or driftRows.isEmpty()}">Hiện không có khách nào lệch trạng thái.</p>
         <div class="table-wrap" th:if="${driftRows != null and !driftRows.isEmpty()}">
             <table data-filter data-sticky>

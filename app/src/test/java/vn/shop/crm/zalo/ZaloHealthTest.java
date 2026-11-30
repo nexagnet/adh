@@ -210,6 +210,13 @@ class ZaloHealthTest extends AbstractPostgresTest {
     }
 
     @Test
+    void soChongTrungTuChoiTruocKhiChamZaloKhongTinhVaoTyLeLoi() {
+        msg("OK", null, 2);
+        msg("PERSON_ERROR", "DUPLICATE", 8);
+        assertThat(health.evaluate()).isEmpty();
+    }
+
+    @Test
     void tinCuHon24GioKhongTinh() {
         jdbc.sql("INSERT INTO zalo_msg_log (at, scope, kind, outcome, code) SELECT :at, 'REAL', 'INVITE', 'PERSON_ERROR', 'LOI_NGUOI' FROM generate_series(1, 10)")
                 .param("at", java.time.OffsetDateTime.ofInstant(clock.instant().minus(Duration.ofHours(30)), java.time.ZoneOffset.UTC)).update();

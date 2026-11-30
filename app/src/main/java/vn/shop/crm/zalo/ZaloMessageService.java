@@ -64,6 +64,8 @@ public class ZaloMessageService {
     /** Số lần liền lỗi riêng người (mã lạ) thì dừng, và số lần liền "không tìm thấy" thì dừng để người kiểm tra. */
     static final int MAX_CONSECUTIVE_PERSON_ERRORS = 3;
     static final int MAX_CONSECUTIVE_NOT_FOUND = 5;
+    /** Mã cầu nối trả khi sổ chống trùng của nó đã có tin/lời mời này: chắc chắn chưa chạm Zalo, không phải lỗi của người hay của tài khoản. */
+    static final String LEDGER_DUPLICATE = "DUPLICATE";
 
     public record Limits(int daily, int gapSeconds) {
     }
@@ -806,9 +808,15 @@ public class ZaloMessageService {
                 + " AND outcome = 'DANG_GOI' AND kind <> 'FRIEND')").query(Boolean.class).single();
     }
 
-    /** Lỗi riêng người liên tiếp: nhiều khả năng cấu hình hoặc Zalo đang chặn, đừng đốt hạn mức. Trả lý do dừng, hoặc null. */
+    /**
+     * Lỗi riêng người liên tiếp: nhiều khả năng cấu hình hoặc Zalo đang chặn, đừng đốt hạn mức. Trả lý do dừng, hoặc null.
+     * Bỏ qua các dòng {@code DUPLICATE}: đó là sổ chống trùng của cầu nối từ chối TRƯỚC khi chạm Zalo ("đã gửi cho người này rồi"), không nói gì về
+     * sức khỏe tài khoản. Chúng không được tính vào chuỗi lỗi và cũng không cắt chuỗi lỗi thật (30/11/2026: ba lần gửi lại kết bạn bị DUPLICATE đã
+     * làm ngắt cầu dao oan).
+     */
     private String consecutivePersonErrors() {
-        List<String[]> last = jdbc.sql("SELECT outcome, code FROM zalo_msg_log WHERE " + ZaloAccountContext.sql() + " ORDER BY id DESC LIMIT :n")
+        List<String[]> last = jdbc.sql("SELECT outcome, code FROM zalo_msg_log WHERE " + ZaloAccountContext.sql()
+                        + " AND NOT (outcome = 'PERSON_ERROR' AND code = '" + LEDGER_DUPLICATE + "') ORDER BY id DESC LIMIT :n")
                 .param("n", MAX_CONSECUTIVE_NOT_FOUND)
                 .query((rs, i) -> new String[]{rs.getString("outcome"), rs.getString("code")}).list();
         boolean allPerson = last.stream().allMatch(r -> "PERSON_ERROR".equals(r[0]));

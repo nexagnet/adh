@@ -69,6 +69,25 @@ class ZaloDriftTest extends AbstractPostgresTest {
     }
 
     @Test
+    void cauNoiDaGhiNhoLoiMoiThiKhongXepGuiLaiVaBaoRoLyDo() {
+        long inv = invite("Khách ghi nhớ", "0900000119");
+        observe(inv, "NONE", "friend_request_at + interval '2 hours'");
+        // ADH đã ghi lần gửi thành công: sổ chống trùng của cầu nối chắc chắn cũng đã ghi nên sẽ trả DUPLICATE
+        jdbc.sql("INSERT INTO zalo_msg_log (at, scope, kind, ref_id, outcome, account_id) VALUES (now(), 'REAL', 'FRIEND', :i, 'OK', 1)")
+                .param("i", inv).update();
+
+        assertThat(ZaloAccountContext.call(1, drift::count)).isEqualTo(1); // vẫn hiện ở tab để người xem và bấm Đã xem
+        assertThat(ZaloAccountContext.call(1, drift::rows)).singleElement().satisfies(r -> {
+            assertThat(r.canResend()).isFalse();
+            assertThat(r.advice()).contains("ghi nhớ").contains("DUPLICATE").contains("kết bạn tay");
+        });
+        assertThatThrownBy(() -> drift.resend(inv, "mẹ")).isInstanceOf(ImportException.class)
+                .hasMessageContaining("ghi nhớ");
+        assertThat(jdbc.sql("SELECT friend_request_retry_at IS NULL AND friend_request_outcome = 'SENT' FROM invitation WHERE id = :id")
+                .param("id", inv).query(Boolean.class).single()).isTrue(); // không đổi gì
+    }
+
+    @Test
     void khongHienKhiDocQuaSomHoacTungLaBanHoacKhachDaThanhBan() {
         long soon = invite("Đọc sớm", "0900000112");
         observe(soon, "NONE", "friend_request_at + interval '5 minutes'");
