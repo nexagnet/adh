@@ -899,6 +899,27 @@ class FriendRequestSendTest extends AbstractPostgresTest {
     }
 
     @Test
+    void khachDaBamLinkRoiMoiKetBanLaiVanDuocNhan() {
+        long invitation = inviteOne();
+        jdbc.sql("UPDATE invitation SET status = 'CLICKED' WHERE id = :i").param("i", invitation).update();
+        fake.incoming.add(targetUid(invitation));
+        gap();
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.ACCEPT_DONE);
+        assertThat(acceptOutcome(invitation)).isEqualTo("DONE");
+    }
+
+    @Test
+    void chienDichTamDungHayNgoaiLichKhongChanViecNhanLoiMoiCuaKhach() {
+        long invitation = inviteOne();
+        jdbc.sql("UPDATE invitation_campaign SET end_on = :d WHERE id = :c")
+                .param("d", java.time.LocalDate.of(2026, 11, 1)).param("c", campaign).update();
+        fake.incoming.add(targetUid(invitation));
+        gap();
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.ACCEPT_DONE);
+        assertThat(fake.accepted).containsExactly(targetUid(invitation));
+    }
+
+    @Test
     void khachChuaTungNhanTin1HoacKhongCoLoiMoiDenThiKhongNhan() {
         fake.incoming.add("999");
         gap();

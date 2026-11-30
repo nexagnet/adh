@@ -13,9 +13,7 @@ import vn.shop.crm.zalo.ZaloMessenger.Kind;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tự NHẬN lời mời kết bạn của khách (25/11/2026, chủ dự án duyệt: "làm cả cơ chế chấp nhận lời mời kết bạn của khách"): khách đã nhận Tin 1 từ chính bộ nối mà
@@ -47,10 +45,9 @@ public class ZaloFriendAcceptSender {
     private final SendService sends;
     private final Clock clock;
     private final TestMode testMode;
-    private final CampaignPolicy policy;
 
     public ZaloFriendAcceptSender(JdbcClient jdbc, AppSettings settings, ZaloMessageService messages, ContactService contacts, SendService sends,
-                                  Clock clock, TestMode testMode, CampaignPolicy policy) {
+                                  Clock clock, TestMode testMode) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.messages = messages;
@@ -58,7 +55,6 @@ public class ZaloFriendAcceptSender {
         this.sends = sends;
         this.clock = clock;
         this.testMode = testMode;
-        this.policy = policy;
     }
 
     /** Một nhịp: nhận tối đa MỘT lời mời kết bạn của khách đã nhận Tin 1. */
@@ -74,11 +70,7 @@ public class ZaloFriendAcceptSender {
         if (incoming.isEmpty()) {
             return Step.NOTHING;
         }
-        Map<Long, Boolean> open = new HashMap<>();
         for (Task t : due(incoming)) {
-            if (!open.computeIfAbsent(t.campaignId(), id -> policy.blocker(id).isEmpty())) {
-                continue;
-            }
             if (!contacts.stillEligible(t.customerId())) {
                 close(t);
                 continue;
@@ -101,7 +93,7 @@ public class ZaloFriendAcceptSender {
                         FROM invitation i
                         JOIN customer c ON c.id = i.customer_id
                         JOIN invitation_campaign k ON k.id = i.campaign_id
-                        WHERE i.status = 'SENT' AND i.sent_channel = :ch AND i.zalo_target_uid IN (:uids)
+                        WHERE i.status IN ('SENT', 'CLICKED') AND i.sent_channel = :ch AND i.zalo_target_uid IN (:uids)
                           AND i.friend_accept_at IS NULL AND i.friended_at IS NULL AND i.joined_at IS NULL
                           AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR (k.archived_at IS NOT NULL AND k.auto_stopped_at IS NULL))
                         """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.sent_at, i.id LIMIT 25")
@@ -114,7 +106,7 @@ public class ZaloFriendAcceptSender {
     private Step send(Task t) {
         int claimed = jdbc.sql("""
                         UPDATE invitation SET friend_accept_at = :at, friend_accept_outcome = 'UNKNOWN'
-                        WHERE id = :id AND friend_accept_at IS NULL AND status = 'SENT' AND friended_at IS NULL AND joined_at IS NULL""")
+                        WHERE id = :id AND friend_accept_at IS NULL AND status IN ('SENT', 'CLICKED') AND friended_at IS NULL AND joined_at IS NULL""")
                 .param("id", t.invitationId()).param("at", OffsetDateTime.now(clock)).update();
         if (claimed == 0) {
             return Step.NOTHING;
