@@ -1379,7 +1379,8 @@ export class Bridge {
       return {
         ok: true, complete, pages, selfCount,
         oldestTs: oldest === null ? null : oldest.ts, newestTs: newest,
-        windows: windows.map((w) => ({ id: w.id, found: found.has(w.id) })),
+        // covered: lịch sử đã đọc tới trước giờ bắt đầu của cửa sổ này nên mọi tin tự gửi trong cửa sổ đã được thấy (không cần đọc tới cửa sổ cũ nhất).
+        windows: windows.map((w) => ({ id: w.id, found: found.has(w.id), covered: complete || found.has(w.id) || (oldest !== null && oldest.ts <= w.from) })),
       };
     } catch (e) {
       this.log(isSessionDead(e) ? 'đối chiếu tin đã gửi: phiên có vẻ đã hỏng' : 'đối chiếu tin đã gửi: lỗi');
