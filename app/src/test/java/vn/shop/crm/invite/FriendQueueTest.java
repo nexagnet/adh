@@ -147,6 +147,30 @@ class FriendQueueTest extends AbstractPostgresTest {
         assertThat(jdbc.sql("SELECT count(*) FROM customer").query(Long.class).single()).isEqualTo(4L); // không xóa ai
     }
 
+    @Test
+    void khachDaCoMaNhungChuaVaoHangThemNhomDuocXepHangChiKhiChuaTungCoLuotThemHayLinkTay() throws Exception {
+        for (int n = 1; n <= 4; n++) {
+            sent(n);
+        }
+        jdbc.sql("UPDATE invitation SET status = 'FRIENDED', friended_at = now(), zalo_target_uid = 'U' || id, zalo_uid = 'U' || id WHERE id IN (:a, :b, :c, :d)")
+                .param("a", inv(1)).param("b", inv(2)).param("c", inv(3)).param("d", inv(4)).update();
+        jdbc.sql("UPDATE invitation SET group_link_sent_at = now() WHERE id = :id").param("id", inv(2)).update();   // đã được gửi link tay
+        jdbc.sql("UPDATE invitation SET zalo_add_state = 'WAITING_APPROVAL' WHERE id = :id").param("id", inv(3)).update(); // đã có trạng thái
+        jdbc.sql("UPDATE invitation SET zalo_target_uid = NULL WHERE id = :id").param("id", inv(4)).update();            // mã không phải từ Tin 1
+        String repair = new String(getClass().getClassLoader()
+                .getResourceAsStream("db/migration/V72__khach_ket_ban_vao_hang_them_nhom.sql").readAllBytes(), StandardCharsets.UTF_8);
+        jdbc.sql(repair).update();
+        java.util.function.IntFunction<String> state = n -> jdbc.sql("SELECT zalo_add_state FROM invitation WHERE id = :id")
+                .param("id", inv(n)).query(String.class).optional().orElse(null);
+        assertThat(state.apply(1)).isEqualTo("QUEUED");
+        assertThat(state.apply(2)).isNull();
+        assertThat(state.apply(3)).isEqualTo("WAITING_APPROVAL");
+        assertThat(state.apply(4)).isNull();
+        jdbc.sql(repair).update(); // chạy lại không đổi gì thêm
+        assertThat(state.apply(1)).isEqualTo("QUEUED");
+        assertThat(jdbc.sql("SELECT count(*) FROM customer").query(Long.class).single()).isEqualTo(4L);
+    }
+
     // ---------- R4: giữ chỗ ----------
 
     @Test
