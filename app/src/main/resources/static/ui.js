@@ -91,10 +91,10 @@
                 if (t) { t.scrollIntoView(); }
             }
         };
-        if (!window.adhHashBound) {
-            window.adhHashBound = true;
-            window.addEventListener('hashchange', function () { if (window.adhOnHash) { window.adhOnHash(); } });
-        }
+        // document.open() gỡ bộ nghe của cửa sổ: gắn lại ở mỗi lần dựng trang, gỡ bản cũ trước để không nhân đôi.
+        if (window.adhHashListener) { window.removeEventListener('hashchange', window.adhHashListener); }
+        window.adhHashListener = function () { if (window.adhOnHash) { window.adhOnHash(); } };
+        window.addEventListener('hashchange', window.adhHashListener);
 
         var saved = get('adh.sub:' + pageKey());
         var first = fromHash() || (labels.indexOf(saved) >= 0 ? saved : labels[0]);

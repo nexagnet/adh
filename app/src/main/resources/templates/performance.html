@@ -33,7 +33,7 @@
             <div class="label">Doanh thu đã đối soát (đồng)</div></div>
     </div>
 
-    <section>
+    <section data-sub="Từng chiến dịch">
         <h2>Từng chiến dịch</h2>
         <div class="table-wrap" th:if="${!overview.campaigns.isEmpty()}">
             <table class="compact-m" data-sticky>
@@ -55,7 +55,7 @@
             Chiến dịch có ít hơn <span th:text="${minCell}">5</span> người vào nhóm thì số mua và tiền hiện "-" ở báo cáo xuất.</p>
     </section>
 
-    <section class="panel stack" id="tiktok">
+    <section class="panel stack" id="tiktok" data-sub="So với TikTok">
         <h2>Ưu đãi nhóm có lời hơn bán trên TikTok không?</h2>
         <p class="hint">Hệ thống không có dữ liệu đơn TikTok, nên không đo được doanh thu TikTok thật. Thay vào đó, với đúng những đơn đã bán qua nhóm, hệ thống tính xem
             nếu bán trên TikTok (giá cao hơn <span th:text="${settings.discountPercent}">10</span>%) thì TikTok thu bao nhiêu, rồi so với tiền ưu đãi và tiền ship mình bỏ ra.</p>
@@ -81,7 +81,7 @@
         </div>
     </section>
 
-    <section class="panel stack">
+    <section class="panel stack" data-sub="Mua lại">
         <h2>Khách vào nhóm có mua lại nhiều hơn không?</h2>
         <p class="hint">So khách đã vào nhóm với khách được mời nhưng không vào nhóm: trong <span th:text="${cohortDays}">30</span> ngày sau khi nhận Tin 1, bao nhiêu người có thêm một lần mua giao thành công.
             Chỉ tính người đã nhận Tin 1 từ <span th:text="${cohortDays}">30</span> ngày trở lên. Đây là số tham khảo: người chịu vào nhóm vốn đã thích shop hơn, nên chưa chắc nhóm là nguyên nhân.</p>
@@ -94,7 +94,7 @@
         </table>
     </section>
 
-    <section class="panel stack">
+    <section class="panel stack" data-sub="Giá trị để tính">
         <h2>Giá trị để tính</h2>
         <form th:action="@{/performance/settings}" method="post" class="stack">
             <div class="formrow">

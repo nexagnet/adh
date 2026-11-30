@@ -15,7 +15,7 @@
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
     <div class="notice warn" th:unless="${systemEnabled}">Tính năng dùng chung đang tắt ở cấp hệ thống. Có thể chuẩn bị quyền cho từng tài khoản.</div>
 
-    <section class="notice warn" th:unless="${possibleDuplicates.isEmpty()}">
+    <section class="notice warn" data-sub="Rà trùng" th:unless="${possibleDuplicates.isEmpty()}">
         <h2>Nhóm cần rà trùng</h2>
         <p>Các nhóm dưới đây có cùng tên hoặc link mời. Mở từng bản ghi và đối chiếu trên Zalo trước khi cấp quyền.</p>
         <ul>
@@ -26,7 +26,7 @@
         </ul>
     </section>
 
-    <section class="panel stack">
+    <section class="panel stack" data-sub="Cấp lượt thêm khách">
         <h2>Cấp lượt thêm khách</h2>
         <p><span class="badge" th:classappend="${sharing.sharing and systemEnabled} ? 'ok' : 'warn'"
                  th:text="${sharing.sharing} ? 'Nhóm đang mở dùng chung.' : 'Nhóm đang tắt dùng chung.'">Nhóm đang tắt dùng chung.</span></p>
@@ -36,7 +36,7 @@
         </form>
     </section>
 
-    <section>
+    <section data-sub="Quyền theo tài khoản">
         <h2>Quyền theo tài khoản</h2>
         <p th:if="${sharing.grants.isEmpty()}">Chưa có quyền nào được xác minh.</p>
         <div class="table-wrap" th:unless="${sharing.grants.isEmpty()}">
@@ -68,7 +68,7 @@
         </div>
     </section>
 
-    <section class="panel stack">
+    <section class="panel stack" data-sub="Tham gia qua link">
         <h2>Tham gia nhóm qua link</h2>
         <p>ADH dùng link đã lưu để tài khoản được chọn tham gia nhóm trên Zalo. Quyền thêm khách chỉ được cấp sau khi xác minh.</p>
         <form class="stack" th:if="${group.hasZaloId() and group.hasLink() and !otherAccounts.isEmpty()}"
@@ -108,7 +108,7 @@
         </div>
     </section>
 
-    <details class="more">
+    <details class="more" data-sub="Tham gia qua link">
         <summary>Xác minh tài khoản đã ở trong nhóm</summary>
         <p>Hai tài khoản phải đang ở đúng nhóm và nhìn thấy cùng link mời đang lưu trong Adh. Tài khoản được cấp phải có quyền thêm thành viên.</p>
         <p th:unless="${group.hasZaloId() and group.hasLink()}">Gán mã nhóm gốc và lưu link mời trước khi cấp quyền.</p>

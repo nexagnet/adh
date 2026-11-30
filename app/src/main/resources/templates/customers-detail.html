@@ -33,7 +33,7 @@
             </div>
         </div>
 
-        <section>
+        <section data-sub="Lịch sử gửi Zalo">
             <h2>Lịch sử gửi Zalo</h2>
             <p class="muted" th:if="${zaloDeliveries.isEmpty()}">Chưa ghi nhận lần gửi Zalo nào.</p>
             <div class="table-wrap" th:unless="${zaloDeliveries.isEmpty()}">
@@ -54,7 +54,7 @@
             </div>
         </section>
 
-        <section>
+        <section data-sub="Các lần mua">
             <h2>Các lần mua và vận đơn</h2>
             <div class="table-wrap">
                 <table data-filter>
@@ -84,7 +84,7 @@
                th:text="${noRef == detail.classification.purchases.size() ? 'Các vận đơn đều' : noRef + ' vận đơn'} + ' chưa có mã đơn của shop. Hệ thống không tự gộp theo ngày hay giá.'">Cả hai vận đơn đều chưa có mã đơn của shop. Hệ thống không tự gộp theo ngày hay giá.</p>
         </section>
 
-        <section>
+        <section data-sub="Ghi chú">
             <h2>Ghi chú khách hàng</h2>
             <form th:action="@{/customers/{id}/note(id=${detail.customer.id})}" method="post" class="stack">
                 <textarea aria-label="Ghi chú khách hàng" name="note" rows="3" maxlength="2000" th:text="${note}"
@@ -93,7 +93,7 @@
             </form>
         </section>
 
-        <details class="more" th:if="${!events.isEmpty()}">
+        <details class="more" th:if="${!events.isEmpty()}" data-sub="Nhật ký liên hệ">
             <summary>Nhật ký liên hệ</summary>
             <div class="table-wrap">
                 <table data-filter>

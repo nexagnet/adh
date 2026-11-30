@@ -25,7 +25,7 @@
         <span class="chip" th:if="${stats.erased > 0}">Đã xóa <span class="n" th:text="${stats.erased}">0</span></span>
     </div>
 
-    <form class="panel strong stack" th:if="${stats.candidates > 0}" th:action="@{/contacts/approve-all}" method="post">
+    <form class="panel strong stack" data-sub="Chờ duyệt" th:if="${stats.candidates > 0}" th:action="@{/contacts/approve-all}" method="post">
         <h2>Duyệt <span th:text="${stats.candidates}">0</span> khách đang chờ</h2>
         <label class="check inline-label" style="font-weight:400">
             <input type="checkbox" name="confirm" value="true">
@@ -37,7 +37,7 @@
         </div>
     </form>
 
-    <section>
+    <section data-sub="Đã duyệt">
         <h2>Đã duyệt, đủ điều kiện mời (<span th:text="${page.total}">0</span> khách)</h2>
         <div class="table-wrap">
             <table class="compact-m" data-filter data-sticky>

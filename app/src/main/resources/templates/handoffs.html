@@ -31,7 +31,7 @@
         <a class="chip" href="#v-ai-tu-choi" th:if="${!autoRefusals.isEmpty()}">AI đã ghi từ chối <span class="n" th:text="${autoRefusals.size()}">0</span></a>
     </nav>
 
-    <section class="stack" id="v-nghi-tu-choi" th:if="${!heldRefusals.isEmpty()}" aria-label="Tin khách nhắn riêng cần người thật xem">
+    <section class="stack" id="v-nghi-tu-choi" data-sub="Nghi từ chối" th:attr="data-sub-badge=${heldRefusals.size()}" th:if="${!heldRefusals.isEmpty()}" aria-label="Tin khách nhắn riêng cần người thật xem">
         <h2>Khách nhắn riêng, cần người thật xem</h2>
         <p class="hint">ADH đã tạm dừng mọi tin cho các khách này. Kiểm tra tin nhắn gốc trên Zalo trước khi xác nhận hoặc cho phép gửi tiếp.</p>
         <div class="job" th:each="r : ${heldRefusals}">
@@ -52,7 +52,7 @@
         </div>
     </section>
 
-    <section class="stack" id="v-bao-hanh" th:if="${!warrantyCases.isEmpty()}" aria-label="Bảo hành và khiếu nại">
+    <section class="stack" id="v-bao-hanh" data-sub="Bảo hành, khiếu nại" th:attr="data-sub-badge=${warrantyCases.size()}" th:if="${!warrantyCases.isEmpty()}" aria-label="Bảo hành và khiếu nại">
         <h2>Bảo hành và khiếu nại</h2>
         <p class="hint">AI phân loại, tóm tắt và soạn nháp. ADH không đọc ảnh hay video. Mở Zalo để xem tin gốc và tự trả lời khách.</p>
         <div class="job" th:each="w : ${warrantyCases}">
@@ -82,7 +82,7 @@
         </div>
     </section>
 
-    <section class="stack" id="v-tra-loi" th:if="${!replyHandoffs.isEmpty()}" aria-label="Khách nhắn riêng, cần người thật trả lời">
+    <section class="stack" id="v-tra-loi" data-sub="Cần trả lời" th:attr="data-sub-badge=${replyHandoffs.size()}" th:if="${!replyHandoffs.isEmpty()}" aria-label="Khách nhắn riêng, cần người thật trả lời">
         <h2>Khách nhắn riêng, cần người thật trả lời</h2>
         <p class="hint">Trợ lý AI <strong>không tự trả lời</strong> những tin này (ngoài việc mời vào nhóm và ưu đãi, hoặc chưa đủ chắc). Người thật xem tin, trả lời khách
             trên Zalo thật, rồi bấm "Đã xử lý". Khách nhắn thêm thì tin được ghi tiếp vào cùng việc.</p>
@@ -103,7 +103,7 @@
         </div>
     </section>
 
-    <section class="stack" id="v-quay-lai" th:if="${!comebackTasks.isEmpty()}" aria-label="Khách từng từ chối nhắn lại muốn mua">
+    <section class="stack" id="v-quay-lai" data-sub="Khách quay lại" th:attr="data-sub-badge=${comebackTasks.size()}" th:if="${!comebackTasks.isEmpty()}" aria-label="Khách từng từ chối nhắn lại muốn mua">
         <h2>Khách từng từ chối nay nhắn lại</h2>
         <p class="hint">Khách này trước đó bảo đừng nhắn nữa, nay <strong>tự nhắn tới</strong>. Hệ thống chưa nhắn gì và vẫn giữ cờ "không nhắn nữa". Người thật xem tin trên Zalo rồi chọn.
             Gỡ cờ chỉ đánh dấu "đã gỡ", số điện thoại vẫn giữ nguyên.</p>
@@ -126,7 +126,7 @@
         </div>
     </section>
 
-    <section class="stack" aria-labelledby="group-handoffs-title">
+    <section class="stack" aria-labelledby="group-handoffs-title" data-sub="Việc từ nhóm Zalo" th:attr="data-sub-badge=${openCount > 0} ? ${openCount} : null">
         <h2 id="group-handoffs-title">Việc từ nhóm Zalo</h2>
         <nav class="tabs" aria-label="Lọc việc từ nhóm Zalo">
             <a th:classappend="${!done and !all} ? 'active'" th:attr="aria-current=${!done and !all} ? 'page'" th:href="@{/handoffs}">Cần xử lý (<span th:text="${openCount}">0</span>)</a>
@@ -156,7 +156,7 @@
         </div>
     </section>
 
-    <section class="stack" id="v-da-go" th:if="${!comebackLifted.isEmpty()}" aria-label="Khách quay lại đã được gỡ cờ">
+    <section class="stack" id="v-da-go" data-sub="Đã gỡ cờ" th:if="${!comebackLifted.isEmpty()}" aria-label="Khách quay lại đã được gỡ cờ">
         <h2>Khách quay lại đã gỡ cờ (14 ngày gần đây)</h2>
         <p class="hint">Gỡ nhầm thì bấm Hoàn tác: khách lại bị đánh dấu không nhắn nữa. Khách đã vào nhóm rồi thì hệ thống không đưa ra khỏi nhóm được, mẹ tự mời ra trên Zalo.</p>
         <div class="job" th:each="r : ${comebackLifted}">
@@ -177,7 +177,7 @@
         </div>
     </section>
 
-    <section class="stack" id="v-ai-tu-choi" th:if="${!autoRefusals.isEmpty()}" aria-label="Khách trợ lý AI đã ghi từ chối">
+    <section class="stack" id="v-ai-tu-choi" data-sub="AI đã ghi từ chối" th:if="${!autoRefusals.isEmpty()}" aria-label="Khách trợ lý AI đã ghi từ chối">
         <h2>Trợ lý AI đã ghi khách từ chối (14 ngày gần đây)</h2>
         <p class="hint">AI rất chắc khách từ chối nên đã ghi sổ và không nhắn lại. Nếu ghi nhầm, mẹ bấm Hoàn tác. Hệ thống không giữ nội dung tin của khách.</p>
         <div class="job" th:each="r : ${autoRefusals}">
