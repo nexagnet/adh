@@ -100,8 +100,8 @@ public class CampaignController {
     private Prefill prefill(long proposalId) {
         return proposals.openProposal(proposalId).map(p -> {
             var f = p.fullFilter();
-            String schedule = "từ " + p.startOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " đến "
-                    + p.endOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ", khung giờ " + p.windowFrom() + " đến " + p.windowTo()
+            String schedule = "từ " + p.startOn().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ", khung giờ " + p.windowFrom() + " đến " + p.windowTo()
                     + ", tối đa " + p.dailyCap() + " khách mỗi ngày";
             return new Prefill(p.id(), p.title(), p.title().length() <= 100 ? p.title() : p.title().substring(0, 100), p.area(),
                     Math.min(p.batchSize(), invites.maxCampaign()), proposals.defaultExpiresDays(p),
@@ -281,7 +281,7 @@ public class CampaignController {
                                RedirectAttributes redirect) {
         invites.campaign(id).orElseThrow(() -> new ImportException("Không tìm thấy chiến dịch."));
         var raw = reset ? vn.shop.crm.zalo.CampaignPolicy.Raw.NONE
-                : new vn.shop.crm.zalo.CampaignPolicy.Raw(date(startOn, "Ngày bắt đầu"), date(endOn, "Ngày kết thúc"),
+                : new vn.shop.crm.zalo.CampaignPolicy.Raw(date(startOn, "Ngày bắt đầu"), null,
                 time(windowFrom, "Giờ bắt đầu"), time(windowTo, "Giờ kết thúc"), number(dailyCap, "Hạn mức ngày"),
                 number(gapSeconds, "Khoảng nghỉ"));
         policy.save(id, raw, ContactService.actor());

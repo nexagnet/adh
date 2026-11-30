@@ -240,8 +240,7 @@
                         <td><a th:href="@{/campaigns/{id}(id=${c.id})}" th:text="${c.name}">Đợt 1</a></td>
                         <td><span class="badge" th:if="${c.archived()}">Đã lưu trữ</span>
                             <span class="badge ok" th:if="${!c.archived() and @zaloInviteSender.approved(c.id)}">Đã duyệt</span>
-                            <span class="badge" th:if="${!c.archived() and !@zaloInviteSender.approved(c.id)}">Chưa duyệt</span>
-                            <span class="badge warn" th:if="${c.pastEnd()}" title="Đã quá ngày kết thúc nên hệ thống không gửi nữa. Mở chiến dịch để lưu trữ.">Hết hạn, nên lưu trữ</span></td>
+                            <span class="badge" th:if="${!c.archived() and !@zaloInviteSender.approved(c.id)}">Chưa duyệt</span></td>
                         <td th:text="${c.scopeLabel}">Miền Nam</td>
                         <td th:text="${c.ready}">0</td>
                         <td th:text="${c.sent}">0</td>

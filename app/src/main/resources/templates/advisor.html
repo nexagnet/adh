@@ -63,7 +63,7 @@
                 <span class="badge warn" th:if="${p.multi()}">Mời cả khách mua nhiều lần</span>
                 <span th:text="'Tối đa ' + ${p.batchSize} + ' khách, nhắn tối đa ' + ${p.dailyCap} + ' khách mỗi ngày'">Tối đa 40 khách</span>
             </p>
-            <p th:text="'Từ ' + ${#temporals.format(p.startOn, 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(p.endOn, 'dd/MM/yyyy')} + ', khung giờ ' + ${#temporals.format(p.windowFrom, 'HH:mm')} + ' đến ' + ${#temporals.format(p.windowTo, 'HH:mm')}">Từ 25/11 đến 02/12</p>
+            <p th:text="'Từ ' + ${#temporals.format(p.startOn, 'dd/MM/yyyy')} + ', khung giờ ' + ${#temporals.format(p.windowFrom, 'HH:mm')} + ' đến ' + ${#temporals.format(p.windowTo, 'HH:mm')}">Từ 25/11 đến 02/12</p>
             <th:block th:with="ht=${heats.get(p.id)}"><div class="heat-box" th:if="${ht != null}">
                 <p><strong>Thời tiết:</strong> <span class="badge" th:classappend="${ht.css()}" th:text="${ht.label()}">Đủ nóng</span>
                     <span class="small" th:each="r : ${ht.reasons()}" th:text="${r}">Nhiệt độ cao nhất dự báo trung bình khoảng 33°C.</span></p>

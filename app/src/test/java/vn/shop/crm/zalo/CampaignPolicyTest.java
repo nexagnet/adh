@@ -132,14 +132,12 @@ class CampaignPolicyTest extends AbstractPostgresTest {
     }
 
     @Test
-    void quaNgayKetThucThiKhongGuiNua() {
+    void ngayKetThucKhongConTacDungVaKhongDuocLuu() {
         ready();
         policy.save(campaign, raw(null, TODAY, null, null, null, null), "mẹ");
-        assertThat(sender.step()).isEqualTo(Step.INVITE_SENT);
+        assertThat(policy.load(campaign).endOn()).isNull();
         clock.set(LocalDateTime.of(2026, 11, 23, 10, 0));
-        assertThat(policy.blocker(campaign)).contains(CampaignPolicy.Block.ENDED);
-        assertThat(sender.step()).isEqualTo(Step.NOTHING);
-        assertThat(fake.messages).hasSize(1);
+        assertThat(policy.blocker(campaign)).isEmpty();
     }
 
     @Test
@@ -217,10 +215,6 @@ class CampaignPolicyTest extends AbstractPostgresTest {
         assertThatThrownBy(() -> policy.save(campaign, raw(null, null, LocalTime.of(9, 0), null, null, null), "mẹ")).isInstanceOf(ImportException.class);
         assertThatThrownBy(() -> policy.save(campaign, raw(null, null, LocalTime.of(9, 0), LocalTime.of(9, 30), null, null), "mẹ"))
                 .isInstanceOf(ImportException.class).hasMessageContaining("ít nhất 60 phút");
-        assertThatThrownBy(() -> policy.save(campaign, raw(TODAY.plusDays(2), TODAY.plusDays(1), null, null, null, null), "mẹ"))
-                .isInstanceOf(ImportException.class);
-        assertThatThrownBy(() -> policy.save(campaign, raw(null, TODAY.minusDays(1), null, null, null, null), "mẹ"))
-                .isInstanceOf(ImportException.class);
         assertThatThrownBy(() -> policy.save(9999, raw(null, null, null, null, 1, null), "mẹ")).isInstanceOf(ImportException.class);
         assertThat(policy.load(campaign)).as("không có gì được lưu").isEqualTo(Raw.NONE);
     }
