@@ -27,7 +27,7 @@
 
     <form class="panel strong stack" data-sub="Chờ duyệt" th:if="${stats.candidates > 0}" th:action="@{/contacts/approve-all}" method="post">
         <h2>Duyệt <span th:text="${stats.candidates}">0</span> khách đang chờ</h2>
-        <label class="check inline-label" style="font-weight:400">
+        <label class="check inline-label fw-normal">
             <input type="checkbox" name="confirm" value="true">
             <span th:text="'Tôi xác nhận: ' + ${statement}">Chủ cửa hàng chịu trách nhiệm</span>
         </label>
@@ -52,7 +52,7 @@
                 <tr th:if="${page.items.isEmpty()}"><td colspan="4" class="muted">Chưa có khách nào được duyệt.</td></tr>
             </table>
         </div>
-        <div class="pager" th:if="${page.hasPrevious() or page.hasNext()}" style="margin-top:16px">
+        <div class="pager mt-16" th:if="${page.hasPrevious() or page.hasNext()}">
             <span class="muted">Trang <span th:text="${page.page}">1</span>/<span th:text="${page.totalPages()}">1</span></span>
             <a class="btn secondary" th:if="${page.hasPrevious()}" th:href="@{/contacts(page=${page.page - 1})}">‹ Trước</a>
             <a class="btn secondary" th:if="${page.hasNext()}" th:href="@{/contacts(page=${page.page + 1})}">Sau ›</a>

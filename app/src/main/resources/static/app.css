@@ -852,8 +852,12 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 .subtab-count { min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-size: 14px; line-height: 22px; text-align: center; }
 .subtab[aria-selected=true] .subtab-count { background: #fff; color: var(--primary-dark); }
 @media (max-width: 700px) {
-    .subtabs { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; padding: 0 4px 4px; -webkit-overflow-scrolling: touch; }
-    .subtab { flex: none; white-space: nowrap; }
+    /* Xuống dòng thay vì vuốt ngang: nút thứ ba không bị cắt mất khỏi màn hình. */
+    .subtabs { flex-wrap: wrap; }
+    .subtab { flex: 0 1 auto; }
+    /* Dòng bấm-để-mở đủ cao để chạm bằng ngón tay (khoảng 44px). */
+    details.more > summary, details.notice > summary, .more-slots > summary, .more-hint > summary,
+    .msg-more > summary, .danger-zone summary, .todo .no-reply-list > summary { padding-block: 10px; }
 }
 
 /* Cửa sổ nhỏ báo lỗi (ui.js): nằm trên trang đang làm, không chuyển trang */
@@ -947,3 +951,72 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 .light-box ul { margin: 4px 0 0; padding-left: 18px; }
 .more-hint { margin: 6px 0; }
 .more-hint > summary { cursor: pointer; font-size: 14px; }
+
+/* Tiện ích thay cho thuộc tính style="..." (CSP style-src 'self' chặn style nội tuyến). */
+form.flow { display: inline; margin: 0; }
+.fw-normal { font-weight: 400; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.w-90 { width: 90px; max-width: 100%; }
+.w-100 { width: 100px; max-width: 100%; }
+.w-220 { width: 220px; max-width: 100%; }
+
+/* ===== Trau chuốt chi tiết (không đổi bố cục) =====
+   Chuyển cảnh chỉ trên đúng thuộc tính đổi (không dùng transition: all). */
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+::selection { background: var(--ok-bg); color: var(--primary-dark); }
+
+/* Chữ: tiêu đề cân dòng, đoạn ngắn tránh dòng cuối chỉ một chữ, số đều nhau để không nhảy khi đổi */
+h1, h2, h3, .page-head .titles, summary { text-wrap: balance; }
+p.hint, .sub, .card .label, .notice, td .sub-line, .subtab { text-wrap: pretty; }
+td, th, .badge, .subtab-count, time { font-variant-numeric: tabular-nums; }
+
+/* Chuyển cảnh nhẹ khi rê chuột và khi lấy nét */
+.btn, .linkbtn, .subtab, .nav-body a, .nav-body button, .nav details.nav-more > summary,
+.nav .nav-burger, a.card, input, select, textarea {
+    transition-property: background-color, border-color, color, box-shadow, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+}
+
+/* Nút: nhấn xuống có cảm giác, nút đã khóa thì đứng yên */
+.btn:active:not(:disabled):not([aria-disabled=true]), .subtab:active { transform: scale(.97); }
+.btn:not(.secondary):not(:disabled):not([aria-disabled=true]) { box-shadow: 0 1px 2px rgba(8, 76, 58, .22); }
+.btn.danger:not(.secondary):not(:disabled) { box-shadow: 0 1px 2px rgba(163, 36, 35, .25); }
+.btn.secondary:hover { box-shadow: 0 1px 3px rgba(23, 42, 38, .12); }
+
+/* Thẻ và khung: nền trắng nổi nhẹ khỏi nền trang; thẻ bấm được nhấc lên khi rê chuột */
+.card, .panel { box-shadow: 0 1px 2px rgba(23, 42, 38, .05); }
+a.card:hover { box-shadow: 0 4px 14px rgba(23, 42, 38, .10), 0 1px 2px rgba(23, 42, 38, .06); transform: translateY(-1px); }
+a.card:active { transform: translateY(0); }
+
+/* Ô nhập: lấy nét hiện vòng sáng cùng màu chủ đạo */
+input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+input[type=text]:focus-visible, input[type=password]:focus-visible, input[type=number]:focus-visible,
+input[type=tel]:focus-visible, input[type=search]:focus-visible, input[type=date]:focus-visible,
+select:focus-visible, textarea:focus-visible { outline-offset: 0; box-shadow: 0 0 0 4px rgba(17, 101, 78, .16); }
+
+/* Ảnh đại diện: viền trung tính mảnh để mép ảnh không nhòe vào nền (không áp cho mã QR) */
+img.avatar { outline: 1px solid rgba(0, 0, 0, .1); outline-offset: -1px; }
+
+/* Cửa sổ báo lỗi hiện ra mượt thay vì bật ngay */
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+dialog.err-dialog[open] { animation: dialog-in 180ms ease-out; }
+dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
+
+/* Màn cảm ứng: nút nhỏ và nút chữ cũng đủ cao để chạm (khoảng 44px) */
+@media (pointer: coarse) {
+    .btn.sm, button.btn.sm { min-height: 44px; }
+    .linkbtn { min-height: 44px; }
+}
+
+/* Người dùng chọn giảm chuyển động thì tắt hoạt ảnh và chuyển cảnh. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

@@ -66,12 +66,12 @@
                     <div class="stack">
                     <form class="inline" th:action="@{/groups/{id}/count(id=${g.id})}" method="post">
                         <label class="inline-label">Số khách thật (không tính mẹ và trợ lý AI)
-                            <input type="number" name="actual" min="0" max="1000" th:value="${g.actual}" style="width:100px"></label>
+                            <input type="number" name="actual" min="0" max="1000" th:value="${g.actual}" class="w-100"></label>
                         <button type="submit" class="btn secondary sm">Cập nhật số khách</button>
                     </form>
                     <form class="inline" th:action="@{/groups/{id}/zalo-id(id=${g.id})}" method="post">
                         <label class="inline-label">Mã nhóm trong Zalo (chỉ chữ số, dùng cho bộ nối Zalo tự động; để trống nếu không dùng)
-                            <input type="text" name="zaloGroupId" th:value="${g.zaloGroupId}" maxlength="32" inputmode="numeric" pattern="[0-9]*" style="width:220px"></label>
+                            <input type="text" name="zaloGroupId" th:value="${g.zaloGroupId}" maxlength="32" inputmode="numeric" pattern="[0-9]*" class="w-220"></label>
                         <button type="submit" class="btn secondary sm">Lưu mã nhóm</button>
                         <span class="badge ok" th:if="${g.hasZaloId()}">Có mã: bộ nối có thể thêm khách vào nhóm này</span>
                     </form>
@@ -91,7 +91,7 @@
                             <optgroup label="Vùng"><option th:each="o : ${scopes[1]}" th:value="${o.code}" th:text="${o.label}" th:selected="${o.code == g.scopeCode()}">Vùng Đông Nam Bộ</option></optgroup>
                             <optgroup label="Tỉnh/thành"><option th:each="o : ${scopes[2]}" th:value="${o.code}" th:text="${o.label}" th:selected="${o.code == g.scopeCode()}">Cần Thơ</option></optgroup>
                         </select>
-                        <input type="number" name="target" th:value="${g.target}" min="1" max="500" aria-label="Mục tiêu số khách" style="width:90px">
+                        <input type="number" name="target" th:value="${g.target}" min="1" max="500" aria-label="Mục tiêu số khách" class="w-90">
                         <input type="text" name="note" th:value="${g.note}" placeholder="Ghi chú" maxlength="200" aria-label="Ghi chú">
                         <button type="submit" class="btn sm">Lưu</button>
                     </form>
