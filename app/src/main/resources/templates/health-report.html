@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Báo cáo sức khỏe')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
+    <header class="page-head">
+        <div class="titles">
+            <h1>Báo cáo sức khỏe</h1>
+            <p class="hint">Các con số hay phải hỏi, gom một chỗ để chỉ đọc: kết bạn, vào nhóm, tin gửi mỗi ngày, lỗi theo mã Zalo, nhóm và phó nhóm.
+                Chỉ có số đếm, không có tên hay số điện thoại khách. Không tính khách thuộc số thử và tin chạy thử.</p>
+        </div>
+    </header>
+
+    <section class="panel stack" th:if="${!r.alerts.isEmpty()}">
+        <h2>Cảnh báo đang mở</h2>
+        <ul>
+            <li th:each="a : ${r.alerts}"><strong th:text="${a.severity == 'CRITICAL'} ? 'Khẩn' : 'Lưu ý'">Khẩn</strong>
+                · tài khoản <span th:text="${a.accountId}">1</span> · <span th:text="${a.kind}">MAT_PHIEN</span>
+                <span class="muted small" th:text="'· từ ' + ${#temporals.format(a.openedAt, 'dd/MM HH:mm')}"></span></li>
+        </ul>
+        <p class="muted small"><a th:href="@{/zalo(tab=tinh-trang)}">Xem chi tiết ở trang Zalo tài khoản phụ</a></p>
+    </section>
+
+    <div class="cards c5">
+        <div class="card"><div class="big" th:text="${r.total.invited}">0</div><div class="label">Đã mời (Tin 1), trong đó <span th:text="${r.total.invitedWeek}">0</span> trong 7 ngày</div></div>
+        <div class="card"><div class="big" th:text="${r.total.friended}">0</div>
+            <div class="label">Đã kết bạn<span th:if="${r.total.friendedPercent() != null}" th:text="' (' + ${#numbers.formatDecimal(r.total.friendedPercent(), 1, 'POINT', 1, 'COMMA')} + '% số mời)'"></span></div></div>
+        <div class="card"><div class="big" th:text="${r.total.joined}">0</div>
+            <div class="label">Đã vào nhóm<span th:if="${r.total.joinedPercent() != null}" th:text="' (' + ${#numbers.formatDecimal(r.total.joinedPercent(), 1, 'POINT', 1, 'COMMA')} + '% số mời)'"></span></div></div>
+        <div class="card"><div class="big" th:text="${r.total.tin1Failed}">0</div><div class="label">Lời mời gửi lỗi (cả đời)</div></div>
+        <div class="card"><div class="big" th:text="${r.unknownMessages}">0</div><div class="label">Tin chưa rõ kết quả (không tự gửi lại)</div></div>
+    </div>
+
+    <section>
+        <h2>Từng tài khoản Zalo phụ</h2>
+        <div class="table-wrap" th:if="${!r.byAccount.isEmpty()}">
+            <table class="compact-m">
+                <tr><th>Tài khoản</th><th>Đã mời</th><th>7 ngày qua</th><th>Đã kết bạn</th><th>Đã vào nhóm</th><th>Lời mời kết bạn không rõ</th></tr>
+                <tr th:each="f : ${r.byAccount}">
+                    <td th:text="${f.accountId}">1</td>
+                    <td th:text="${f.invited}">0</td>
+                    <td th:text="${f.invitedWeek}">0</td>
+                    <td><span th:text="${f.friended}">0</span><span class="muted small" th:if="${f.friendedPercent() != null}" th:text="' · ' + ${#numbers.formatDecimal(f.friendedPercent(), 1, 'POINT', 1, 'COMMA')} + '%'"></span></td>
+                    <td><span th:text="${f.joined}">0</span><span class="muted small" th:if="${f.joinedPercent() != null}" th:text="' · ' + ${#numbers.formatDecimal(f.joinedPercent(), 1, 'POINT', 1, 'COMMA')} + '%'"></span></td>
+                    <td th:text="${f.friendRequestUnknown}">0</td>
+                </tr>
+            </table>
+        </div>
+        <p class="muted" th:if="${r.byAccount.isEmpty()}">Chưa có lời mời nào.</p>
+    </section>
+
+    <section>
+        <h2>Tin gửi mỗi ngày (<span th:text="${days}">14</span> ngày, giờ Việt Nam)</h2>
+        <p class="hint">Mỗi ô là "tổng tin / trong đó không thành công". Tin 1 và nhắc: lời mời nhắn đầu. Kết bạn: gửi, nhờ kết bạn lại, thu hồi, nhận lời mời. Khác: trợ lý AI trả lời, tin chào.</p>
+        <div class="table-wrap">
+            <table class="compact-m">
+                <tr><th>Ngày</th><th>Tin 1 và nhắc</th><th>Kết bạn</th><th>Khác</th></tr>
+                <tr th:each="d : ${r.days}">
+                    <td th:text="${#temporals.format(d.day, 'dd/MM')}">29/11</td>
+                    <td th:text="${d.invite.total} + ' / ' + ${d.invite.bad}">0 / 0</td>
+                    <td th:text="${d.friend.total} + ' / ' + ${d.friend.bad}">0 / 0</td>
+                    <td th:text="${d.other.total} + ' / ' + ${d.other.bad}">0 / 0</td>
+                </tr>
+            </table>
+        </div>
+    </section>
+
+    <section>
+        <h2>Lỗi theo mã Zalo (<span th:text="${errorDays}">7</span> ngày qua)</h2>
+        <div class="table-wrap" th:if="${!r.errors.isEmpty()}">
+            <table class="compact-m">
+                <tr><th>Loại tin</th><th>Kết quả</th><th>Mã Zalo</th><th>Số lần</th></tr>
+                <tr th:each="e : ${r.errors}">
+                    <td th:text="${kinds.getOrDefault(e.kind, e.kind)}">Tin 1</td>
+                    <td th:text="${e.outcome}">PERSON_ERROR</td>
+                    <td th:text="${e.code}">Z216</td>
+                    <td th:text="${e.count}">0</td>
+                </tr>
+            </table>
+        </div>
+        <p class="muted" th:if="${r.errors.isEmpty()}">Không có tin lỗi trong thời gian này.</p>
+    </section>
+
+    <section>
+        <h2>Nhóm Zalo</h2>
+        <div class="table-wrap" th:if="${!r.groups.isEmpty()}">
+            <table class="compact-m">
+                <tr><th>Trạng thái</th><th>Số nhóm</th><th>Mục tiêu khách</th><th>Khách thật đã đếm</th></tr>
+                <tr th:each="g : ${r.groups}">
+                    <td th:text="${g.status}">OPEN</td><td th:text="${g.groups}">0</td><td th:text="${g.target}">0</td><td th:text="${g.actual}">0</td>
+                </tr>
+            </table>
+        </div>
+        <p class="muted" th:if="${r.groups.isEmpty()}">Chưa có nhóm nào.</p>
+        <h3>Phó nhóm của nhóm tự tạo (30 ngày qua)</h3>
+        <div class="table-wrap" th:if="${!r.deputies.isEmpty()}">
+            <table class="compact-m">
+                <tr><th>Trạng thái phó nhóm</th><th>Mã Zalo</th><th>Số nhóm</th></tr>
+                <tr th:each="p : ${r.deputies}"><td th:text="${p.state}">OK</td><td th:text="${p.code}">(không có)</td><td th:text="${p.count}">0</td></tr>
+            </table>
+        </div>
+        <p class="muted" th:if="${r.deputies.isEmpty()}">Chưa có nhóm tự tạo nào trong 30 ngày qua.</p>
+    </section>
+</main>
+</body>
+</html>
