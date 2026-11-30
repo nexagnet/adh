@@ -31,8 +31,10 @@ public class CampaignAdvisor {
     }
 
     /** Số token đầu ra tối đa khi bật suy nghĩ sâu (gồm cả token suy nghĩ) và khi không bật. */
-    static final int TOKENS_THINKING = 16000;
+    static final int TOKENS_THINKING = 30000; // 30/11/2026: 16000 bị suy nghĩ ăn hết, JSON trả về cụt giữa chừng
     static final int TOKENS_PLAIN = 2000;
+    /** Giây chờ tối đa khi suy nghĩ sâu: chủ dự án chấp nhận chờ lâu (30/11/2026); kẹp lại bởi HARD_MAX_TIMEOUT_THINKING. */
+    static final int TIMEOUT_THINKING_SEC = 300;
 
     static final String SYSTEM = """
             Bạn là người lập kế hoạch nhắn tin cho một cửa hàng nhỏ ở Việt Nam bán chủ yếu áo điều hòa và phụ kiện áo điều hòa (trong đó có pin). \
@@ -75,7 +77,7 @@ public class CampaignAdvisor {
                            @org.springframework.beans.factory.annotation.Value("${app.ai.advisor-thinking:true}") boolean thinking) {
         this.ai = ai;
         String m = model == null || model.isBlank() ? null : model.strip();
-        this.options = thinking ? new AiClient.Options(TOKENS_THINKING, 120, m, true) : new AiClient.Options(TOKENS_PLAIN, 45, m, false);
+        this.options = thinking ? new AiClient.Options(TOKENS_THINKING, TIMEOUT_THINKING_SEC, m, true) : new AiClient.Options(TOKENS_PLAIN, 45, m, false);
     }
 
     public boolean aiEnabled() {

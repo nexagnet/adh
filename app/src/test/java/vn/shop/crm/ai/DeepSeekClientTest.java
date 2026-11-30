@@ -84,6 +84,12 @@ class DeepSeekClientTest {
     }
 
     @Test
+    void traLoiBiCatVeHetTokenVanTraNoiDungDeNoiGoiTuKiem() {
+        reply = "{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"{\\\"proposals\\\": [\"}}]}";
+        assertThat(client("m").complete("s", "u", true)).isEqualTo("{\"proposals\": [");
+    }
+
+    @Test
     void loiHttpHoacTraLoiLaThanhNgoaiLeKhongLoKhoa() {
         status = 401;
         assertThatThrownBy(() -> client("m").complete("s", "u", false)).isInstanceOf(AiClient.AiUnavailableException.class)

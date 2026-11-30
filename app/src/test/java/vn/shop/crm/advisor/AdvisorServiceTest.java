@@ -114,7 +114,7 @@ class AdvisorServiceTest extends AbstractPostgresTest {
         assertThat(count("invitation")).isZero();
         assertThat(count("zalo_msg_log")).isZero();
         // AI nhận lượt dài hơn thường với suy nghĩ sâu, trong trần cứng
-        assertThat(options.get()).isEqualTo(new AiClient.Options(CampaignAdvisor.TOKENS_THINKING, 120, null, true));
+        assertThat(options.get()).isEqualTo(new AiClient.Options(CampaignAdvisor.TOKENS_THINKING, CampaignAdvisor.TIMEOUT_THINKING_SEC, null, true));
         assertThat(options.get().maxOutputTokens()).isLessThanOrEqualTo(AiClient.Options.HARD_MAX_TOKENS_THINKING);
     }
 
