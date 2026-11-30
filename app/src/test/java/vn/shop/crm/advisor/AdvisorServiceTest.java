@@ -167,7 +167,7 @@ class AdvisorServiceTest extends AbstractPostgresTest {
             assertThat(a.started()).isNotEqualTo(b.started());
             firstId = a.id();
         }
-        jdbc.sql("UPDATE advisor_run SET created_at = now() - interval '6 minutes'").update();
+        jdbc.sql("UPDATE advisor_run SET created_at = now() - interval '11 minutes'").update();
         var retry = s.reserve("admin");
         assertThat(retry.started()).isTrue();
         assertThat(retry.id()).isNotEqualTo(firstId);
