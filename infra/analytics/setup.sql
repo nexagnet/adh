@@ -84,6 +84,8 @@ INSERT INTO analytics_cls (tbl, col, kind) VALUES
     ('campaign_proposal', 'product_group', 'A'),
     ('campaign_proposal', 'filter_json', 'A'),
     ('campaign_proposal', 'hot_temp', 'A'),
+    ('campaign_proposal', 'heat_fit', 'A'),
+    ('campaign_proposal', 'heat_note', 'A'),
     ('campaign_step', 'campaign_id', 'A'),
     ('campaign_step', 'step_no', 'A'),
     ('campaign_step', 'template', 'A'),

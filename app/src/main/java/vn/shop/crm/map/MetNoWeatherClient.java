@@ -91,20 +91,37 @@ public class MetNoWeatherClient implements WeatherClient {
     /** Ngày chỉ có một mốc đo (đầu hoặc cuối chuỗi dự báo) thì bỏ, vì không đủ để nói thấp nhất hay cao nhất. */
     private static final int MIN_POINTS_PER_DAY = 2;
     private static final int MAX_DAYS = 9;
+    /** Mây ban ngày tính từ 9 giờ đến hết 16 giờ (giờ Việt Nam). */
+    private static final int DAY_FROM_HOUR = 9;
+    private static final int DAY_TO_HOUR = 16;
 
     /**
      * Dự báo theo ngày (giờ Việt Nam) cho cả chuỗi MET Norway (khoảng 9 ngày): nhiệt độ thấp nhất/cao nhất từ các mốc đo và tổng mưa. Mưa lấy mốc 1 giờ
      * nếu có, nếu không thì mốc 6 giờ (các mốc 6 giờ cách nhau 6 giờ nên không cộng trùng).
      */
     static java.util.List<Forecast.Day> daily(JsonNode series) {
-        java.util.Map<java.time.LocalDate, double[]> acc = new java.util.TreeMap<>(); // min, max, mưa, số mốc
+        // min, max, mưa, số mốc, độ ẩm lúc nóng nhất (NaN nếu chưa có), tổng mây ban ngày, số mốc mây ban ngày
+        java.util.Map<java.time.LocalDate, double[]> acc = new java.util.TreeMap<>();
         for (JsonNode entry : series) {
             JsonNode temp = entry.path("data").path("instant").path("details").path("air_temperature");
             if (!temp.isNumber()) {
                 continue;
             }
-            java.time.LocalDate day = OffsetDateTime.parse(entry.path("time").asString()).atZoneSameInstant(VN).toLocalDate();
-            double[] a = acc.computeIfAbsent(day, k -> new double[]{Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0, 0});
+            java.time.ZonedDateTime at = OffsetDateTime.parse(entry.path("time").asString()).atZoneSameInstant(VN);
+            java.time.LocalDate day = at.toLocalDate();
+            double[] a = acc.computeIfAbsent(day, k -> new double[]{Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0, 0, Double.NaN, 0, 0});
+            JsonNode details = entry.path("data").path("instant").path("details");
+            JsonNode humidity = details.path("relative_humidity");
+            if (temp.asDouble() > a[1]) {
+                a[4] = humidity.isNumber() ? humidity.asDouble() : Double.NaN;
+            } else if (temp.asDouble() == a[1] && Double.isNaN(a[4]) && humidity.isNumber()) {
+                a[4] = humidity.asDouble();
+            }
+            JsonNode cloud = details.path("cloud_area_fraction");
+            if (cloud.isNumber() && at.getHour() >= DAY_FROM_HOUR && at.getHour() <= DAY_TO_HOUR) {
+                a[5] += cloud.asDouble();
+                a[6]++;
+            }
             a[0] = Math.min(a[0], temp.asDouble());
             a[1] = Math.max(a[1], temp.asDouble());
             JsonNode one = entry.path("data").path("next_1_hours").path("details").path("precipitation_amount");
@@ -119,7 +136,9 @@ public class MetNoWeatherClient implements WeatherClient {
         java.util.List<Forecast.Day> out = new java.util.ArrayList<>();
         for (var e : acc.entrySet()) {
             if (e.getValue()[3] >= MIN_POINTS_PER_DAY && out.size() < MAX_DAYS) {
-                out.add(new Forecast.Day(e.getKey(), round1(e.getValue()[0]), round1(e.getValue()[1]), round1(e.getValue()[2])));
+                double[] v = e.getValue();
+                out.add(new Forecast.Day(e.getKey(), round1(v[0]), round1(v[1]), round1(v[2]),
+                        Double.isNaN(v[4]) ? null : (double) Math.round(v[4]), v[6] == 0 ? null : (double) Math.round(v[5] / v[6])));
             }
         }
         return out;

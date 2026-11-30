@@ -48,7 +48,7 @@ public class ProposalService {
                     List<String> reasons, List<String> risks, double confidence, boolean confidenceCapped, String state,
                     String decidedBy, LocalDateTime decidedAt, String decisionNote, Long campaignId, LocalDateTime createdAt,
                     Integer weekdays, String pickOrder, Integer minDays, Integer maxDays, String productGroup,
-                    vn.shop.crm.contact.CustomerFilter filter, Double hotTemp) {
+                    vn.shop.crm.contact.CustomerFilter filter, String heatFit, String heatNote) {
         public ContactService.Pick pick() {
             return new ContactService.Pick(pickOrder, minDays, maxDays,
                     productGroup == null ? null : vn.shop.crm.contact.ProductGroup.valueOf(productGroup));
@@ -441,7 +441,7 @@ public class ProposalService {
             SELECT p.id, p.run_id, p.title, p.area, p.batch_size, p.start_on, p.end_on, p.window_from, p.window_to, p.daily_cap,
                    p.message_angle, p.reasons::text AS reasons, p.risks::text AS risks, p.confidence, p.confidence_capped, p.state,
                    p.decided_by, p.decided_at, p.decision_note, p.campaign_id, r.created_at,
-                   p.weekdays, p.pick_order, p.min_days, p.max_days, p.product_group, p.filter_json::text AS filter_json, p.hot_temp
+                   p.weekdays, p.pick_order, p.min_days, p.max_days, p.product_group, p.filter_json::text AS filter_json, p.heat_fit, p.heat_note
             FROM campaign_proposal p JOIN advisor_run r ON r.id = p.run_id""";
 
     private Proposal map(ResultSet rs, int n) throws SQLException {
@@ -457,7 +457,7 @@ public class ProposalService {
                 campaignId, local(rs.getObject("created_at", OffsetDateTime.class)),
                 (Integer) rs.getObject("weekdays"), rs.getString("pick_order"), (Integer) rs.getObject("min_days"), (Integer) rs.getObject("max_days"), rs.getString("product_group"),
                 vn.shop.crm.contact.CustomerFilter.fromJson(rs.getString("filter_json")),
-                rs.getBigDecimal("hot_temp") == null ? null : rs.getBigDecimal("hot_temp").doubleValue());
+                rs.getString("heat_fit"), rs.getString("heat_note"));
     }
 
     private Run mapRun(ResultSet rs, int n) throws SQLException {

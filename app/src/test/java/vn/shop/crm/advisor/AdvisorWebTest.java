@@ -242,18 +242,20 @@ class AdvisorWebTest extends AbstractPostgresTest {
     }
 
     @Test
-    void theHienDongThoiTietTheoNhietDoDaLuuVaChuaRoThiGhiRo() throws Exception {
+    void theHienDongThoiTietTheoDiemHopMacDaLuuVaChuaRoThiGhiRo() throws Exception {
         long id = proposal("Nóng đợt 1, miền Nam", "R:NAM", 5, today());
         mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Chưa rõ thời tiết")))
-                .andExpect(content().string(not(containsString("Đủ nóng"))));
-        jdbc.sql("UPDATE campaign_proposal SET hot_temp = 33.4 WHERE id = :id").param("id", id).update();
+                .andExpect(content().string(not(containsString("Rất hợp"))));
+        jdbc.sql("UPDATE campaign_proposal SET heat_fit = 'RAT_HOP', heat_note = 'Rất hợp: nóng cảm nhận khoảng 38°C, độ ẩm khoảng 62%, ít mưa.' WHERE id = :id")
+                .param("id", id).update();
         mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Đủ nóng")))
-                .andExpect(content().string(containsString("khoảng 33°C")));
-        jdbc.sql("UPDATE campaign_proposal SET hot_temp = 22 WHERE id = :id").param("id", id).update();
+                .andExpect(content().string(containsString("Rất hợp")))
+                .andExpect(content().string(containsString("nóng cảm nhận khoảng 38°C")));
+        jdbc.sql("UPDATE campaign_proposal SET heat_fit = 'CHUA_HOP', heat_note = 'Chưa hợp: nóng cảm nhận khoảng 24°C, cần từ 31°C.' WHERE id = :id")
+                .param("id", id).update();
         mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Chưa đủ nóng")));
+                .andExpect(content().string(containsString("Chưa hợp")));
     }
 
     @Test

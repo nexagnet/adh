@@ -18,13 +18,14 @@ import java.util.List;
  * @param maxDays           lần mua gần nhất cách đây nhiều nhất chừng này ngày (null = không giới hạn)
  * @param productGroup      chỉ mời khách đã mua nhóm hàng này (AO_DIEU_HOA, PIN, PHU_KIEN_KHAC), null = mọi nhóm
  * @param filter            bộ lọc khách đầy đủ (cùng khuôn với form của người, PR 4); {@link CustomerFilter#NONE} nếu không có
- * @param hotTemp           nhiệt độ cao nhất dự báo trung bình (°C) của khu vực trong các ngày gửi đã có dự báo; null = chưa rõ thời tiết
+ * @param heatFit           "điểm hợp mặc áo điều hòa" của khu vực trong các ngày gửi: RAT_HOP, HOP hoặc CHUA_HOP (ít khi lưu vì bị loại); null = chưa rõ thời tiết
+ * @param heatNote          một câu giải thích điểm trên (nóng cảm nhận, độ ẩm, mưa); null nếu chưa rõ
  */
 public record AdvisorProposal(String title, String area, int batchSize, LocalDate startOn, LocalDate endOn,
                               LocalTime windowFrom, LocalTime windowTo, int dailyCap, String messageAngle,
                               List<String> reasons, List<String> risks, double confidence, boolean confidenceCapped,
                               Integer weekdays, String pickOrder, Integer minDays, Integer maxDays, String productGroup,
-                              CustomerFilter filter, Double hotTemp) {
+                              CustomerFilter filter, String heatFit, String heatNote) {
 
     public AdvisorProposal {
         filter = filter == null ? CustomerFilter.NONE : filter;
@@ -37,7 +38,7 @@ public record AdvisorProposal(String title, String area, int batchSize, LocalDat
                            Integer weekdays, String pickOrder, Integer minDays, Integer maxDays, String productGroup,
                            CustomerFilter filter) {
         this(title, area, batchSize, startOn, endOn, windowFrom, windowTo, dailyCap, messageAngle, reasons, risks, confidence,
-                confidenceCapped, weekdays, pickOrder, minDays, maxDays, productGroup, filter, null);
+                confidenceCapped, weekdays, pickOrder, minDays, maxDays, productGroup, filter, null, null);
     }
 
 

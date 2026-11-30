@@ -62,14 +62,19 @@ public record AdvisorSnapshot(
     public record Occasion(String name, int inDays) {
     }
 
-    /** Giới hạn gửi hiện hành: đề xuất không được vượt. */
     /**
-     * @param minHotTemp nhiệt độ cao nhất dự báo (°C, trung bình các ngày gửi) tối thiểu để đề xuất: áo điều hòa chỉ bán khi trời nóng,
-     *                   hệ thống tự loại đề xuất nào thấp hơn mức này
+     * Giới hạn gửi hiện hành: đề xuất không được vượt.
+     *
+     * @param heat ngưỡng "điểm hợp mặc áo điều hòa" (nhiệt độ cảm nhận, độ ẩm, mưa lớn): áo điều hòa chỉ bán khi trời nóng, hệ thống tự loại đề xuất
+     *             có điểm Chưa hợp
      */
-    public record Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize, int minHotTemp) {
+    public record Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize, HeatFit.Config heat) {
+        public Limits {
+            heat = heat == null ? HeatFit.Config.DEFAULT : heat;
+        }
+
         public Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize) {
-            this(dailyCustomers, gapSeconds, windowFrom, windowTo, maxCampaignSize, ProposalValidator.DEFAULT_MIN_HOT_TEMP);
+            this(dailyCustomers, gapSeconds, windowFrom, windowTo, maxCampaignSize, HeatFit.Config.DEFAULT);
         }
     }
 
@@ -98,8 +103,22 @@ public record AdvisorSnapshot(
         }
     }
 
-    /** Dự báo một ngày sắp tới, trung bình theo số khách của các tỉnh trong vùng có dự báo ngày đó. {@code rainyPercent}: % khách ở tỉnh có tổng mưa ngày từ 10 mm. */
-    public record OutlookDay(int inDays, double avgMinTemp, double avgMaxTemp, int rainyPercent) {
+    /**
+     * Dự báo một ngày sắp tới, trung bình theo số khách của các tỉnh trong vùng có dự báo ngày đó. {@code rainyPercent}: % khách ở tỉnh có tổng mưa ngày từ 10 mm.
+     * {@code avgFeels}: nhiệt độ cảm nhận (°C) từ nhiệt độ cao nhất và độ ẩm; {@code avgHumidity}: độ ẩm (%) lúc nóng nhất; {@code avgCloud}: mây ban ngày (%);
+     * ba số này là null nếu chưa có độ ẩm hoặc mây. {@code fit}: nhãn "hợp mặc áo điều hòa" của ngày (RAT_HOP, HOP, CHUA_HOP; null = chưa rõ).
+     */
+    public record OutlookDay(int inDays, double avgMinTemp, double avgMaxTemp, int rainyPercent, Double avgFeels, Integer avgHumidity,
+                             Integer avgCloud, String fit) {
+        /** Bản chưa có độ ẩm và mây. */
+        public OutlookDay(int inDays, double avgMinTemp, double avgMaxTemp, int rainyPercent) {
+            this(inDays, avgMinTemp, avgMaxTemp, rainyPercent, null, null, null, null);
+        }
+
+        /** Số liệu để chấm điểm hợp mặc áo điều hòa. */
+        public HeatFit.DayInput heatInput() {
+            return new HeatFit.DayInput(avgFeels, avgHumidity, avgCloud, rainyPercent, avgMaxTemp);
+        }
     }
 
     public record ProvinceInfo(String code, String name, long customers, long eligible, Integer minTemp, Integer maxTemp) {
