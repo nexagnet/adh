@@ -59,31 +59,32 @@ class CampaignArchiveTest extends AbstractPostgresTest {
     }
 
     @Test
-    void luuTruBoDuyetVaTatTuNhanNhungGiuNguyenLoiMoiVaKhach() {
-        int cancelled = archive.archive(id, false, "admin");
-        assertThat(cancelled).isZero();
+    void luuTruBoDuyetVaTatTuNhanTraKhachChuaGuiVeKhoVaGiuLoiMoiDaGui() {
+        int cancelled = archive.archive(id, "admin");
+        assertThat(cancelled).isEqualTo(3);
         assertThat(archive.archived(id)).isTrue();
         assertThat(sender.approved(id)).isFalse();
         assertThat(jdbc.sql("SELECT auto_intake_since IS NULL FROM invitation_campaign WHERE id = :id").param("id", id)
                 .query(Boolean.class).single()).isTrue();
-        assertThat(invitations()).isEqualTo(4);
+        assertThat(invitations()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM customer").query(Long.class).single()).isEqualTo(4);
         // lưu trữ lần hai không làm gì thêm
-        assertThat(archive.archive(id, true, "admin")).isZero();
-        assertThat(invitations()).isEqualTo(4);
+        assertThat(archive.archive(id, "admin")).isZero();
+        assertThat(invitations()).isEqualTo(1);
     }
 
     @Test
-    void coTheHuyLuonLoiMoiChuaGuiNhungGiuLoiMoiDaGui() {
-        assertThat(archive.archive(id, true, "admin")).isEqualTo(3);
-        assertThat(invitations()).isEqualTo(1);
+    void khachChuaGuiQuayVeDanhSachChuaDuocMoiSauKhiLuuTru() {
+        long before = contacts.countEligibleNotInvited((String) null);
+        archive.archive(id, "admin");
+        assertThat(contacts.countEligibleNotInvited((String) null)).isEqualTo(before + 3);
         assertThat(jdbc.sql("SELECT count(*) FROM invitation WHERE campaign_id = :id AND friended_at IS NOT NULL").param("id", id)
                 .query(Long.class).single()).isEqualTo(1);
     }
 
     @Test
     void khongDuyetTuGuiDuocChoChienDichDaLuuTruVaKhoiPhucKhongTuDuyetLai() {
-        archive.archive(id, false, "admin");
+        archive.archive(id, "admin");
         assertThatThrownBy(() -> sender.approveCampaign(id, "admin")).isInstanceOf(ImportException.class)
                 .hasMessageContaining("lưu trữ");
         assertThat(sender.approved(id)).isFalse();
@@ -97,14 +98,14 @@ class CampaignArchiveTest extends AbstractPostgresTest {
 
     @Test
     void khongTimThayChienDichThiBaoLoi() {
-        assertThatThrownBy(() -> archive.archive(9999, false, "admin")).isInstanceOf(ImportException.class);
+        assertThatThrownBy(() -> archive.archive(9999, "admin")).isInstanceOf(ImportException.class);
         assertThatThrownBy(() -> archive.restore(9999, "admin")).isInstanceOf(ImportException.class);
     }
 
     @Test
     void trangDanhSachAnChienDichLuuTruMacDinhVaChoXemKhiBam() throws Exception {
         var owner = user("admin").roles("OWNER");
-        mvc.perform(post("/campaigns/{id}/archive", id).with(owner).with(csrf()).param("cancelUnsent", "true"))
+        mvc.perform(post("/campaigns/{id}/archive", id).with(owner).with(csrf()))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/campaigns/" + id));
         assertThat(archive.archived(id)).isTrue();
         assertThat(invitations()).isEqualTo(1);

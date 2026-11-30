@@ -8,8 +8,9 @@ import vn.shop.crm.zalo.ZaloMessageService;
 
 /**
  * Lưu trữ chiến dịch cũ (25/11/2026, V53). Lưu trữ = "chiến dịch này đã xong hoặc không còn hiệu lực": hệ thống bỏ duyệt tự gửi, tắt tự nhận khách mới
- * và AI đề xuất chiến dịch không còn coi nó là đang chạy (xem {@code AdvisorSnapshotService}). Không xóa chiến dịch, lời mời, khách hay số điện thoại.
- * Tùy chọn hủy các lời mời CHƯA gửi để khách quay về danh sách "chưa được mời" (giống nút "Hủy các lời mời chưa gửi").
+ * và AI đề xuất chiến dịch không còn coi nó là đang chạy (xem {@code AdvisorSnapshotService}). Không xóa chiến dịch, khách hay số điện thoại.
+ * Luôn hủy các lời mời CHƯA gửi (30/11/2026, chủ dự án chốt: chiến dịch chỉ là danh sách khách được nhắn Tin 1) để khách quay về danh sách
+ * "chưa được mời" cho AI và chiến dịch mới đề xuất lại. Lời mời đã gửi giữ nguyên: việc chăm khách chạy theo khách, không theo chiến dịch.
  * Lớp này không gọi Zalo và không gửi tin nào.
  */
 @Service
@@ -25,8 +26,8 @@ public class CampaignArchive {
         this.messages = messages;
     }
 
-    /** @return số lời mời chưa gửi đã hủy (0 nếu không chọn hủy hoặc chiến dịch đã lưu trữ từ trước) */
-    public int archive(long campaignId, boolean cancelUnsent, String by) {
+    /** @return số lời mời chưa gửi đã hủy (0 nếu chiến dịch đã lưu trữ từ trước) */
+    public int archive(long campaignId, String by) {
         if (!exists(campaignId)) {
             throw new ImportException("Không tìm thấy chiến dịch.");
         }
@@ -39,9 +40,7 @@ public class CampaignArchive {
             if (n == 0) {
                 return 0;
             }
-            return cancelUnsent
-                    ? jdbc.sql("DELETE FROM invitation WHERE campaign_id = :id AND status = 'READY'").param("id", campaignId).update()
-                    : 0;
+            return jdbc.sql("DELETE FROM invitation WHERE campaign_id = :id AND status = 'READY'").param("id", campaignId).update();
         });
         messages.audit("LUU_TRU_CHIEN_DICH", campaignId, by);
         return cancelled == null ? 0 : cancelled;
