@@ -278,17 +278,8 @@
         </form>
     </div>
     <div class="panel stack" th:if="${tab == 'nhom'}">
-        <h2>Nhóm Zalo của chiến dịch</h2>
-        <p class="hint">Mặc định theo hệ thống: khách đồng ý kết bạn được tự thêm vào nhóm Zalo cùng khu vực (lỗi riêng người thì khách ở trạng thái lỗi để mẹ xử lý, hệ thống không tự gửi link). Ở đây bạn chỉ có thể làm <strong>chặt hơn</strong>,
-            không nới. Nhóm do hệ thống tự tạo vẫn theo trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>.</p>
-        <form th:action="@{/campaigns/{id}/group-target(id=${campaign.id})}" method="post" class="stack">
-            <label class="check"><input type="checkbox" name="allowCreation" value="true" th:checked="${groupTarget.allowCreation}">
-                Cho phép gom khách của chiến dịch vào nhóm mới do hệ thống tự tạo</label>
-            <div class="actions">
-                <button type="submit" class="btn">Lưu nhóm Zalo</button>
-                <button type="submit" class="btn secondary" name="reset" value="true" th:if="${groupTarget.any()}">Theo hệ thống (xóa cài đặt riêng)</button>
-            </div>
-        </form>
+        <h2>Nhóm Zalo</h2>
+        <p class="hint">Việc thêm khách vào nhóm theo khách, không theo chiến dịch: khách đồng ý kết bạn được tự thêm vào nhóm Zalo cùng khu vực, hoặc vào nhóm mới do hệ thống tự tạo theo cài đặt ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Lỗi riêng người thì khách ở trạng thái lỗi để người thật xử lý, hệ thống không tự gửi link.</p>
     </div>
     <div class="panel stack" th:if="${tab == 'nhom'}">
         <h2>Khách từng từ chối nhưng nhắn lại muốn mua</h2>

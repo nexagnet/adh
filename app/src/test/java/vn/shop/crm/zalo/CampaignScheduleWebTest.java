@@ -47,9 +47,9 @@ class CampaignScheduleWebTest extends AbstractPostgresTest {
         mvc.perform(get("/campaigns/" + id + "?tab=lich").with(user("admin"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Lịch và nhịp riêng của chiến dịch")))
                 .andExpect(content().string(containsString("Điều kiện gửi riêng")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Nhóm Zalo của chiến dịch"))));
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Việc thêm khách vào nhóm theo khách"))));
         mvc.perform(get("/campaigns/" + id + "?tab=nhom").with(user("admin"))).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nhóm Zalo của chiến dịch")))
+                .andExpect(content().string(containsString("Việc thêm khách vào nhóm theo khách")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Điều kiện gửi riêng"))));
         mvc.perform(get("/campaigns/" + id + "?tab=tin").with(user("admin"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Số lần gửi mời")));
