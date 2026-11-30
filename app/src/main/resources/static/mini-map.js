@@ -118,7 +118,7 @@
             t.setAttribute('y', (centers[code][1] + fs / 3).toFixed(1));
             t.setAttribute('text-anchor', 'middle');
             t.setAttribute('class', 'mm-n');
-            t.setAttribute('style', 'font-size:' + fs.toFixed(1) + 'px');
+            t.setAttribute('font-size', fs.toFixed(1)); // thuộc tính SVG, không phải style nội tuyến (CSP cấm)
             t.textContent = String(counts[code].c);
             svg.appendChild(t);
         });
