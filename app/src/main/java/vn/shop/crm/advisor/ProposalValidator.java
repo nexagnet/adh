@@ -31,9 +31,14 @@ final class ProposalValidator {
     static final int MAX_DAYS = 14;
     static final int MAX_START_AHEAD_DAYS = 30;
     static final int MIN_WINDOW_MINUTES = 60;
-    static final int MAX_TITLE = 80;
+    /** Thẻ duyệt phải đọc được trong 30 giây trên điện thoại: tiêu đề ngắn, "vì sao bây giờ" tối đa 3 dòng, rủi ro tối đa 2 dòng. */
+    static final int MAX_TITLE = 60;
     static final int MAX_ANGLE = 200;
-    static final int MAX_LINE = 200;
+    static final int MAX_LINE = 120;
+    static final int MAX_REASONS = 3;
+    static final int MAX_RISKS = 2;
+    /** Khóa chọn khách kiểu cũ (ngoài filter), không nhận ở đề xuất mới. */
+    private static final List<String> LEGACY_PICK_KEYS = List.of("pick_order", "min_days_since_purchase", "max_days_since_purchase", "product_group");
     /** Chưa đủ chừng này tin đã nhắn thì AI chưa có lịch sử để dựa vào: độ tin cậy bị chặn trần. */
     static final int MIN_HISTORY_SENT = 30;
     static final double CAP_NO_HISTORY = 0.6;
@@ -224,10 +229,10 @@ final class ProposalValidator {
         if (angle.length() > MAX_ANGLE) {
             return "message_angle tối đa " + MAX_ANGLE + " ký tự";
         }
-        List<String> reasons = lines(n.get("reasons"), 1, 4);
-        List<String> risks = lines(n.get("risks"), 0, 3);
+        List<String> reasons = lines(n.get("reasons"), 1, MAX_REASONS);
+        List<String> risks = lines(n.get("risks"), 0, MAX_RISKS);
         if (reasons == null || risks == null) {
-            return "reasons cần 1 đến 4 dòng và risks tối đa 3 dòng, mỗi dòng tối đa " + MAX_LINE + " ký tự";
+            return "reasons cần 1 đến " + MAX_REASONS + " dòng và risks tối đa " + MAX_RISKS + " dòng, mỗi dòng tối đa " + MAX_LINE + " ký tự";
         }
         List<String> all = new ArrayList<>(List.of(title, angle));
         all.addAll(reasons);
@@ -262,29 +267,17 @@ final class ProposalValidator {
                         + " ngày gửi = " + (long) cap * sendDays + ")";
             }
         }
+        // Mọi việc chọn KHÁCH chỉ nằm trong MỘT đối tượng filter (cùng khuôn với form tạo chiến dịch của người). Các khóa cũ ngoài filter không còn
+        // được nhận ở đề xuất mới; đề xuất cũ đã lưu vẫn đọc được vì không đi qua đây.
+        for (String legacy : LEGACY_PICK_KEYS) {
+            if (n.has(legacy) && !n.get(legacy).isNull()) {
+                return legacy + " là khóa cũ, không dùng nữa: mọi việc chọn khách đặt trong một đối tượng filter";
+            }
+        }
         String pickOrder = "OLDEST_APPROVED";
-        if (n.has("pick_order") && !n.get("pick_order").isNull()) {
-            if (!n.get("pick_order").isString() || !PICK_ORDERS.contains(n.get("pick_order").asString())) {
-                return "pick_order chỉ nhận OLDEST_APPROVED, NEWEST_PURCHASE hoặc OLDEST_PURCHASE";
-            }
-            pickOrder = n.get("pick_order").asString();
-        }
-        Integer minDays = optionalDays(n, "min_days_since_purchase");
-        Integer maxDays = optionalDays(n, "max_days_since_purchase");
-        if (minDays != null && minDays == -1 || maxDays != null && maxDays == -1) {
-            return "min_days_since_purchase và max_days_since_purchase phải là số nguyên từ 0 đến " + MAX_DAYS_SINCE_PURCHASE + " hoặc null";
-        }
-        if (minDays != null && maxDays != null && maxDays < minDays) {
-            return "max_days_since_purchase không được nhỏ hơn min_days_since_purchase";
-        }
-
+        Integer minDays = null;
+        Integer maxDays = null;
         String productGroup = null;
-        if (n.has("product_group") && !n.get("product_group").isNull()) {
-            if (!n.get("product_group").isString() || !PRODUCT_GROUPS.contains(n.get("product_group").asString())) {
-                return "product_group chỉ nhận AO_DIEU_HOA, PIN, PHU_KIEN_KHAC hoặc null";
-            }
-            productGroup = n.get("product_group").asString();
-        }
 
         CustomerFilter filter = CustomerFilter.NONE;
         if (n.has("filter") && !n.get("filter").isNull()) {
@@ -293,15 +286,6 @@ final class ProposalValidator {
                 return why;
             }
             filter = (CustomerFilter) parsed;
-            if (productGroup != null && !filter.bought().isEmpty()) {
-                return "product_group và filter.bought không dùng cùng lúc (chỉ dùng filter.bought)";
-            }
-            if ((minDays != null || maxDays != null) && (filter.minDays() != null || filter.maxDays() != null)) {
-                return "độ mới của lần mua đặt hai chỗ (min/max_days_since_purchase ngoài và trong filter): chỉ dùng trong filter";
-            }
-            if (!"OLDEST_APPROVED".equals(pickOrder) && !"OLDEST_APPROVED".equals(filter.pickOrder())) {
-                return "pick_order đặt hai chỗ (ngoài và trong filter): chỉ dùng trong filter";
-            }
         }
 
         Double hot = hotTemp(a.get().weather(), today, start, end);

@@ -103,8 +103,8 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Rét đợt 1, miền Nam")))
                 .andExpect(content().string(containsString("Dự báo lạnh ở miền Nam")))
                 .andExpect(content().string(containsString("Chưa có lịch sử phản hồi")))
-                .andExpect(content().string(containsString("55%")))
-                .andExpect(content().string(containsString("Triển khai")))
+                .andExpect(content().string(containsString("Tạo chiến dịch chờ duyệt (chưa gửi gì)")))
+                .andExpect(content().string(not(containsString(">Triển khai<"))))
                 .andExpect(content().string(containsString("Tính năng đang tắt")))
                 .andExpect(content().string(not(containsString("Nhờ AI đề xuất</button>"))))
                 .andExpect(content().string(not(containsString("Exception"))));
@@ -136,7 +136,7 @@ class AdvisorWebTest extends AbstractPostgresTest {
         proposal("Lô lớn", "R:NAM", 20, today());
         mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("AI đề xuất 20 khách nhưng bây giờ chỉ còn 8 khách khớp")))
-                .andExpect(content().string(containsString("triển khai sẽ nhắn")));
+                .andExpect(content().string(containsString("tạo chiến dịch sẽ nhắn")));
     }
 
     @Test
@@ -152,9 +152,13 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Mức chắc:")))
                 .andExpect(content().string(containsString("Thử lần đầu")))
                 .andExpect(content().string(containsString("không phải AI tự chấm")))
-                .andExpect(content().string(containsString("AI tự chấm độ tin cậy: <span>55%</span>")))
+                .andExpect(content().string(not(containsString("AI tự chấm độ tin cậy"))))
                 .andExpect(content().string(not(containsString("Exception"))))
                 .andReturn().getResponse().getContentAsString();
+        // "Vì sao bây giờ" nằm ở đầu thẻ, trước số liệu và nhịp gửi; thẻ đầu mở sẵn
+        assertThat(html.indexOf("Vì sao bây giờ")).isPositive().isLessThan(html.indexOf("Nhịp gửi"));
+        assertThat(html).contains("<details class=\"card-fold\" open=\"open\">");
+        assertThat(html).contains("Sửa tin trong form tạo chiến dịch");
         assertThat(html).doesNotContain("{ten}", "{cua_hang}", "{mien}");
         assertThat(count("invitation_campaign")).isZero();
     }
@@ -200,7 +204,7 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("2 (40%)")))
                 .andExpect(content().string(containsString("1 (20%)")))
                 .andExpect(content().string(containsString("0 (0%)")))
-                .andExpect(content().string(containsString("Mọi khu vực")))
+                .andExpect(content().string(containsString("Mọi chiến dịch, mọi khu vực")))
                 .andExpect(content().string(not(containsString("Exception"))))
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).doesNotContain("Khu vực này mới nhắn 5 khách (dưới 5)");

@@ -888,6 +888,12 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 
 /* Thẻ đề xuất của AI: nhịp gửi, tin sẽ gửi, mức chắc. */
 .send-plan h4 { margin: 4px 0; font-size: 15px; }
+/* Thẻ đề xuất của AI: thẻ đầu mở sẵn, thẻ sau gập thành một dòng tóm tắt (khu vực, số khách khớp, mức chắc). */
+.card-fold > summary.card-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; }
+.card-fold[open] > summary.card-sum { margin-bottom: 8px; }
+.why-now { background: var(--surface-2, #f1f4f1); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.why-now ul { margin: 2px 0 8px; }
+.msg-more > summary { cursor: pointer; font-size: 14px; }
 .send-days { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 6px 0; }
 .send-days li { display: flex; flex-direction: column; align-items: center; min-width: 3.4rem; padding: 4px 6px; border-radius: 6px; font-size: 13px; line-height: 1.3;
     background: var(--neutral-bg); color: var(--muted); }

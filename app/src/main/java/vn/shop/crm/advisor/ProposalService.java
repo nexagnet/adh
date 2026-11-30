@@ -261,8 +261,8 @@ public class ProposalService {
     /** Phễu các lần mời trước của khách thật ở khu vực (null hay rỗng = mọi khu vực). Chỉ đếm, không ghi gì. */
     public History history(String area) {
         StringBuilder sql = new StringBuilder("""
-                SELECT count(*) FILTER (WHERE i.sent_at IS NOT NULL), count(*) FILTER (WHERE i.friended_at IS NOT NULL),
-                       count(*) FILTER (WHERE i.joined_at IS NOT NULL)
+                SELECT count(DISTINCT i.customer_id) FILTER (WHERE i.sent_at IS NOT NULL), count(DISTINCT i.customer_id) FILTER (WHERE i.friended_at IS NOT NULL),
+                       count(DISTINCT i.customer_id) FILTER (WHERE i.joined_at IS NOT NULL)
                 FROM invitation i JOIN customer c ON c.id = i.customer_id
                 WHERE i.sent_at IS NOT NULL AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)""");
         String scope = area == null || area.isBlank() ? null : area.strip();
@@ -283,10 +283,37 @@ public class ProposalService {
         return new History(f[0], f[1], f[2], contacts.optedOutAfterInvite(scope));
     }
 
+    /** Chiến dịch gần nhất ở cùng khu vực đã có khách được nhắn, kèm phễu của riêng chiến dịch đó (chỉ khách thật). */
+    public record LastCampaign(long id, String name, History history) {
+    }
+
+    /** Chiến dịch gần nhất ở khu vực (cùng mã khu vực với đề xuất) đã nhắn ít nhất một khách thật; rỗng nếu chưa có. Chỉ đếm, không ghi gì. */
+    public Optional<LastCampaign> lastCampaign(String area) {
+        if (area == null || area.isBlank()) {
+            return Optional.empty();
+        }
+        return jdbc.sql("""
+                        SELECT k.id, k.name,
+                               count(DISTINCT i.customer_id) FILTER (WHERE i.sent_at IS NOT NULL) AS sent,
+                               count(DISTINCT i.customer_id) FILTER (WHERE i.friended_at IS NOT NULL) AS friended,
+                               count(DISTINCT i.customer_id) FILTER (WHERE i.joined_at IS NOT NULL) AS joined
+                        FROM invitation_campaign k JOIN invitation i ON i.campaign_id = k.id JOIN customer c ON c.id = i.customer_id
+                        WHERE k.geo_scope = :area AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)
+                        GROUP BY k.id, k.name
+                        HAVING count(*) FILTER (WHERE i.sent_at IS NOT NULL) > 0
+                        ORDER BY k.id DESC LIMIT 1""")
+                .param("area", area.strip())
+                .query((rs, n) -> new LastCampaign(rs.getLong("id"), rs.getString("name"),
+                        new History(rs.getLong("sent"), rs.getLong("friended"), rs.getLong("joined"), 0)))
+                .optional().map(c -> new LastCampaign(c.id(), c.name(),
+                        new History(c.history().sent(), c.history().friended(), c.history().joined(),
+                                contacts.optedOutAfterInviteByCampaign().getOrDefault(c.id(), 0L))));
+    }
+
     /** Số khách THẬT (bỏ số thử) đã được nhắn Tin 1 ở một khu vực: cơ sở để biết khu vực đã có số liệu để so sánh chưa. Chỉ đếm. */
     public long sentInArea(String area) {
         StringBuilder sql = new StringBuilder("""
-                SELECT count(*) FROM invitation i JOIN customer c ON c.id = i.customer_id
+                SELECT count(DISTINCT i.customer_id) FROM invitation i JOIN customer c ON c.id = i.customer_id
                 WHERE i.sent_at IS NOT NULL AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)""");
         var spec = GeoArea.parse(area);
         if (GeoArea.UNKNOWN.equals(area)) {
