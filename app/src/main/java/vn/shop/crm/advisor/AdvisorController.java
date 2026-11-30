@@ -33,6 +33,8 @@ class AdvisorController {
     private final CampaignPreview preview;
     private final InviteService invites;
     private final ZaloMessageService messages;
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.min-hot-temp:30}")
+    private int minHotTemp = ProposalValidator.DEFAULT_MIN_HOT_TEMP;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
                       AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview,
@@ -61,6 +63,7 @@ class AdvisorController {
         model.addAttribute("previews", previews);
         model.addAttribute("lights", lights(open, previews));
         model.addAttribute("schedules", schedules(open, previews));
+        model.addAttribute("heats", heats(open));
         model.addAttribute("effectiveCaps", effectiveCaps(open));
         model.addAttribute("histories", histories(open));
         model.addAttribute("historyAll", open.isEmpty() ? null : safeHistory(null));
@@ -142,6 +145,14 @@ class AdvisorController {
         }
     }
 
+    private java.util.Map<Long, ProposalCard.Light> heats(java.util.List<ProposalService.Proposal> open) {
+        java.util.Map<Long, ProposalCard.Light> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            out.put(p.id(), ProposalCard.heat(p.hotTemp(), minHotTemp));
+        }
+        return out;
+    }
+
     private java.util.Map<Long, ProposalCard.Light> lights(java.util.List<ProposalService.Proposal> open,
                                                           java.util.Map<Long, CampaignPreview.Result> previews) {
         java.util.Map<Long, ProposalCard.Light> out = new java.util.HashMap<>();
@@ -149,7 +160,7 @@ class AdvisorController {
             try {
                 var pv = previews.get(p.id());
                 int matched = pv != null && pv.ok() ? (int) Math.min(Integer.MAX_VALUE, pv.matched()) : p.batchSize();
-                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped()));
+                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped(), p.hotTemp(), minHotTemp));
             } catch (RuntimeException e) {
                 // không đếm được lịch sử thì không hiện đèn, các phần còn lại của thẻ vẫn dùng được
             }

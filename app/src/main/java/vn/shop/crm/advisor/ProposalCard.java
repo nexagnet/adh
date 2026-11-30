@@ -70,6 +70,23 @@ public final class ProposalCard {
         return new Schedule(List.copyOf(days), need, allowed, allowed * cap, finish, need <= allowed);
     }
 
+    /**
+     * Dòng thời tiết của thẻ: áo điều hòa chỉ bán khi trời nóng. {@code hotTemp} là nhiệt độ cao nhất dự báo trung bình trong các ngày gửi (null = chưa rõ).
+     */
+    public static Light heat(Double hotTemp, int minHotTemp) {
+        if (hotTemp == null) {
+            return new Light("CHUA_RO", "Chưa rõ thời tiết", "warn",
+                    List.of("Chưa có dự báo cho các ngày gửi, chưa biết trời có đủ nóng (cần từ " + minHotTemp + "°C) hay không."));
+        }
+        long t = Math.round(hotTemp);
+        if (hotTemp < minHotTemp) {
+            return new Light("KHONG_NONG", "Chưa đủ nóng", "bad",
+                    List.of("Nhiệt độ cao nhất dự báo trung bình khoảng " + t + "°C, dưới mức " + minHotTemp + "°C cần để bán áo điều hòa."));
+        }
+        return new Light("NONG", "Đủ nóng", "ok",
+                List.of("Nhiệt độ cao nhất dự báo trung bình khoảng " + t + "°C trong các ngày gửi (cần từ " + minHotTemp + "°C)."));
+    }
+
     static String weekdayLabel(DayOfWeek d) {
         return d == DayOfWeek.SUNDAY ? "CN" : "T" + (d.getValue() + 1);
     }
@@ -77,12 +94,25 @@ public final class ProposalCard {
     /**
      * Mức chắc theo số khách THẬT đã nhắn Tin 1 ở khu vực của đề xuất (bỏ số thử), AI có tự nhận cao hơn số liệu không, và số khách khớp so với lô.
      */
-    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped) {
-        if (sentInArea < MIN_HISTORY) {
-            return new Light("THU", "Thử lần đầu", "info",
-                    List.of("Khu vực này mới nhắn " + sentInArea + " khách (dưới " + MIN_HISTORY + "), chưa đủ số liệu để so sánh; xem như một lần thử."));
+    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, Double hotTemp, int minHotTemp) {
+        List<String> weatherWhy = new ArrayList<>();
+        boolean cold = false;
+        if (hotTemp == null) {
+            weatherWhy.add("Chưa rõ thời tiết ở các ngày gửi nên chưa biết trời có đủ nóng cho áo điều hòa không.");
+        } else if (hotTemp < minHotTemp) {
+            cold = true;
+            weatherWhy.add("Nhiệt độ cao nhất dự báo chỉ khoảng " + Math.round(hotTemp) + "°C, dưới mức " + minHotTemp + "°C: áo điều hòa không hợp lúc này.");
         }
-        List<String> why = new ArrayList<>();
+        if (cold) {
+            return new Light("KHONG_NONG", "Chưa đủ nóng", "bad", List.copyOf(weatherWhy));
+        }
+        if (sentInArea < MIN_HISTORY) {
+            List<String> why = new ArrayList<>();
+            why.add("Khu vực này mới nhắn " + sentInArea + " khách (dưới " + MIN_HISTORY + "), chưa đủ số liệu để so sánh; xem như một lần thử.");
+            why.addAll(weatherWhy);
+            return new Light("THU", "Thử lần đầu", "info", List.copyOf(why));
+        }
+        List<String> why = new ArrayList<>(weatherWhy);
         if (sentInArea < NOISY_HISTORY) {
             why.add("Khu vực này mới nhắn " + sentInArea + " khách (dưới " + NOISY_HISTORY + "), tỉ lệ còn nhiễu.");
         }

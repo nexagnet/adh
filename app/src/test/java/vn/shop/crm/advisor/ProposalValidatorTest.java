@@ -263,6 +263,55 @@ class ProposalValidatorTest {
         assertThat(outside.accepted().getFirst().confidenceCapped()).isTrue();
     }
 
+    private static AdvisorSnapshot withOutlook(double... maxTemps) {
+        var base = snapshot(100, true);
+        var days = new java.util.ArrayList<AdvisorSnapshot.OutlookDay>();
+        for (int i = 0; i < maxTemps.length; i++) {
+            days.add(new AdvisorSnapshot.OutlookDay(i, maxTemps[i] - 8, maxTemps[i], 0));
+        }
+        var a = base.areas().getFirst();
+        var area = new AdvisorSnapshot.Area(a.code(), a.label(), a.region(), a.customers(), a.oneTime(), a.eligible(),
+                a.awaitingApproval(), a.newLast30Days(), a.recency(), a.funnel(),
+                new AdvisorSnapshot.Weather(maxTemps[0] - 8, maxTemps[0], 0, 100, days), a.topProvinces());
+        return new AdvisorSnapshot(base.generatedOn(), base.calendar(), base.limits(), base.overall(), List.of(area, base.areas().get(1)), base.sendSlots());
+    }
+
+    @Test
+    void vungRetBiLoaiBangMaVaVungNongDuocNhanKemNhietDo() {
+        // 23/11 đến 30/11: ngày gửi 25/11 đến 02/12 chỉ có dự báo 25/11 đến 30/11 (in_days 2 đến 7)
+        var cold = ProposalValidator.validate(wrap(one()), withOutlook(20, 21, 20, 21, 22, 21, 20, 21), TODAY);
+        assertThat(cold.accepted()).isEmpty();
+        assertThat(cold.rejected()).singleElement().asString().contains("không đủ nóng").contains("21°C").contains("30°C");
+        var hot = ProposalValidator.validate(wrap(one()), withOutlook(34, 35, 34, 35, 36, 35, 34, 35), TODAY);
+        assertThat(hot.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isCloseTo(34.8, org.assertj.core.data.Offset.offset(0.5)));
+    }
+
+    @Test
+    void chiTinhCacNgayGuiCoDuBaoVaChuaRoThiKhongLoai() {
+        // ngày gửi 25/11 đến 02/12; dự báo chỉ tới 25/11 (in_days 2): đang lạnh ở 2 ngày đầu nhưng nóng đúng ngày gửi
+        var snap = withOutlook(18, 18, 33);
+        var o = ProposalValidator.validate(wrap(one()), snap, TODAY);
+        assertThat(o.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isEqualTo(33.0));
+        // ngày gửi nằm hẳn ngoài vùng có dự báo: chưa rõ (null), không loại nhưng độ tin cậy bị chặn
+        var far = ProposalValidator.validate(wrap(one("start_date", "\"2026-12-10\"", "end_date", "\"2026-12-12\"", "confidence", "0.9")), withOutlook(18, 18, 18), TODAY);
+        assertThat(far.accepted()).singleElement().satisfies(p -> {
+            assertThat(p.hotTemp()).isNull();
+            assertThat(p.confidence()).isLessThanOrEqualTo(ProposalValidator.CAP_BEYOND_FORECAST);
+        });
+        // vùng không có dự báo nào: chưa rõ, không loại
+        var none = ProposalValidator.validate(wrap(one("area", "\"S:DB_SONG_HONG\"", "batch_size", "10")), snapshot(100, true), TODAY);
+        assertThat(none.accepted()).singleElement().satisfies(p -> assertThat(p.hotTemp()).isNull());
+    }
+
+    @Test
+    void nguongNhietDoLayTuGioiHanCuaSoLieu() {
+        var base = withOutlook(29, 29, 29, 29, 29, 29, 29, 29);
+        var hotter = new AdvisorSnapshot(base.generatedOn(), base.calendar(), new AdvisorSnapshot.Limits(10, 120, "08:00", "20:00", 300, 28),
+                base.overall(), base.areas(), base.sendSlots());
+        assertThat(ProposalValidator.validate(wrap(one()), base, TODAY).accepted()).isEmpty();
+        assertThat(ProposalValidator.validate(wrap(one()), hotter, TODAY).accepted()).hasSize(1);
+    }
+
     /** Bản chụp có mục "audience" (cho phép lọc theo đơn đổi và theo tiền thu được tùy cờ). */
     static AdvisorSnapshot withAudience(boolean exchange, boolean settlement) {
         var b = snapshot(0, true);

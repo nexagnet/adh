@@ -50,6 +50,9 @@ public class AdvisorSnapshotService {
     private final JdbcClient jdbc;
     private final ContactService contacts;
     private final WeatherService weather;
+    /** Ngưỡng nhiệt độ cao nhất dự báo để được đề xuất (APP_ADVISOR_MIN_HOT_TEMP, mặc định 30°C). */
+    @org.springframework.beans.factory.annotation.Value("${app.advisor.min-hot-temp:30}")
+    private int minHotTemp = ProposalValidator.DEFAULT_MIN_HOT_TEMP;
     private final ZaloMessageService messages;
     private final ZaloAutoSettings autoSettings;
     private final InviteService invites;
@@ -153,7 +156,7 @@ public class AdvisorSnapshotService {
         ZaloMessageService.Limits msg = messages.limits();
         AdvisorSnapshot.Limits limits = new AdvisorSnapshot.Limits(msg.daily(), msg.gapSeconds(),
                 autoSettings.props().msgWindowStart().toString(), autoSettings.props().msgWindowEnd().toString(),
-                invites.maxCampaign());
+                invites.maxCampaign(), minHotTemp);
 
         List<AdvisorSnapshot.Season> seasons = new ArrayList<>();
         AdvisorCalendar.seasons(today.getMonthValue()).forEach((r, label) -> seasons.add(new AdvisorSnapshot.Season(r.label(), label)));

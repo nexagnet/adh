@@ -63,7 +63,14 @@ public record AdvisorSnapshot(
     }
 
     /** Giới hạn gửi hiện hành: đề xuất không được vượt. */
-    public record Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize) {
+    /**
+     * @param minHotTemp nhiệt độ cao nhất dự báo (°C, trung bình các ngày gửi) tối thiểu để đề xuất: áo điều hòa chỉ bán khi trời nóng,
+     *                   hệ thống tự loại đề xuất nào thấp hơn mức này
+     */
+    public record Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize, int minHotTemp) {
+        public Limits(int dailyCustomers, int gapSeconds, String windowFrom, String windowTo, int maxCampaignSize) {
+            this(dailyCustomers, gapSeconds, windowFrom, windowTo, maxCampaignSize, ProposalValidator.DEFAULT_MIN_HOT_TEMP);
+        }
     }
 
     public record Overall(long customers, long oneTime, long eligible, long awaitingApproval, long unknownRegion,
