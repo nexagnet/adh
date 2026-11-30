@@ -43,13 +43,17 @@
         <h2>Đang chờ bạn quyết định</h2>
         <p class="muted" th:if="${open.isEmpty()}">Chưa có đề xuất nào đang chờ.</p>
         <article class="panel stack" th:each="p : ${open}">
-            <h3 th:text="${p.title}">Rét đợt 1, miền Bắc</h3>
+            <h3 th:text="${p.title}">Nóng đợt 1, miền Bắc</h3>
             <p>
                 <span class="badge info" th:text="${p.areaLabel}">Miền Bắc</span>
                 <span class="badge warn" th:if="${p.multi()}">Mời cả khách mua nhiều lần</span>
                 <span th:text="'Tối đa ' + ${p.batchSize} + ' khách, nhắn tối đa ' + ${p.dailyCap} + ' khách mỗi ngày'">Tối đa 40 khách</span>
             </p>
             <p th:text="'Từ ' + ${#temporals.format(p.startOn, 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(p.endOn, 'dd/MM/yyyy')} + ', khung giờ ' + ${#temporals.format(p.windowFrom, 'HH:mm')} + ' đến ' + ${#temporals.format(p.windowTo, 'HH:mm')}">Từ 25/11 đến 02/12</p>
+            <th:block th:with="ht=${heats.get(p.id)}"><div class="heat-box" th:if="${ht != null}">
+                <p><strong>Thời tiết:</strong> <span class="badge" th:classappend="${ht.css()}" th:text="${ht.label()}">Đủ nóng</span>
+                    <span class="small" th:each="r : ${ht.reasons()}" th:text="${r}">Nhiệt độ cao nhất dự báo trung bình khoảng 33°C.</span></p>
+            </div></th:block>
             <th:block th:with="pv=${previews.get(p.id)}"><div class="reach" th:if="${pv != null}">
                 <p class="notice warn" th:if="${!pv.ok}"><strong>Chưa đếm được số khách</strong> <span th:text="${pv.error}">Lỗi</span></p>
                 <th:block th:if="${pv.ok}">
@@ -250,7 +254,7 @@
             <table>
                 <tr><th>Đề xuất</th><th>Khu vực</th><th>Khách</th><th>Kết quả</th><th>Ghi chú</th></tr>
                 <tr th:each="p : ${decided}">
-                    <td th:text="${p.title}">Rét đợt 1</td>
+                    <td th:text="${p.title}">Nóng đợt 1</td>
                     <td th:text="${p.areaLabel}">Miền Bắc</td>
                     <td th:text="${p.batchSize}">40</td>
                     <td>
@@ -272,7 +276,7 @@
             <table>
                 <tr><th>Đề xuất</th><th>Tin cậy lúc đó</th><th>Đã nhắn</th><th>Kết bạn</th><th>Vào nhóm</th><th>Từ chối</th><th>Mua sau khi vào nhóm</th></tr>
                 <tr th:each="o : ${track.outcomes()}">
-                    <td><a th:href="@{/campaigns/{id}(id=${o.campaignId})}" th:text="${o.title}">Rét đợt 1</a>
+                    <td><a th:href="@{/campaigns/{id}(id=${o.campaignId})}" th:text="${o.title}">Nóng đợt 1</a>
                         <span class="muted small" th:text="'· ' + ${o.areaLabel}"></span></td>
                     <td th:text="${o.confidencePercent} + '%'">55%</td>
                     <td th:text="${o.sent}">20</td>

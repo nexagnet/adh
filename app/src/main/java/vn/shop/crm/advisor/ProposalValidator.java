@@ -38,6 +38,11 @@ final class ProposalValidator {
     static final int MIN_HISTORY_SENT = 30;
     static final double CAP_NO_HISTORY = 0.6;
     static final double CAP_NO_WEATHER = 0.7;
+    /**
+     * Áo điều hòa chỉ bán khi trời nóng: đề xuất mà nhiệt độ cao nhất dự báo trung bình trong các ngày gửi thấp hơn mức này (°C) bị loại bằng mã,
+     * không dựa vào việc AI tự nhớ. Mức thật lấy từ {@code limits.min_hot_temp} của số liệu (APP_ADVISOR_MIN_HOT_TEMP).
+     */
+    static final int DEFAULT_MIN_HOT_TEMP = 30;
     /** Ngày bắt đầu nằm ngoài những ngày đã có dự báo thời tiết thì độ tin cậy bị chặn trần (lý do dựa vào thời tiết không kiểm chứng được). */
     static final double CAP_BEYOND_FORECAST = 0.65;
 
@@ -292,6 +297,13 @@ final class ProposalValidator {
             }
         }
 
+        Double hot = hotTemp(a.get().weather(), today, start, end);
+        int minHot = snap.limits().minHotTemp();
+        if (hot != null && hot < minHot) {
+            return "không đủ nóng: nhiệt độ cao nhất dự báo trung bình trong các ngày gửi là " + Math.round(hot) + "°C, dưới mức " + minHot
+                    + "°C (áo điều hòa chỉ bán khi trời nóng)";
+        }
+
         double confidence = n.get("confidence").asDouble();
         double ceiling = 1.0;
         if (snap.overall().funnel().sent() < MIN_HISTORY_SENT) {
@@ -304,7 +316,31 @@ final class ProposalValidator {
         }
         boolean capped = confidence > ceiling;
         return new AdvisorProposal(title, area, batch, start, end, from, to, cap, angle, reasons, risks,
-                Math.min(confidence, ceiling), capped, weekdays, pickOrder, minDays, maxDays, productGroup, filter);
+                Math.min(confidence, ceiling), capped, weekdays, pickOrder, minDays, maxDays, productGroup, filter, hot);
+    }
+
+    /**
+     * Nhiệt độ cao nhất dự báo trung bình của khu vực trong các ngày gửi {@code start..end} đã có dự báo; null nếu khu vực chưa có dự báo nào hoặc không
+     * ngày gửi nào có dự báo. Dự báo chỉ 48 giờ (không có từng ngày) thì dùng số trung bình đó cho hôm nay và ngày mai.
+     */
+    static Double hotTemp(AdvisorSnapshot.Weather w, LocalDate today, LocalDate start, LocalDate end) {
+        if (w == null) {
+            return null;
+        }
+        List<AdvisorSnapshot.OutlookDay> days = w.outlook().isEmpty()
+                ? List.of(new AdvisorSnapshot.OutlookDay(0, w.avgMinTemp(), w.avgMaxTemp(), w.rainyPercent()),
+                          new AdvisorSnapshot.OutlookDay(1, w.avgMinTemp(), w.avgMaxTemp(), w.rainyPercent()))
+                : w.outlook();
+        double sum = 0;
+        int count = 0;
+        for (AdvisorSnapshot.OutlookDay d : days) {
+            LocalDate date = today.plusDays(d.inDays());
+            if (!date.isBefore(start) && !date.isAfter(end)) {
+                sum += d.avgMaxTemp();
+                count++;
+            }
+        }
+        return count == 0 ? null : sum / count;
     }
 
     /**

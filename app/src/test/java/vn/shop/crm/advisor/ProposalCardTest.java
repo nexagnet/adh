@@ -63,24 +63,41 @@ class ProposalCardTest {
     }
 
     @Test
+    void thoiTietKhongNongHoacChuaRoThiDenKhongXanh() {
+        var cold = ProposalCard.light(50, 40, 40, false, 21.0, 30);
+        assertThat(cold.level()).isEqualTo("KHONG_NONG");
+        assertThat(cold.css()).isEqualTo("bad");
+        var unknown = ProposalCard.light(50, 40, 40, false, null, 30);
+        assertThat(unknown.level()).isEqualTo("CAN_DE_Y");
+        assertThat(unknown.reasons()).anyMatch(r -> r.contains("Chưa rõ thời tiết"));
+        var firstTry = ProposalCard.light(2, 40, 40, false, null, 30);
+        assertThat(firstTry.level()).isEqualTo("THU");
+        assertThat(firstTry.reasons()).anyMatch(r -> r.contains("Chưa rõ thời tiết"));
+        assertThat(ProposalCard.heat(33.4, 30).css()).isEqualTo("ok");
+        assertThat(ProposalCard.heat(33.4, 30).reasons().getFirst()).contains("33°C");
+        assertThat(ProposalCard.heat(null, 30).label()).isEqualTo("Chưa rõ thời tiết");
+        assertThat(ProposalCard.heat(25.0, 30).css()).isEqualTo("bad");
+    }
+
+    @Test
     void mucChacBaBac() {
-        var thu = ProposalCard.light(2, 40, 40, false);
+        var thu = ProposalCard.light(2, 40, 40, false, 33.0, 30);
         assertThat(thu.level()).isEqualTo("THU");
         assertThat(thu.reasons().getFirst()).contains("mới nhắn 2 khách");
 
-        var canYYit = ProposalCard.light(12, 40, 40, false);
+        var canYYit = ProposalCard.light(12, 40, 40, false, 33.0, 30);
         assertThat(canYYit.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYYit.reasons()).anyMatch(r -> r.contains("dưới 20"));
 
-        var canYHaTin = ProposalCard.light(50, 40, 40, true);
+        var canYHaTin = ProposalCard.light(50, 40, 40, true, 33.0, 30);
         assertThat(canYHaTin.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYHaTin.reasons()).anyMatch(r -> r.contains("hạ độ tin cậy"));
 
-        var canYThieuKhach = ProposalCard.light(50, 8, 40, false);
+        var canYThieuKhach = ProposalCard.light(50, 8, 40, false, 33.0, 30);
         assertThat(canYThieuKhach.level()).isEqualTo("CAN_DE_Y");
         assertThat(canYThieuKhach.reasons()).anyMatch(r -> r.contains("chỉ còn 8 khách khớp"));
 
-        var chac = ProposalCard.light(50, 40, 40, false);
+        var chac = ProposalCard.light(50, 40, 40, false, 33.0, 30);
         assertThat(chac.level()).isEqualTo("CHAC");
         assertThat(chac.css()).isEqualTo("ok");
     }

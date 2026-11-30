@@ -237,6 +237,21 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(not(containsString("Khách khớp nằm ở đâu"))));
     }
 
+    @Test
+    void theHienDongThoiTietTheoNhietDoDaLuuVaChuaRoThiGhiRo() throws Exception {
+        long id = proposal("Nóng đợt 1, miền Nam", "R:NAM", 5, today());
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa rõ thời tiết")))
+                .andExpect(content().string(not(containsString("Đủ nóng"))));
+        jdbc.sql("UPDATE campaign_proposal SET hot_temp = 33.4 WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đủ nóng")))
+                .andExpect(content().string(containsString("khoảng 33°C")));
+        jdbc.sql("UPDATE campaign_proposal SET hot_temp = 22 WHERE id = :id").param("id", id).update();
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa đủ nóng")));
+    }
+
     private long proposalsSent() {
         return jdbc.sql("SELECT count(*) FROM invitation WHERE sent_at IS NOT NULL").query(Long.class).single();
     }
