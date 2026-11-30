@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.contact.CampaignPreview;
 import vn.shop.crm.contact.ContactService;
+import vn.shop.crm.invite.InviteService;
 
 /**
  * Trang "Đề xuất của AI" (D21): bấm nhờ AI đề xuất, xem lý do và số liệu đã gửi, duyệt (tạo chiến dịch CHƯA duyệt tự gửi) hoặc bỏ qua.
@@ -29,10 +30,13 @@ class AdvisorController {
     private final AdvisorStore store;
     private final TaskExecutor executor;
     private final CampaignPreview preview;
+    private final InviteService invites;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
-                      AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview) {
+                      AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview,
+                      InviteService invites) {
         this.preview = preview;
+        this.invites = invites;
         this.shop = shop;
         this.advisor = advisor;
         this.proposals = proposals;
@@ -50,7 +54,11 @@ class AdvisorController {
                 .flatMap(proposals::run).ifPresent(detail -> model.addAttribute("job", detail.run()));
         var open = proposals.open();
         model.addAttribute("open", open);
-        model.addAttribute("previews", previews(open));
+        var previews = previews(open);
+        model.addAttribute("previews", previews);
+        model.addAttribute("lights", lights(open, previews));
+        model.addAttribute("schedules", schedules(open, previews));
+        model.addAttribute("messageLines", messageLines(open.isEmpty()));
         model.addAttribute("decided", proposals.decided());
         model.addAttribute("runs", proposals.runs());
         model.addAttribute("track", proposals.track());
@@ -79,6 +87,49 @@ class AdvisorController {
             }
         }
         return out;
+    }
+
+    /** Nhịp gửi theo số khách sẽ nhắn (lấy từ số khớp thật nếu đếm được, không thì theo lô đề xuất). */
+    private java.util.Map<Long, ProposalCard.Schedule> schedules(java.util.List<ProposalService.Proposal> open,
+                                                                java.util.Map<Long, CampaignPreview.Result> previews) {
+        java.util.Map<Long, ProposalCard.Schedule> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            out.put(p.id(), ProposalCard.schedule(p.startOn(), p.endOn(), p.weekdays(), p.dailyCap(), willInvite(p, previews)));
+        }
+        return out;
+    }
+
+    private java.util.Map<Long, ProposalCard.Light> lights(java.util.List<ProposalService.Proposal> open,
+                                                          java.util.Map<Long, CampaignPreview.Result> previews) {
+        java.util.Map<Long, ProposalCard.Light> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            try {
+                var pv = previews.get(p.id());
+                int matched = pv != null && pv.ok() ? (int) Math.min(Integer.MAX_VALUE, pv.matched()) : p.batchSize();
+                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped()));
+            } catch (RuntimeException e) {
+                // không đếm được lịch sử thì không hiện đèn, các phần còn lại của thẻ vẫn dùng được
+            }
+        }
+        return out;
+    }
+
+    private static int willInvite(ProposalService.Proposal p, java.util.Map<Long, CampaignPreview.Result> previews) {
+        var pv = previews.get(p.id());
+        return pv != null && pv.ok() ? (int) Math.min(Integer.MAX_VALUE, pv.willInvite()) : p.batchSize();
+    }
+
+    /** Tin 1 mặc định hiện tại, ghép với tên ví dụ, mỗi dòng là một tin Zalo (đúng cách bộ nối gửi). AI không viết tin này. */
+    private java.util.List<String> messageLines(boolean skip) {
+        if (skip) {
+            return java.util.List.of();
+        }
+        try {
+            return java.util.Arrays.stream(invites.render(invites.defaultTemplate(), "Lan", "[link mời]").split("\\R"))
+                    .map(String::strip).filter(l -> !l.isEmpty()).limit(4).toList();
+        } catch (RuntimeException e) {
+            return java.util.List.of();
+        }
     }
 
     @GetMapping("/advisor/runs/{id}")
