@@ -153,15 +153,18 @@
                 <p class="muted small" th:if="${!hi.enough()}">Khu vực này mới nhắn <span th:text="${hi.sent}">0</span> khách (dưới 5): đây là lần thử đầu, chưa có gì để so.</p>
                 <p class="muted small" th:if="${hi.enough()}">Tỉ lệ theo số khách thật đã nhắn Tin 1 ở khu vực, không tính số thử; dưới 20 khách thì còn nhiễu.</p>
             </div></th:block>
-            <th:block th:with="lg=${lights.get(p.id)}"><div class="light-box" th:if="${lg != null}">
+            <th:block th:with="lg=${lights.get(p.id)}"><div class="light-box" th:if="${lg != null}" th:classappend="${lg.css()}">
                 <p><strong>Mức chắc:</strong> <span class="badge" th:classappend="${lg.css()}" th:text="${lg.label()}">Cần để ý</span>
                     <span class="muted small">(mã tính từ số khách đã nhắn ở khu vực, không phải AI tự chấm)</span></p>
                 <ul class="small"><li th:each="r : ${lg.reasons()}" th:text="${r}">Lý do</li></ul>
             </div></th:block>
-            <p th:if="${!p.messageAngle.isEmpty()}"><strong>Gợi ý hướng nhấn khi soạn tin:</strong> <span th:text="${p.messageAngle}">Nhấn vào thời tiết</span>
-                <span class="muted small">(chỉ để bạn tham khảo; tin gửi khách vẫn là mẫu tin mặc định của cửa hàng)</span></p>
-            <p class="muted small">Bấm Tạo chiến dịch chỉ tạo chiến dịch chờ duyệt, đặt sẵn ngày, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn" (luôn nằm trong giới hạn chung, vượt thì tự hạ xuống). Chưa tin nào được gửi cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch; bạn chỉnh lại được ở đó.
-                <a th:href="@{/advisor/runs/{id}(id=${p.runId})}">Xem số liệu đã gửi cho AI</a></p>
+            <details class="more-hint">
+                <summary>Gợi ý của AI và cách tạo chiến dịch</summary>
+                <p th:if="${!p.messageAngle.isEmpty()}"><strong>Hướng nhấn khi soạn tin:</strong> <span th:text="${p.messageAngle}">Nhấn vào thời tiết</span>
+                    <span class="muted small">(chỉ để tham khảo; tin gửi khách vẫn là mẫu mặc định của cửa hàng)</span></p>
+                <p class="muted small">Bấm Tạo chiến dịch chỉ tạo chiến dịch chờ duyệt, đặt sẵn ngày, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn". Chưa tin nào được gửi cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch.
+                    <a th:href="@{/advisor/runs/{id}(id=${p.runId})}">Xem số liệu đã gửi cho AI</a></p>
+            </details>
             <div class="formrow">
                 <form th:action="@{/advisor/proposals/{id}/approve(id=${p.id})}" method="post">
                     <button type="submit" class="btn">Tạo chiến dịch chờ duyệt (chưa gửi gì)</button>

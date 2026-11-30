@@ -913,5 +913,18 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 .mini-map-svg .mm-p.lv2 { fill: #8db6e6; }
 .mini-map-svg .mm-p.lv3 { fill: #3f7fc9; }
 .mini-map-svg .mm-p.lv4 { fill: #17488c; }
-.mini-map-wrap progress { width: min(8rem, 25vw); accent-color: var(--primary); vertical-align: middle; }
+.mini-map-wrap progress { width: 100%; min-width: 5rem; height: 10px; accent-color: var(--primary); vertical-align: middle; }
+.mini-map-wrap td:last-child { width: 40%; }
+.mini-map-svg .mm-n { fill: #fff; font-weight: 700; paint-order: stroke; stroke: #17488c; stroke-width: 0.6px; pointer-events: none; }
+.mini-map.zoomed { padding: 10px; }
 @media (max-width: 700px) { .mini-map-grid { grid-template-columns: 1fr; } }
+/* Phễu thu hẹp: thanh ngang rộng, đọc được cả khi bảng hẹp (điện thoại). */
+.reach-funnel td:nth-child(3) { width: 38%; min-width: 7rem; }
+.reach-funnel progress { width: 100%; height: 14px; }
+/* Mức chắc: hộp có màu theo mức (xanh chắc, hổ phách cần để ý, đỏ không nóng). */
+.light-box { border-radius: 8px; padding: 10px 12px; margin: 8px 0; background: #fff6e0; border: 1px solid #f0d28a; }
+.light-box.ok { background: #eaf6ee; border-color: #b9dfc5; }
+.light-box.bad { background: #fdeceb; border-color: #f0b9b5; }
+.light-box ul { margin: 4px 0 0; padding-left: 18px; }
+.more-hint { margin: 6px 0; }
+.more-hint > summary { cursor: pointer; font-size: 14px; }
