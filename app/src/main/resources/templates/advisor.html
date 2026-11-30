@@ -42,8 +42,22 @@
     <section>
         <h2>Đang chờ bạn quyết định</h2>
         <p class="muted" th:if="${open.isEmpty()}">Chưa có đề xuất nào đang chờ.</p>
-        <article class="panel stack" th:each="p : ${open}">
-            <h3 th:text="${p.title}">Nóng đợt 1, miền Bắc</h3>
+        <article class="panel stack" th:each="p, pStat : ${open}">
+          <details class="card-fold" th:open="${pStat.first}">
+            <summary class="card-sum">
+                <strong th:text="${p.title}">Nóng đợt 1, miền Bắc</strong>
+                <span class="badge info" th:text="${p.areaLabel}">Miền Bắc</span>
+                <span class="muted small" th:if="${previews.get(p.id) != null and previews.get(p.id).ok}" th:text="${previews.get(p.id).matched} + ' khách khớp'">46 khách khớp</span>
+                <span class="badge" th:if="${lights.get(p.id) != null}" th:classappend="${lights.get(p.id).css()}" th:text="${lights.get(p.id).label()}">Cần để ý</span>
+            </summary>
+            <div class="why-now">
+                <strong>Vì sao bây giờ</strong>
+                <ul><li th:each="r : ${p.reasons}" th:text="${r}">Lý do</li></ul>
+                <th:block th:if="${!p.risks.isEmpty()}">
+                    <strong>Rủi ro và điều chưa chắc</strong>
+                    <ul><li th:each="r : ${p.risks}" th:text="${r}">Rủi ro</li></ul>
+                </th:block>
+            </div>
             <p>
                 <span class="badge info" th:text="${p.areaLabel}">Miền Bắc</span>
                 <span class="badge warn" th:if="${p.multi()}">Mời cả khách mua nhiều lần</span>
@@ -59,8 +73,8 @@
                 <th:block th:if="${pv.ok}">
                     <p class="reach-total">
                         <strong class="reach-n" th:text="${pv.matched}">46</strong> khách đang khớp đề xuất này
-                        <span th:if="${pv.matched > 0}">&rarr; triển khai sẽ nhắn <strong th:text="${pv.willInvite}">40</strong> khách</span>
-                        <span th:if="${pv.matched == 0}">&mdash; hiện chưa còn khách nào, bấm Triển khai sẽ không tạo được chiến dịch.</span>
+                        <span th:if="${pv.matched > 0}">&rarr; tạo chiến dịch sẽ nhắn <strong th:text="${pv.willInvite}">40</strong> khách</span>
+                        <span th:if="${pv.matched == 0}">&mdash; hiện chưa còn khách nào, bấm Tạo chiến dịch sẽ không tạo được.</span>
                     </p>
                     <p class="notice warn" th:if="${pv.matched > 0 and pv.matched < p.batchSize}"
                        th:text="'AI đề xuất ' + ${p.batchSize} + ' khách nhưng bây giờ chỉ còn ' + ${pv.matched} + ' khách khớp, nên chiến dịch sẽ lấy tối đa ' + ${pv.matched} + '.'">Ít hơn đề xuất.</p>
@@ -89,8 +103,13 @@
             </div></th:block>
             <div class="send-plan" th:if="${!messageLines.isEmpty()}">
                 <h4>Tin sẽ gửi (Tin 1 mặc định)</h4>
-                <ul class="msg-lines"><li th:each="l : ${messageLines}" th:text="${l}">Dạ em chào bác Lan…</li></ul>
-                <p class="muted small">Ví dụ với khách tên Lan; mỗi dòng là một tin Zalo. AI không viết tin này, chỉ gợi ý hướng nhấn bên dưới. Sửa mẫu tin ở trang chiến dịch sau khi tạo.</p>
+                <ul class="msg-lines"><li th:text="${messageLines.get(0)}">Dạ em chào bác Lan…</li></ul>
+                <details class="msg-more" th:if="${messageLines.size() > 1}">
+                    <summary>Xem đủ (<span th:text="${messageLines.size()}">3</span> tin liền nhau)</summary>
+                    <ul class="msg-lines"><li th:each="l, ls : ${messageLines}" th:if="${!ls.first}" th:text="${l}">Dòng tiếp theo</li></ul>
+                </details>
+                <p class="muted small">Ví dụ với khách tên Lan; mỗi dòng là một tin Zalo. AI không viết tin này, chỉ gợi ý hướng nhấn bên dưới.
+                    <a th:href="@{/campaigns(tab='moi',proposal=${p.id})}">Sửa tin trong form tạo chiến dịch</a>.</p>
             </div>
             <p class="small" th:if="${p.weekdaysLabel() != null}" th:text="'Chỉ gửi vào: ' + ${p.weekdaysLabel()}">Chỉ gửi vào: Thứ Hai</p>
             <p class="small" th:if="${p.customPick()}" th:text="${p.pickLabel()}">Lấy khách mua gần đây nhất trước</p>
@@ -104,8 +123,16 @@
                     <table class="history">
                         <thead><tr><th scope="col"></th><th scope="col">Đã nhắn</th><th scope="col">Kết bạn</th><th scope="col">Vào nhóm</th><th scope="col">Từ chối</th></tr></thead>
                         <tbody>
+                        <th:block th:with="lc=${lastCampaigns.get(p.id)}"><tr th:if="${lc != null}">
+                            <td>Chiến dịch gần nhất ở khu vực: <span th:text="${lc.name}">Rét đợt 1</span></td>
+                            <td th:text="${lc.history.sent}">20</td>
+                            <td th:if="${lc.history.enough()}" th:text="${lc.history.friended} + ' (' + ${#numbers.formatDecimal(lc.history.friendedPercent(), 1, 0)} + '%)'">8 (40%)</td>
+                            <td th:if="${lc.history.enough()}" th:text="${lc.history.joined} + ' (' + ${#numbers.formatDecimal(lc.history.joinedPercent(), 1, 0)} + '%)'">5 (25%)</td>
+                            <td th:if="${lc.history.enough()}" th:text="${lc.history.optedOut} + ' (' + ${#numbers.formatDecimal(lc.history.refusalPercent(), 1, 0)} + '%)'">1 (5%)</td>
+                            <td th:unless="${lc.history.enough()}" colspan="3" class="muted">Chưa đủ số liệu</td>
+                        </tr></th:block>
                         <tr>
-                            <td>Khách <span th:text="${p.areaLabel}">Miền Nam</span> đã được mời</td>
+                            <td>Mọi chiến dịch ở <span th:text="${p.areaLabel}">Miền Nam</span></td>
                             <td th:text="${hi.sent}">20</td>
                             <td th:if="${hi.enough()}" th:text="${hi.friended} + ' (' + ${#numbers.formatDecimal(hi.friendedPercent(), 1, 0)} + '%)'">8 (40%)</td>
                             <td th:if="${hi.enough()}" th:text="${hi.joined} + ' (' + ${#numbers.formatDecimal(hi.joinedPercent(), 1, 0)} + '%)'">5 (25%)</td>
@@ -113,7 +140,7 @@
                             <td th:unless="${hi.enough()}" colspan="3" class="muted">Chưa đủ số liệu</td>
                         </tr>
                         <tr th:if="${historyAll != null}">
-                            <td>Mọi khu vực</td>
+                            <td>Mọi chiến dịch, mọi khu vực</td>
                             <td th:text="${historyAll.sent}">96</td>
                             <td th:if="${historyAll.enough()}" th:text="${historyAll.friended} + ' (' + ${#numbers.formatDecimal(historyAll.friendedPercent(), 1, 0)} + '%)'">29 (30%)</td>
                             <td th:if="${historyAll.enough()}" th:text="${historyAll.joined} + ' (' + ${#numbers.formatDecimal(historyAll.joinedPercent(), 1, 0)} + '%)'">17 (18%)</td>
@@ -131,25 +158,13 @@
                     <span class="muted small">(mã tính từ số khách đã nhắn ở khu vực, không phải AI tự chấm)</span></p>
                 <ul class="small"><li th:each="r : ${lg.reasons()}" th:text="${r}">Lý do</li></ul>
             </div></th:block>
-            <p class="muted small">
-                AI tự chấm độ tin cậy: <span th:text="${p.confidencePercent()} + '%'">50%</span>
-                <span th:if="${p.confidenceCapped}">(AI tự nhận cao hơn, hệ thống đã hạ xuống vì chưa đủ số liệu)</span>
-            </p>
-            <div>
-                <strong>Vì sao bây giờ</strong>
-                <ul><li th:each="r : ${p.reasons}" th:text="${r}">Lý do</li></ul>
-            </div>
-            <div th:if="${!p.risks.isEmpty()}">
-                <strong>Rủi ro và điều chưa chắc</strong>
-                <ul><li th:each="r : ${p.risks}" th:text="${r}">Rủi ro</li></ul>
-            </div>
             <p th:if="${!p.messageAngle.isEmpty()}"><strong>Gợi ý hướng nhấn khi soạn tin:</strong> <span th:text="${p.messageAngle}">Nhấn vào thời tiết</span>
                 <span class="muted small">(chỉ để bạn tham khảo; tin gửi khách vẫn là mẫu tin mặc định của cửa hàng)</span></p>
-            <p class="muted small">Bấm Triển khai chỉ tạo chiến dịch chờ duyệt, đặt sẵn ngày, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn" (luôn nằm trong giới hạn chung, vượt thì tự hạ xuống). Chưa tin nào được gửi cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch; bạn chỉnh lại được ở đó.
+            <p class="muted small">Bấm Tạo chiến dịch chỉ tạo chiến dịch chờ duyệt, đặt sẵn ngày, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn" (luôn nằm trong giới hạn chung, vượt thì tự hạ xuống). Chưa tin nào được gửi cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch; bạn chỉnh lại được ở đó.
                 <a th:href="@{/advisor/runs/{id}(id=${p.runId})}">Xem số liệu đã gửi cho AI</a></p>
             <div class="formrow">
                 <form th:action="@{/advisor/proposals/{id}/approve(id=${p.id})}" method="post">
-                    <button type="submit" class="btn">Triển khai</button>
+                    <button type="submit" class="btn">Tạo chiến dịch chờ duyệt (chưa gửi gì)</button>
                 </form>
                 <a class="btn secondary" th:href="@{/campaigns(tab='moi',proposal=${p.id})}">Sửa trong form</a>
                 <form th:action="@{/advisor/proposals/{id}/reject(id=${p.id})}" method="post" class="formrow">
@@ -158,6 +173,7 @@
                     <button type="submit" class="btn secondary">Bỏ qua</button>
                 </form>
             </div>
+          </details>
         </article>
     </section>
 

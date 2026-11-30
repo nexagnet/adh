@@ -125,7 +125,7 @@ class ProposalValidatorTest {
         rejected(one("message_angle", "\"Tặng quà cho khách\""), "chữ không được dùng");
         rejected(one("title", "\"Đảm bảo bán chạy\""), "chữ không được dùng");
         rejected(one("risks", "[\"x\\u0007y\"]"), "ký tự điều khiển");
-        rejected(one("reasons", "[]"), "reasons cần 1 đến 4");
+        rejected(one("reasons", "[]"), "reasons cần 1 đến 3");
         rejected(one("title", "\"\""), "title");
     }
 
@@ -200,14 +200,10 @@ class ProposalValidatorTest {
 
     @Test
     void nhungNumTuyChonDuocNhanVaDoiRaDungGiaTri() {
-        var o = check(wrap(one("weekdays", "[1,2,3,4,5]", "pick_order", "\"NEWEST_PURCHASE\"",
-                "min_days_since_purchase", "0", "max_days_since_purchase", "90")));
+        var o = check(wrap(one("weekdays", "[1,2,3,4,5]")));
         assertThat(o.accepted()).hasSize(1);
         var p = o.accepted().getFirst();
         assertThat(p.weekdays()).isEqualTo(31);
-        assertThat(p.pickOrder()).isEqualTo("NEWEST_PURCHASE");
-        assertThat(p.minDays()).isZero();
-        assertThat(p.maxDays()).isEqualTo(90);
         // không khai thì mặc định hệ thống; đủ 7 ngày thì là mọi ngày (null)
         var d = check(wrap(one())).accepted().getFirst();
         assertThat(d.weekdays()).isNull();
@@ -222,10 +218,6 @@ class ProposalValidatorTest {
         rejected(one("weekdays", "[8]"), "weekdays");
         rejected(one("weekdays", "[]"), "weekdays");
         rejected(one("weekdays", "\"1\""), "weekdays");
-        rejected(one("pick_order", "\"RANDOM\""), "pick_order");
-        rejected(one("min_days_since_purchase", "-5"), "số nguyên từ 0");
-        rejected(one("max_days_since_purchase", "99999"), "số nguyên từ 0");
-        rejected(one("min_days_since_purchase", "100", "max_days_since_purchase", "30"), "không được nhỏ hơn");
         rejected(one("khoa_la", "1"), "sai khuôn");
         // hai ngày được chọn (thứ Tư 26/11 chỉ có 1 ngày trong 25 đến 26/11): batch phải theo số ngày gửi thật
         rejected(one("end_date", "\"2026-11-26\"", "weekdays", "[3]", "batch_size", "15"), "ngày gửi");
@@ -234,13 +226,29 @@ class ProposalValidatorTest {
     }
 
     @Test
-    void nhomHangDeXuatChiNhanBaGiaTriHopLe() {
-        assertThat(check(wrap(one("product_group", "\"PIN\""))).accepted().getFirst().productGroup()).isEqualTo("PIN");
-        assertThat(check(wrap(one("product_group", "null"))).accepted().getFirst().productGroup()).isNull();
-        assertThat(check(wrap(one())).accepted().getFirst().productGroup()).isNull();
-        rejected(one("product_group", "\"CHUA_RO\""), "product_group");
-        rejected(one("product_group", "\"ao\""), "product_group");
-        rejected(one("product_group", "1"), "product_group");
+    void khoaChonKhachKieuCuNgoaiBoLocBiTuChoiConNullThiBoQua() {
+        // mọi việc chọn khách chỉ nằm trong MỘT đối tượng filter; khóa cũ ngoài filter không còn được nhận ở đề xuất mới
+        rejected(one("product_group", "\"PIN\""), "khóa cũ");
+        rejected(one("pick_order", "\"NEWEST_PURCHASE\""), "khóa cũ");
+        rejected(one("min_days_since_purchase", "0"), "khóa cũ");
+        rejected(one("max_days_since_purchase", "90"), "khóa cũ");
+        var withNulls = check(wrap(one("product_group", "null", "pick_order", "null", "min_days_since_purchase", "null", "max_days_since_purchase", "null")));
+        assertThat(withNulls.accepted()).singleElement().satisfies(p -> {
+            assertThat(p.productGroup()).isNull();
+            assertThat(p.pickOrder()).isEqualTo("OLDEST_APPROVED");
+            assertThat(p.minDays()).isNull();
+        });
+    }
+
+    @Test
+    void theDuyetNganTieuDeToiDa60LyDoToiDa3DongRuiRoToiDa2Dong() {
+        rejected(one("title", "\"" + "a".repeat(61) + "\""), "title");
+        assertThat(check(wrap(one("title", "\"" + "a".repeat(60) + "\""))).accepted()).hasSize(1);
+        rejected(one("reasons", "[\"một\",\"hai\",\"ba\",\"bốn\"]"), "reasons cần 1 đến 3");
+        assertThat(check(wrap(one("reasons", "[\"một\",\"hai\",\"ba\"]"))).accepted()).hasSize(1);
+        rejected(one("risks", "[\"một\",\"hai\",\"ba\"]"), "risks tối đa 2");
+        assertThat(check(wrap(one("risks", "[\"một\",\"hai\"]"))).accepted()).hasSize(1);
+        rejected(one("reasons", "[\"" + "a".repeat(ProposalValidator.MAX_LINE + 1) + "\"]"), "mỗi dòng tối đa");
     }
 
     @Test
@@ -279,9 +287,9 @@ class ProposalValidatorTest {
         rejected(one("filter", "{\"pick_order\":\"RANDOM\"}"), "pick_order");
         rejected(one("filter", "{\"min_days_since_purchase\":30,\"max_days_since_purchase\":10}"), "max_days_since_purchase");
         rejected(one("filter", "{\"max_days_since_purchase\":-1}"), "số nguyên");
-        // đặt cùng một việc ở hai chỗ (khóa cũ ngoài filter và trong filter) thì bỏ, không đoán chỗ nào đúng
-        rejected(one("min_days_since_purchase", "0", "filter", "{\"min_days_since_purchase\":5}"), "hai chỗ");
-        rejected(one("pick_order", "\"NEWEST_PURCHASE\"", "filter", "{\"pick_order\":\"OLDEST_PURCHASE\"}"), "hai chỗ");
+        // đặt thêm khóa cũ ngoài filter thì bỏ cả đề xuất, không đoán chỗ nào đúng
+        rejected(one("min_days_since_purchase", "0", "filter", "{\"min_days_since_purchase\":5}"), "khóa cũ");
+        rejected(one("pick_order", "\"NEWEST_PURCHASE\"", "filter", "{\"pick_order\":\"OLDEST_PURCHASE\"}"), "khóa cũ");
     }
 
     @Test

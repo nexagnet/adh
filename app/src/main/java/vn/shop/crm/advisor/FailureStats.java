@@ -97,6 +97,23 @@ public class FailureStats {
         return out;
     }
 
+    /**
+     * Tỉ lệ nhắn lỗi của một khu vực để thẻ duyệt tính mức chắc: {@code failed} là số khách không nhắn được (không có Zalo hoặc không cho tìm bằng số,
+     * Zalo từ chối gửi, lỗi khác); chặn người lạ không tính vì hệ thống chuyển sang kết bạn rồi gửi lại.
+     */
+    public record AreaRate(long tried, long failed) {
+        public double percent() {
+            return tried == 0 ? 0 : 100.0 * failed / tried;
+        }
+    }
+
+    /** Tỉ lệ lỗi theo khu vực của {@link AdvisorSnapshot.Area#code()}; chỉ khách thật. Chỉ đếm. */
+    public Map<String, AreaRate> rateByArea() {
+        Map<String, AreaRate> out = new LinkedHashMap<>();
+        byArea().forEach((code, a) -> out.put(code, new AreaRate(a.n[0], a.n[1] + a.n[4] + a.n[5])));
+        return out;
+    }
+
     /** Theo chiến dịch (mã chiến dịch -> số đếm); chỉ dùng cho chiến dịch đã nhắn đủ khách. */
     public Map<Long, AdvisorSnapshot.Failures> byCampaign() {
         Map<Long, AdvisorSnapshot.Failures> out = new HashMap<>();

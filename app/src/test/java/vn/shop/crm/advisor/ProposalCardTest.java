@@ -101,4 +101,18 @@ class ProposalCardTest {
         assertThat(chac.level()).isEqualTo("CHAC");
         assertThat(chac.css()).isEqualTo("ok");
     }
+
+    @Test
+    void tiLeNhanLoiCaoHaXuongCanDeY() {
+        // 50 khách đã nhắn, 20 không nhắn được (40%): đèn từ Chắc xuống Cần để ý kèm lý do
+        var high = ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(50, 20));
+        assertThat(high.level()).isEqualTo("CAN_DE_Y");
+        assertThat(high.reasons()).anyMatch(r -> r.contains("40%") && r.contains("không nhận được tin"));
+        // dưới 30% thì vẫn Chắc
+        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(50, 10)).level()).isEqualTo("CHAC");
+        // dưới 10 khách đã thử thì tỉ lệ còn nhiễu, không tính
+        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, new FailureStats.AreaRate(8, 6)).level()).isEqualTo("CHAC");
+        // chưa có số liệu lỗi (null) thì y như trước
+        assertThat(ProposalCard.light(50, 40, 40, false, 33.0, 30, null).level()).isEqualTo("CHAC");
+    }
 }

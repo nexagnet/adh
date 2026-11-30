@@ -95,6 +95,17 @@ public final class ProposalCard {
      * Mức chắc theo số khách THẬT đã nhắn Tin 1 ở khu vực của đề xuất (bỏ số thử), AI có tự nhận cao hơn số liệu không, và số khách khớp so với lô.
      */
     public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, Double hotTemp, int minHotTemp) {
+        return light(sentInArea, matched, batchSize, confidenceCapped, hotTemp, minHotTemp, null);
+    }
+
+    /** Dưới chừng này khách đã thử thì tỉ lệ lỗi gửi còn nhiễu, không đưa vào mức chắc. */
+    static final int MIN_RATE_TRIED = 10;
+    /** Từ chừng này phần trăm khách nhắn không được trở lên thì hạ xuống "Cần để ý". */
+    static final double HIGH_FAILURE_PERCENT = 30;
+
+    /** Như trên, thêm tỉ lệ nhắn lỗi của khu vực (null nếu chưa có số liệu): lỗi cao thì số khách thật sự nhận được tin ít hơn lô. */
+    public static Light light(long sentInArea, int matched, int batchSize, boolean confidenceCapped, Double hotTemp, int minHotTemp,
+                              FailureStats.AreaRate rate) {
         List<String> weatherWhy = new ArrayList<>();
         boolean cold = false;
         if (hotTemp == null) {
@@ -121,6 +132,9 @@ public final class ProposalCard {
         }
         if (matched < batchSize) {
             why.add("Hiện chỉ còn " + matched + " khách khớp, ít hơn lô " + batchSize + " AI đề xuất.");
+        }
+        if (rate != null && rate.tried() >= MIN_RATE_TRIED && rate.percent() >= HIGH_FAILURE_PERCENT) {
+            why.add("Ở khu vực này " + Math.round(rate.percent()) + "% khách đã nhắn không nhận được tin (không có Zalo hoặc Zalo từ chối), nên số khách thật sự nhận được sẽ ít hơn lô.");
         }
         if (!why.isEmpty()) {
             return new Light("CAN_DE_Y", "Cần để ý", "warn", List.copyOf(why));

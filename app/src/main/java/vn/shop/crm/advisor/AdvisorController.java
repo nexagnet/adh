@@ -33,13 +33,15 @@ class AdvisorController {
     private final CampaignPreview preview;
     private final InviteService invites;
     private final ZaloMessageService messages;
+    private final FailureStats failureStats;
     @org.springframework.beans.factory.annotation.Value("${app.advisor.min-hot-temp:30}")
     private int minHotTemp = ProposalValidator.DEFAULT_MIN_HOT_TEMP;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
                       AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview,
-                      InviteService invites, ZaloMessageService messages) {
+                      InviteService invites, ZaloMessageService messages, FailureStats failureStats) {
         this.messages = messages;
+        this.failureStats = failureStats;
         this.preview = preview;
         this.invites = invites;
         this.shop = shop;
@@ -66,6 +68,7 @@ class AdvisorController {
         model.addAttribute("heats", heats(open));
         model.addAttribute("effectiveCaps", effectiveCaps(open));
         model.addAttribute("histories", histories(open));
+        model.addAttribute("lastCampaigns", lastCampaigns(open));
         model.addAttribute("historyAll", open.isEmpty() ? null : safeHistory(null));
         model.addAttribute("messageLines", messageLines(open.isEmpty()));
         model.addAttribute("decided", proposals.decided());
@@ -137,6 +140,19 @@ class AdvisorController {
         return out;
     }
 
+    /** Chiến dịch gần nhất ở khu vực của từng đề xuất; lỗi đếm thì bỏ dòng đó của thẻ. */
+    private java.util.Map<Long, ProposalService.LastCampaign> lastCampaigns(java.util.List<ProposalService.Proposal> open) {
+        java.util.Map<Long, ProposalService.LastCampaign> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            try {
+                proposals.lastCampaign(p.area()).ifPresent(c -> out.put(p.id(), c));
+            } catch (RuntimeException e) {
+                // không đếm được thì thẻ vẫn có dòng theo khu vực
+            }
+        }
+        return out;
+    }
+
     private ProposalService.History safeHistory(String area) {
         try {
             return proposals.history(area);
@@ -156,11 +172,18 @@ class AdvisorController {
     private java.util.Map<Long, ProposalCard.Light> lights(java.util.List<ProposalService.Proposal> open,
                                                           java.util.Map<Long, CampaignPreview.Result> previews) {
         java.util.Map<Long, ProposalCard.Light> out = new java.util.HashMap<>();
+        java.util.Map<String, FailureStats.AreaRate> rates;
+        try {
+            rates = open.isEmpty() ? java.util.Map.of() : failureStats.rateByArea();
+        } catch (RuntimeException e) {
+            rates = java.util.Map.of(); // không đếm được tỉ lệ lỗi thì đèn vẫn tính bằng các số còn lại
+        }
         for (ProposalService.Proposal p : open) {
             try {
                 var pv = previews.get(p.id());
                 int matched = pv != null && pv.ok() ? (int) Math.min(Integer.MAX_VALUE, pv.matched()) : p.batchSize();
-                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped(), p.hotTemp(), minHotTemp));
+                out.put(p.id(), ProposalCard.light(proposals.sentInArea(p.area()), matched, p.batchSize(), p.confidenceCapped(), p.hotTemp(), minHotTemp,
+                        rates.get(p.area())));
             } catch (RuntimeException e) {
                 // không đếm được lịch sử thì không hiện đèn, các phần còn lại của thẻ vẫn dùng được
             }
