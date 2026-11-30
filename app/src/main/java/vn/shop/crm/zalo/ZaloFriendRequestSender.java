@@ -183,7 +183,9 @@ public class ZaloFriendRequestSender {
 
     private void failed(Task t, String code, String text) {
         sends.recordExternal(t.invitationId(), t.campaignId(), t.customerId(), t.phone(), ZaloInviteSender.CHANNEL, "SKIPPED",
-                "Lời mời kết bạn không gửi được (mã " + (code == null ? "LOI_NGUOI" : code) + ")", text);
+                ZaloMessageService.LEDGER_DUPLICATE.equals(code)
+                        ? "Cầu nối đã ghi nhớ lời mời kết bạn tới khách này nên không gửi lại (mã DUPLICATE)"
+                        : "Lời mời kết bạn không gửi được (mã " + (code == null ? "LOI_NGUOI" : code) + ")", text);
     }
 
 }

@@ -178,12 +178,16 @@ public class ZaloHealthService implements ZaloTickHook {
         return new Signal(K_STOPPED, "WARN", detail);
     }
 
-    /** Tỷ lệ tin lỗi trong 24 giờ (không tính "không tìm thấy trên Zalo", vì khách không dùng Zalo là chuyện thường). */
+    /**
+     * Tỷ lệ tin lỗi trong 24 giờ (không tính "không tìm thấy trên Zalo", vì khách không dùng Zalo là chuyện thường; cũng bỏ hẳn các dòng
+     * {@code DUPLICATE}, là sổ chống trùng của cầu nối từ chối trước khi chạm Zalo nên không phải lượt gọi Zalo).
+     */
     private java.util.Optional<Signal> failRate(Instant now) {
         var row = jdbc.sql("""
-                        SELECT count(*) FILTER (WHERE outcome <> 'DANG_GOI') AS attempts,
+                        SELECT count(*) FILTER (WHERE outcome <> 'DANG_GOI'
+                                                  AND NOT (outcome = 'PERSON_ERROR' AND code = 'DUPLICATE')) AS attempts,
                                count(*) FILTER (WHERE outcome NOT IN ('OK', 'DANG_GOI')
-                                                  AND NOT (outcome = 'PERSON_ERROR' AND code = 'NOT_FOUND')) AS fails
+                                                  AND NOT (outcome = 'PERSON_ERROR' AND code IN ('NOT_FOUND', 'DUPLICATE'))) AS fails
                         FROM zalo_msg_log WHERE account_id = :acct AND at >= :since""")
                 .param("acct", ZaloAccountContext.current())
                 .param("since", OffsetDateTime.ofInstant(now.minus(Duration.ofHours(24)), ZoneOffset.UTC))

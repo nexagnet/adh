@@ -45,6 +45,14 @@ public class ZaloDrift {
                             WHERE k.invitation_id = i.id AND k.kind = 'INVITE_GONE' AND k.since = i.friend_request_at)
             """;
 
+    /**
+     * Cầu nối đã ghi nhớ lời mời này. Lần gửi thành công được ghi vào sổ chống trùng của cầu nối (mỗi người một lời mời, thu hồi KHÔNG xóa dòng
+     * đó), nên nó sẽ từ chối gửi lại bằng DUPLICATE, nhiều lần như vậy làm hỏng chuỗi lỗi. ADH ghi nhớ cùng việc ở {@code zalo_msg_log} (outcome OK).
+     */
+    static final String BRIDGE_REMEMBERS = """
+            EXISTS (SELECT 1 FROM zalo_msg_log m WHERE m.kind = 'FRIEND' AND m.ref_id = i.id
+                    AND m.account_id = i.account_id AND m.outcome = 'OK')""";
+
     private static final String UNFRIENDED_WHERE = """
             i.friended_at IS NOT NULL AND i.joined_at IS NULL AND p.missing_checks >= 2 AND p.missing_since <= now() - interval '1 hour'
             AND NOT EXISTS (SELECT 1 FROM zalo_drift_ack k
@@ -79,19 +87,24 @@ public class ZaloDrift {
         List<Row> gone = jdbc.sql("""
                 SELECT i.id, c.name, c.phone, camp.name AS campaign, i.friend_request_at, o.last_confirmed_at,
                        (i.friend_request_retry_at IS NULL AND i.inbound_at IS NULL AND i.status = 'SENT'
-                        AND NOT (%s)) AS can_resend, i.friend_request_retry_at IS NOT NULL AS retried
+                        AND NOT (%s) AND NOT %s) AS can_resend, i.friend_request_retry_at IS NOT NULL AS retried,
+                       %s AS remembered
                 FROM invitation i JOIN customer c ON c.id = i.customer_id
                 JOIN invitation_campaign camp ON camp.id = i.campaign_id
                 JOIN zalo_friend_observation o ON o.account_id = i.account_id AND o.invitation_id = i.id
                 WHERE i.account_id = :a AND %s ORDER BY i.friend_request_at, i.id LIMIT :n
-                """.formatted(ManualAttention.INCOMPLETE_DISPATCH, GONE_WHERE)).param("a", account).param("n", LIMIT)
+                """.formatted(ManualAttention.INCOMPLETE_DISPATCH, BRIDGE_REMEMBERS, BRIDGE_REMEMBERS, GONE_WHERE))
+                .param("a", account).param("n", LIMIT)
                 .query((rs, n) -> {
                     boolean retried = rs.getBoolean("retried");
+                    boolean remembered = rs.getBoolean("remembered");
                     return new Row(rs.getLong("id"), INVITE_GONE, "Zalo không còn lời mời kết bạn",
                             ManualAttention.who(rs.getString("name"), rs.getString("phone")), rs.getString("campaign"),
                             ManualAttention.localTime(rs.getObject("friend_request_at", OffsetDateTime.class)),
                             ManualAttention.localTime(rs.getObject("last_confirmed_at", OffsetDateTime.class)),
                             retried ? "Đã gửi lại một lần rồi, ADH không gửi thêm. Nếu cần, hãy kết bạn tay trên Zalo."
+                                    : remembered ? "Khách chưa thành bạn và lời mời không còn chờ. Cầu nối đã ghi nhớ lời mời này nên sẽ từ chối gửi lại "
+                                            + "(báo DUPLICATE), vì vậy ADH không xếp gửi lại. Nếu cần, hãy kết bạn tay trên Zalo rồi bấm Đã xem."
                                     : "Khách chưa thành bạn và lời mời không còn chờ. Có thể bấm gửi lại đúng một lần.",
                             rs.getBoolean("can_resend"));
                 }).list();
@@ -121,13 +134,14 @@ public class ZaloDrift {
         int n = jdbc.sql("""
                 UPDATE invitation i SET friend_request_at = NULL, friend_request_outcome = NULL, friend_request_retry_at = :now
                 WHERE i.id = :id AND i.account_id = :a AND i.status = 'SENT' AND i.friend_request_retry_at IS NULL
-                  AND i.inbound_at IS NULL AND NOT (%s)
+                  AND i.inbound_at IS NULL AND NOT (%s) AND NOT %s
                   AND EXISTS (SELECT 1 FROM zalo_friend_observation o WHERE o.account_id = i.account_id
                               AND o.invitation_id = i.id AND %s)
-                """.formatted(ManualAttention.INCOMPLETE_DISPATCH, GONE_WHERE))
+                """.formatted(ManualAttention.INCOMPLETE_DISPATCH, BRIDGE_REMEMBERS, GONE_WHERE))
                 .param("id", invitationId).param("a", account).param("now", OffsetDateTime.now(clock)).update();
         if (n == 0) {
-            throw new ImportException("Không thể xếp gửi lại. Có thể lời mời đã được gửi lại một lần, khách đã thành bạn hoặc kết quả đối chiếu đã đổi.");
+            throw new ImportException("Không thể xếp gửi lại. Có thể lời mời đã được gửi lại một lần, khách đã thành bạn, kết quả đối chiếu đã đổi, "
+                    + "hoặc cầu nối đã ghi nhớ lời mời này nên sẽ từ chối gửi lại. Hãy kết bạn tay trên Zalo.");
         }
         ZaloAccountContext.run(account, () -> messages.audit("GUI_LAI_KET_BAN_LECH", invitationId, by));
     }

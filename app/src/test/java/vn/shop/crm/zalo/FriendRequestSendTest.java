@@ -326,6 +326,58 @@ class FriendRequestSendTest extends AbstractPostgresTest {
         assertThat(fake.friendRequests).hasSize(1);
     }
 
+    // ---------- 30/11/2026: sổ chống trùng của cầu nối (DUPLICATE) không được làm ngắt cầu dao ----------
+
+    /** Gửi Tin 1 cho cả ba khách (chưa gửi lời mời kết bạn) để các dòng nhật ký gần nhất chỉ là lời mời kết bạn. */
+    private void tin1ChoBaKhach() {
+        messages.setFriendDaily(0, "mẹ");
+        for (int i = 0; i < 3; i++) {
+            assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.INVITE_SENT);
+            gap();
+        }
+        messages.setFriendDaily(10, "mẹ");
+    }
+
+    private void loiMoi(String code) {
+        fake.willReturnMessage(Sent.of(Result.PERSON_ERROR, code, false));
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.FAILED_ONE);
+        gap();
+    }
+
+    @Test
+    void baLanDuplicateLienTiepKhongNgatCauDao() {
+        tin1ChoBaKhach();
+        loiMoi("DUPLICATE");
+        loiMoi("DUPLICATE");
+        loiMoi("DUPLICATE");
+        assertThat(cfg.tripped()).isFalse();
+        assertThat(cfg.trippedReason()).isNullOrEmpty();
+        // chỉ ghi "đã gửi rồi" cho từng khách đó
+        assertThat(count("SELECT count(*) FROM zalo_msg_log WHERE kind = 'FRIEND' AND code = 'DUPLICATE'")).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM invitation WHERE friend_request_outcome = 'FAILED'")).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM send_log WHERE reason LIKE '%DUPLICATE%'")).isEqualTo(3);
+    }
+
+    @Test
+    void duplicateKhongCatChuoiLoiThatVaCungKhongDuocTinhVaoChuoi() {
+        tin1ChoBaKhach();
+        // hai lỗi thật xen một DUPLICATE: DUPLICATE không đếm, hai lỗi thật chưa đủ ba
+        loiMoi("Z217");
+        loiMoi("DUPLICATE");
+        loiMoi("Z217");
+        assertThat(cfg.tripped()).isFalse();
+    }
+
+    @Test
+    void baLoiRiengNguoiThatLienTiepVanNgatCauDao() {
+        tin1ChoBaKhach();
+        loiMoi("Z217");
+        loiMoi("Z217");
+        fake.willReturnMessage(Sent.of(Result.PERSON_ERROR, "Z217", false));
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.TRIPPED);
+        assertThat(cfg.trippedReason()).isEqualTo("NHIEU_LOI_NGUOI_TIN");
+    }
+
     // ---------- 25/11/2026: Zalo báo danh sách lời mời đầy (Z223) và trần lời mời đang chờ ----------
 
     @Test
