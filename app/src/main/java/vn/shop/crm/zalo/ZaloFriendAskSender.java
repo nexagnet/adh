@@ -122,7 +122,7 @@ public class ZaloFriendAskSender {
                           AND ((i.friend_request_at IS NULL AND :paused) OR i.friend_undo_outcome = 'DONE')
                           AND i.friend_ask_at IS NULL AND i.friend_accept_at IS NULL
                           AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL
-                          AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL)
+                          AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR (k.archived_at IS NOT NULL AND k.auto_stopped_at IS NULL))
                         """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.sent_at, i.id LIMIT :n")
                 .param("ch", ZaloInviteSender.CHANNEL).param("now", OffsetDateTime.now(clock)).param("n", SCAN).param("paused", paused)
                 .query((rs, n) -> new Task(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"), rs.getString("phone"),

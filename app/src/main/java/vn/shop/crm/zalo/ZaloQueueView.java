@@ -137,7 +137,7 @@ public class ZaloQueueView {
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         WHERE i.account_id = :acct AND i.status = 'SENT' AND i.sent_channel = :ch AND i.zalo_target_uid IS NOT NULL
                           AND i.friend_request_at IS NULL AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL
-                          AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL)
+                          AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR (k.archived_at IS NOT NULL AND k.auto_stopped_at IS NULL))
                         """ + testMode.onlyTestSql("c.phone") + " ORDER BY i.sent_at, i.id LIMIT :n")
                 .param("acct", ZaloAccountContext.current()).param("ch", ZaloInviteSender.CHANNEL)
                 .param("now", OffsetDateTime.now(clock)).param("n", SCAN)
@@ -154,7 +154,7 @@ public class ZaloQueueView {
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         WHERE i.account_id = :acct AND i.tin1_blocked_at IS NOT NULL AND i.tin1_resent_at IS NULL AND i.friended_at IS NOT NULL
                           AND i.status IN ('SENT', 'CLICKED', 'FRIENDED') AND i.zalo_target_uid IS NOT NULL
-                          AND i.inbound_at IS NULL AND i.joined_at IS NULL AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR k.archived_at IS NOT NULL)
+                          AND i.inbound_at IS NULL AND i.joined_at IS NULL AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR (k.archived_at IS NOT NULL AND k.auto_stopped_at IS NULL))
                         """ + testMode.onlyTestSql("c.phone") + " ORDER BY i.friended_at, i.id LIMIT :n")
                 .param("acct", ZaloAccountContext.current()).param("now", OffsetDateTime.now(clock)).param("n", SCAN)
                 .query((rs, n) -> new Row(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"), rs.getString("name"),

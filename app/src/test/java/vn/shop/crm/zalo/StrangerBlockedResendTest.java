@@ -249,4 +249,15 @@ class StrangerBlockedResendTest extends AbstractPostgresTest {
         assertThat(sender.step()).isNotEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
         assertThat(fake.friendRequests).isEmpty();
     }
+
+    @Test
+    void chienDichTuDungViKhachTuChoiNhieuThiLuuTruRoiVanDungViecKetBan() {
+        blockedInvite();
+        jdbc.sql("""
+                UPDATE invitation_campaign SET archived_at = now(), auto_send_approved_at = NULL,
+                       auto_stopped_at = now(), auto_stopped_reason = 'test' WHERE id = :id""").param("id", campaign).update();
+        clock.advance(Duration.ofSeconds(8));
+        assertThat(sender.step()).isNotEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+        assertThat(fake.friendRequests).isEmpty();
+    }
 }
