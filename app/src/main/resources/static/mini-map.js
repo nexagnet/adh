@@ -62,8 +62,35 @@
         });
         var k = Math.cos(16 * Math.PI / 180) * 40;
         var w = (maxLon - minLon) * k, h = (maxLat - minLat) * 40;
+        // Phóng vào các tỉnh có khách (nếu có): cả nước thì tỉnh nhỏ chỉ còn là một chấm.
+        var zx0 = 0, zy0 = 0, zx1 = w, zy1 = h, zoomed = false;
+        var cx0 = Infinity, cy0 = Infinity, cx1 = -Infinity, cy1 = -Infinity;
+        var centers = {};
+        geo.features.forEach(function (f) {
+            var info = counts[f.properties.code];
+            if (!info || !info.c) {
+                return;
+            }
+            var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            rings(f.geometry).forEach(function (ring) {
+                ring.forEach(function (pt) {
+                    var x = (pt[0] - minLon) * k, y = (maxLat - pt[1]) * 40;
+                    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+                    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+                });
+            });
+            centers[f.properties.code] = [(x0 + x1) / 2, (y0 + y1) / 2];
+            cx0 = Math.min(cx0, x0); cx1 = Math.max(cx1, x1);
+            cy0 = Math.min(cy0, y0); cy1 = Math.max(cy1, y1);
+        });
+        if (cx1 > cx0 && cy1 > cy0) {
+            var pad = Math.max(cx1 - cx0, cy1 - cy0) * 0.35 + 6;
+            zx0 = Math.max(0, cx0 - pad); zy0 = Math.max(0, cy0 - pad);
+            zx1 = Math.min(w, cx1 + pad); zy1 = Math.min(h, cy1 + pad);
+            zoomed = true;
+        }
         var svg = document.createElementNS(NS, 'svg');
-        svg.setAttribute('viewBox', '0 0 ' + w.toFixed(1) + ' ' + h.toFixed(1));
+        svg.setAttribute('viewBox', zx0.toFixed(1) + ' ' + zy0.toFixed(1) + ' ' + (zx1 - zx0).toFixed(1) + ' ' + (zy1 - zy0).toFixed(1));
         svg.setAttribute('class', 'mini-map-svg');
         svg.setAttribute('aria-hidden', 'true');
         geo.features.forEach(function (f) {
@@ -83,6 +110,21 @@
             path.appendChild(title);
             svg.appendChild(path);
         });
+        // Số khách ghi ngay trên từng tỉnh, cỡ chữ theo khung đang xem.
+        var fs = Math.max(3, (zx1 - zx0) / 16);
+        Object.keys(centers).forEach(function (code) {
+            var t = document.createElementNS(NS, 'text');
+            t.setAttribute('x', centers[code][0].toFixed(1));
+            t.setAttribute('y', (centers[code][1] + fs / 3).toFixed(1));
+            t.setAttribute('text-anchor', 'middle');
+            t.setAttribute('class', 'mm-n');
+            t.setAttribute('font-size', fs.toFixed(1)); // thuộc tính SVG, không phải style nội tuyến (CSP cấm)
+            t.textContent = String(counts[code].c);
+            svg.appendChild(t);
+        });
+        if (zoomed) {
+            box.classList.add('zoomed');
+        }
         box.appendChild(svg);
     }
 
