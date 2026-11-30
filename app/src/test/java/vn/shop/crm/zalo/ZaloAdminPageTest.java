@@ -87,6 +87,15 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     }
 
     @Test
+    void tinChaoDauNhomNamONgayDauTabNhomKhongBiGapTrongMucTaoNhom() throws Exception {
+        String html = mvc.perform(get("/zalo").param("tab", "nhom").with(owner())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("id=\"tin-chao-nhom\"", "Lưu tin chào");
+        assertThat(html.indexOf("id=\"tin-chao-nhom\"")).isLessThan(html.indexOf("id=\"cho-vao-nhom\""));
+        assertThat(html).doesNotContain("<summary>Tin chào đầu nhóm</summary>");
+    }
+
+    @Test
     void trangKhongConHienGioiHanCuaDuongNhanTayLamLechVoiTuGui() throws Exception {
         // Giờ 07:00 đến 22:00, 20 tin mỗi ngày, 6 tin mỗi giờ là của đường nhắn tay cũ; tự gửi thật có giới hạn riêng.
         mvc.perform(get("/zalo").param("tab", "thu").with(owner())).andExpect(status().isOk())

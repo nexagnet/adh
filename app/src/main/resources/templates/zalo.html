@@ -342,6 +342,18 @@
     </th:block>
 
     <th:block th:if="${enabled and tab == 'nhom'}">
+    <section th:if="${tab == 'nhom'}" class="panel stack" id="tin-chao-nhom" data-sub="Tin chào đầu nhóm">
+        <h2>Tin chào đầu nhóm</h2>
+        <p class="hint">Tin đầu tiên tài khoản phụ gửi vào mỗi nhóm mới. Bật, tắt và sửa nội dung ngay tại đây.</p>
+        <form class="stack" th:action="@{/zalo/group-welcome(account=${account})}" method="post">
+            <label class="field"><input type="checkbox" name="enabled" value="true" th:checked="${welcomeOn}">
+                Gửi một tin chào giới thiệu gian hàng ngay khi tạo nhóm mới (chỉ một lần mỗi nhóm; không bị khoảng nghỉ hay hạn mức tin riêng giới hạn).</label>
+            <label class="field">Nội dung (mỗi dòng một đoạn; chỗ {link} được thay bằng link gian hàng bên dưới; để trống thì dùng mẫu có sẵn)
+                <textarea name="template" rows="6" th:maxlength="${welcomeMax}" th:text="${welcomeTemplate}"></textarea></label>
+            <label class="field">Link gian hàng TikTok Shop <input type="url" name="shopLink" th:value="${welcomeLink}" maxlength="200"></label>
+            <div><button type="submit" class="btn">Lưu tin chào</button></div>
+        </form>
+    </section>
     <section th:if="${tab == 'nhom'}" id="cho-vao-nhom" data-sub="Khách chờ vào nhóm">
         <h2>Khách chờ vào nhóm</h2>
         <p class="hint">Khách đã kết bạn, đang chờ được thêm vào nhóm Zalo.</p>
@@ -459,16 +471,6 @@
             <label class="field">Chờ quá (ngày) thì khu vực chỉ cần 2 khách là lập nhóm <input type="number" name="relaxDays" th:value="${groupRelaxDays}" min="1" max="60"></label>
             <label class="field">Chờ quá (ngày) thì báo bạn <input type="number" name="alertDays" th:value="${groupAlertDays}" min="1" max="90"></label>
             <button type="submit" class="btn">Lưu</button>
-        </form>
-        </details>
-        <details class="more"><summary>Tin chào đầu nhóm</summary>
-        <form class="stack" th:action="@{/zalo/group-welcome(account=${account})}" method="post">
-            <label class="field"><input type="checkbox" name="enabled" value="true" th:checked="${welcomeOn}">
-                Gửi một tin chào giới thiệu gian hàng ngay khi tạo nhóm mới (chỉ một lần mỗi nhóm; không bị khoảng nghỉ hay hạn mức tin riêng giới hạn).</label>
-            <label class="field">Nội dung (mỗi dòng một đoạn; chỗ {link} được thay bằng link gian hàng bên dưới; để trống thì dùng mẫu có sẵn)
-                <textarea name="template" rows="6" th:maxlength="${welcomeMax}" th:text="${welcomeTemplate}"></textarea></label>
-            <label class="field">Link gian hàng TikTok Shop <input type="url" name="shopLink" th:value="${welcomeLink}" maxlength="200"></label>
-            <div><button type="submit" class="btn">Lưu tin chào</button></div>
         </form>
         </details>
         <details class="more">
