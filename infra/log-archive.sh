@@ -9,6 +9,8 @@
 #   ADH_LOG_MAX_MB     tổng dung lượng tối đa của thư mục; vượt thì xóa tệp cũ nhất (mặc định 500)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# ADH_LOG_PROJECT đặt tên dự án compose; analytics-lib.sh đọc ADH_PROJECT nên chuyển giá trị sang đó (đặt cả hai thì ADH_LOG_PROJECT thắng).
+[ -z "${ADH_LOG_PROJECT:-}" ] || export ADH_PROJECT="$ADH_LOG_PROJECT"
 # shellcheck source=analytics-lib.sh
 . "$HERE/analytics-lib.sh"
 

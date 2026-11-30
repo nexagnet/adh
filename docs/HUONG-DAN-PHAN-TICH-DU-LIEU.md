@@ -46,7 +46,7 @@ Gỡ: xóa khối `adh-analytics` khỏi `crontab -e`; `DROP ROLE analytics_ro` 
 
 ## 4. Cầu nối 2 (MatBao)
 
-Chỉ đụng thư mục và container của cầu nối adh (`/home/deploy/adh-bridge2`); **không đụng legal-office**. Cầu nối chỉ cần lưu log (không có Postgres ở đó). Người dùng đăng nhập `deploy` và chạy:
+Chỉ đụng thư mục và container của cầu nối adh (`/home/deploy/adh-bridge2`); **không đụng legal-office**. Cầu nối chỉ cần lưu log (không có Postgres ở đó). Người dùng đăng nhập máy đó (user `deploy`, hoặc user `adh` như lần cài 30/11/2026 với thư mục `~/adh-bridge2-tools`) và chạy:
 
 ```bash
 ADH_LOG_PROJECT=adh-zalo-bridge-2 ADH_LOG_SERVICES=zalo-bridge ADH_LOG_DIR=$HOME/adh-bridge2-logs \
