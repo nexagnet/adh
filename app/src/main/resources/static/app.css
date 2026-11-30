@@ -885,3 +885,14 @@ label.field > .sub-line { display: block; margin: 2px 0 8px 28px; color: var(--m
 .reach-n { font-size: 28px; line-height: 1; color: var(--primary-dark); }
 .reach-funnel td:nth-child(2), .reach-funnel td:nth-child(4), .reach-funnel th:nth-child(2), .reach-funnel th:nth-child(4) { text-align: right; white-space: nowrap; }
 .reach-funnel progress { width: min(10rem, 30vw); accent-color: var(--primary); vertical-align: middle; }
+
+/* Thẻ đề xuất của AI: nhịp gửi, tin sẽ gửi, mức chắc. */
+.send-plan h4 { margin: 4px 0; font-size: 15px; }
+.send-days { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 6px 0; }
+.send-days li { display: flex; flex-direction: column; align-items: center; min-width: 3.4rem; padding: 4px 6px; border-radius: 6px; font-size: 13px; line-height: 1.3;
+    background: var(--neutral-bg); color: var(--muted); }
+.send-days li.on { background: var(--primary); color: #fff; font-weight: 700; }
+.send-days li.skip { text-decoration: line-through; opacity: .6; }
+.msg-lines { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+.msg-lines li { background: var(--info-bg); border-radius: 10px 10px 10px 3px; padding: 8px 12px; font-size: 15px; max-width: 46rem; }
+.light-box > p { margin-bottom: 2px; }

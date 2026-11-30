@@ -140,6 +140,49 @@ class AdvisorWebTest extends AbstractPostgresTest {
     }
 
     @Test
+    void theHienNhipGuiTinSeGuiVaMucChacDoMaTinh() throws Exception {
+        long id = proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        jdbc.sql("UPDATE campaign_proposal SET confidence_capped = FALSE WHERE id = :id").param("id", id).update();
+        String html = mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Nhịp gửi")))
+                .andExpect(content().string(containsString("10 khách mỗi ngày")))
+                .andExpect(content().string(containsString("gửi xong sau 1 ngày gửi")))
+                .andExpect(content().string(containsString("Tin sẽ gửi (Tin 1 mặc định)")))
+                .andExpect(content().string(containsString("Dạ em chào bác Lan")))
+                .andExpect(content().string(containsString("Mức chắc:")))
+                .andExpect(content().string(containsString("Thử lần đầu")))
+                .andExpect(content().string(containsString("không phải AI tự chấm")))
+                .andExpect(content().string(containsString("AI tự chấm độ tin cậy: <span>55%</span>")))
+                .andExpect(content().string(not(containsString("Exception"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).doesNotContain("{ten}", "{cua_hang}", "{mien}");
+        assertThat(count("invitation_campaign")).isZero();
+    }
+
+    @Test
+    void mucChacTheoSoKhachThatDaNhanTrongKhuVucVaKhongTinhSoThu() throws Exception {
+        long id = proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        jdbc.sql("UPDATE campaign_proposal SET confidence_capped = FALSE WHERE id = :id").param("id", id).update();
+        // 5 khách THẬT đã nhắn Tin 1 ở miền Nam (tphcm): đủ so sánh nhưng dưới 20 nên "Cần để ý"
+        long campaign = jdbc.sql("INSERT INTO invitation_campaign (name, message_template, expires_days, created_by) VALUES ('c', 't', 14, 'admin') RETURNING id")
+                .query(Long.class).single();
+        var ids = jdbc.sql("SELECT id FROM customer ORDER BY id LIMIT 5").query(Long.class).list();
+        assertThat(ids).hasSize(5);
+        assertThat(proposalsSent()).isZero();
+        for (Long cid : ids) {
+            jdbc.sql("INSERT INTO invitation (campaign_id, customer_id, token, status, expires_at, sent_at) VALUES (:k, :c, :t, 'SENT', now() + interval '10 days', now())")
+                    .param("c", cid).param("k", campaign).param("t", "tok" + cid).update();
+        }
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cần để ý")))
+                .andExpect(content().string(containsString("Khu vực này mới nhắn 5 khách (dưới 20)")));
+    }
+
+    private long proposalsSent() {
+        return jdbc.sql("SELECT count(*) FROM invitation WHERE sent_at IS NOT NULL").query(Long.class).single();
+    }
+
+    @Test
     void bamNhoAiKhiTatThiBaoLoiVaKhongGoiGi() throws Exception {
         mvc.perform(post("/advisor/run").with(user("admin")).with(csrf()))
                 .andExpect(redirectedUrl("/advisor"))

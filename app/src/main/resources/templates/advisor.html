@@ -82,15 +82,42 @@
                     <p class="muted small">Chỉ đếm lúc mở trang: chưa tạo chiến dịch, chưa gửi gì cho ai.</p>
                 </th:block>
             </div></th:block>
+            <th:block th:with="sc=${schedules.get(p.id)}"><div class="send-plan" th:if="${sc != null}">
+                <h4>Nhịp gửi</h4>
+                <p th:if="${sc.allowedDays() == 0}" class="notice warn">Không có ngày nào được gửi trong khoảng này (đã loại các thứ không gửi), nên chiến dịch sẽ không gửi được tin nào.</p>
+                <p th:if="${sc.allowedDays() > 0}">
+                    <strong th:text="${p.dailyCap} + ' khách mỗi ngày'">10 khách mỗi ngày</strong>
+                    <span th:if="${sc.sendDays() > 0}" th:text="', gửi xong sau ' + ${sc.sendDays()} + ' ngày gửi (dự kiến xong ngày ' + ${sc.finishLabel()} + ')'">, xong sau 4 ngày</span>
+                    <span class="muted small">, khung giờ <span th:text="${#temporals.format(p.windowFrom, 'HH:mm')}">09:00</span> đến <span th:text="${#temporals.format(p.windowTo, 'HH:mm')}">11:00</span>. Mưa lớn thì hệ thống tự hoãn.</span>
+                </p>
+                <p class="notice warn" th:if="${!sc.fits() and sc.allowedDays() > 0}"
+                   th:text="'Trong khoảng đề xuất chỉ có ' + ${sc.allowedDays()} + ' ngày gửi, gửi được tối đa ' + ${sc.capacity()} + ' khách; số còn lại sẽ không kịp gửi.'">Không kịp.</p>
+                <ol class="send-days" aria-label="Các ngày trong chiến dịch">
+                    <li th:each="d : ${sc.days()}" th:class="${d.state()}">
+                        <span th:text="${d.weekday()}">T2</span><span th:text="${d.date()}">01/12</span>
+                    </li>
+                </ol>
+                <p class="muted small">Ô đậm là ngày có tin gửi; ô gạch là ngày không được gửi.</p>
+            </div></th:block>
+            <div class="send-plan" th:if="${!messageLines.isEmpty()}">
+                <h4>Tin sẽ gửi (Tin 1 mặc định)</h4>
+                <ul class="msg-lines"><li th:each="l : ${messageLines}" th:text="${l}">Dạ em chào bác Lan…</li></ul>
+                <p class="muted small">Ví dụ với khách tên Lan; mỗi dòng là một tin Zalo. AI không viết tin này, chỉ gợi ý hướng nhấn bên dưới. Sửa mẫu tin ở trang chiến dịch sau khi tạo.</p>
+            </div>
             <p class="small" th:if="${p.weekdaysLabel() != null}" th:text="'Chỉ gửi vào: ' + ${p.weekdaysLabel()}">Chỉ gửi vào: Thứ Hai</p>
             <p class="small" th:if="${p.customPick()}" th:text="${p.pickLabel()}">Lấy khách mua gần đây nhất trước</p>
             <div class="small" th:if="${!p.filterLines().isEmpty()}">
                 <strong>Bộ lọc khách của AI:</strong>
                 <ul><li th:each="l : ${p.filterLines()}" th:text="${l}">Không có đơn hủy</li></ul>
             </div>
-            <p>
-                Độ tin cậy: <strong th:text="${p.confidencePercent()} + '%'">50%</strong>
-                <span class="muted small" th:if="${p.confidenceCapped}">(AI tự nhận cao hơn, hệ thống đã hạ xuống vì chưa đủ số liệu)</span>
+            <th:block th:with="lg=${lights.get(p.id)}"><div class="light-box" th:if="${lg != null}">
+                <p><strong>Mức chắc:</strong> <span class="badge" th:classappend="${lg.css()}" th:text="${lg.label()}">Cần để ý</span>
+                    <span class="muted small">(mã tính từ số khách đã nhắn ở khu vực, không phải AI tự chấm)</span></p>
+                <ul class="small"><li th:each="r : ${lg.reasons()}" th:text="${r}">Lý do</li></ul>
+            </div></th:block>
+            <p class="muted small">
+                AI tự chấm độ tin cậy: <span th:text="${p.confidencePercent()} + '%'">50%</span>
+                <span th:if="${p.confidenceCapped}">(AI tự nhận cao hơn, hệ thống đã hạ xuống vì chưa đủ số liệu)</span>
             </p>
             <div>
                 <strong>Vì sao đề xuất</strong>
@@ -102,7 +129,7 @@
             </div>
             <p th:if="${!p.messageAngle.isEmpty()}"><strong>Gợi ý hướng nhấn khi soạn tin:</strong> <span th:text="${p.messageAngle}">Nhấn vào thời tiết</span>
                 <span class="muted small">(chỉ để bạn tham khảo; tin gửi khách vẫn là mẫu tin mặc định của cửa hàng)</span></p>
-            <p class="muted small">Bấm Triển khai: hệ thống tạo chiến dịch cho khách khu vực này, đặt sẵn ngày bắt đầu, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn" (luôn nằm trong giới hạn chung ở Zalo tài khoản phụ, nếu vượt thì tự hạ xuống). Chiến dịch tạo ra chưa gửi tin nào cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch, và bạn chỉnh lại được ở đó.
+            <p class="muted small">Bấm Triển khai chỉ tạo chiến dịch chờ duyệt, đặt sẵn ngày, khung giờ, hạn mức ngày như trên và bật "hoãn khi mưa lớn" (luôn nằm trong giới hạn chung, vượt thì tự hạ xuống). Chưa tin nào được gửi cho đến khi bạn duyệt cho tự gửi ở trang chiến dịch; bạn chỉnh lại được ở đó.
                 <a th:href="@{/advisor/runs/{id}(id=${p.runId})}">Xem số liệu đã gửi cho AI</a></p>
             <div class="formrow">
                 <form th:action="@{/advisor/proposals/{id}/approve(id=${p.id})}" method="post">

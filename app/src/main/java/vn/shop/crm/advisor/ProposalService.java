@@ -239,6 +239,25 @@ public class ProposalService {
         return new Track(outcomes, base[0], base[0] == 0 ? null : 100.0 * base[1] / base[0], base[0] == 0 ? null : 100.0 * base[2] / base[0]);
     }
 
+    /** Số khách THẬT (bỏ số thử) đã được nhắn Tin 1 ở một khu vực: cơ sở để biết khu vực đã có số liệu để so sánh chưa. Chỉ đếm. */
+    public long sentInArea(String area) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT count(*) FROM invitation i JOIN customer c ON c.id = i.customer_id
+                WHERE i.sent_at IS NOT NULL AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)""");
+        var spec = GeoArea.parse(area);
+        if (GeoArea.UNKNOWN.equals(area)) {
+            sql.append(" AND c.province IS NULL");
+            return jdbc.sql(sql.toString()).query(Long.class).single();
+        }
+        if (spec.isEmpty()) {
+            return 0;
+        }
+        sql.append(" AND c.province IN (:codes)");
+        return jdbc.sql(sql.toString())
+                .param("codes", vn.shop.crm.geo.VnGeo.in(spec.get()).stream().map(vn.shop.crm.geo.Province::code).toList())
+                .query(Long.class).single();
+    }
+
     public Optional<RunDetail> run(long id) {
         return jdbc.sql("""
                         SELECT r.id, r.created_at, r.created_by, r.status, r.skip_reason, r.detail, r.rejected::text AS rejected,
