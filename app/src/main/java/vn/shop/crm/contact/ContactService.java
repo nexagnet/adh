@@ -456,6 +456,25 @@ public class ContactService {
         return spec.query(Long.class).single();
     }
 
+    /**
+     * Như {@link #countEligibleNotInvited(String, CustomerFilter)} nhưng chia theo mã tỉnh (chuỗi rỗng = chưa rõ tỉnh): bản đồ nhỏ ở thẻ đề xuất
+     * của AI. Dùng đúng điều kiện và bộ lọc của truy vấn đếm nên tổng các tỉnh bằng số khách khớp. Chỉ đếm.
+     */
+    public java.util.Map<String, Long> countEligibleNotInvitedByProvince(String area, CustomerFilter filter) {
+        StringBuilder sql = new StringBuilder("SELECT coalesce(c.province, '') AS p, count(*) AS n " + fromFor(filter)
+                + " AND NOT EXISTS (SELECT 1 FROM invitation i WHERE i.customer_id = c.id)");
+        var areaCodes = appendArea(sql, area);
+        var params = appendFilter(sql, filter);
+        sql.append(" GROUP BY 1");
+        var spec = jdbc.sql(sql.toString()).params(params);
+        if (areaCodes != null) {
+            spec = spec.param("areaCodes", areaCodes);
+        }
+        java.util.Map<String, Long> out = new java.util.LinkedHashMap<>();
+        spec.query((rs, i) -> java.util.Map.entry(rs.getString("p"), rs.getLong("n"))).list().forEach(e -> out.put(e.getKey(), e.getValue()));
+        return out;
+    }
+
     /** Chủ cửa hàng đã cài cách nhận biết đơn đổi chưa (chưa cài thì không lọc được theo đơn đổi). */
     public boolean exchangeConfigured() {
         return !exchangeMarkers.get().isEmpty();
