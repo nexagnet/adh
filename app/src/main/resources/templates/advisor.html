@@ -49,6 +49,39 @@
                 <span th:text="'Tối đa ' + ${p.batchSize} + ' khách, nhắn tối đa ' + ${p.dailyCap} + ' khách mỗi ngày'">Tối đa 40 khách</span>
             </p>
             <p th:text="'Từ ' + ${#temporals.format(p.startOn, 'dd/MM/yyyy')} + ' đến ' + ${#temporals.format(p.endOn, 'dd/MM/yyyy')} + ', khung giờ ' + ${#temporals.format(p.windowFrom, 'HH:mm')} + ' đến ' + ${#temporals.format(p.windowTo, 'HH:mm')}">Từ 25/11 đến 02/12</p>
+            <th:block th:with="pv=${previews.get(p.id)}"><div class="reach" th:if="${pv != null}">
+                <p class="notice warn" th:if="${!pv.ok}"><strong>Chưa đếm được số khách</strong> <span th:text="${pv.error}">Lỗi</span></p>
+                <th:block th:if="${pv.ok}">
+                    <p class="reach-total">
+                        <strong class="reach-n" th:text="${pv.matched}">46</strong> khách đang khớp đề xuất này
+                        <span th:if="${pv.matched > 0}">&rarr; triển khai sẽ nhắn <strong th:text="${pv.willInvite}">40</strong> khách</span>
+                        <span th:if="${pv.matched == 0}">&mdash; hiện chưa còn khách nào, bấm Triển khai sẽ không tạo được chiến dịch.</span>
+                    </p>
+                    <p class="notice warn" th:if="${pv.matched > 0 and pv.matched < p.batchSize}"
+                       th:text="'AI đề xuất ' + ${p.batchSize} + ' khách nhưng bây giờ chỉ còn ' + ${pv.matched} + ' khách khớp, nên chiến dịch sẽ lấy tối đa ' + ${pv.matched} + '.'">Ít hơn đề xuất.</p>
+                    <div class="table-wrap">
+                        <table class="reach-funnel">
+                            <caption class="muted small">Từng điều kiện loại bớt bao nhiêu khách (tính lần lượt từ trên xuống)</caption>
+                            <thead><tr><th scope="col">Điều kiện</th><th scope="col">Còn lại</th><th scope="col">So với ban đầu</th><th scope="col">Bị loại</th></tr></thead>
+                            <tbody>
+                            <tr>
+                                <td>Đủ điều kiện mời, chưa từng được mời <span class="muted">(trong <span th:text="${p.areaLabel}">Miền Nam</span>)</span></td>
+                                <td th:text="${pv.base}">412</td>
+                                <td><progress th:if="${pv.base > 0}" th:max="${pv.base}" th:value="${pv.base}" aria-hidden="true"></progress></td>
+                                <td>&ndash;</td>
+                            </tr>
+                            <tr th:each="s : ${pv.steps}">
+                                <td th:text="${s.label}">Không có đơn hủy</td>
+                                <td th:text="${s.remaining}">380</td>
+                                <td><progress th:if="${pv.base > 0}" th:max="${pv.base}" th:value="${s.remaining}" aria-hidden="true"></progress></td>
+                                <td th:text="${s.removed}">20</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="muted small">Chỉ đếm lúc mở trang: chưa tạo chiến dịch, chưa gửi gì cho ai.</p>
+                </th:block>
+            </div></th:block>
             <p class="small" th:if="${p.weekdaysLabel() != null}" th:text="'Chỉ gửi vào: ' + ${p.weekdaysLabel()}">Chỉ gửi vào: Thứ Hai</p>
             <p class="small" th:if="${p.customPick()}" th:text="${p.pickLabel()}">Lấy khách mua gần đây nhất trước</p>
             <div class="small" th:if="${!p.filterLines().isEmpty()}">

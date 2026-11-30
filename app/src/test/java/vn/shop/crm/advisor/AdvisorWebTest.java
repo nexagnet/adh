@@ -111,6 +111,35 @@ class AdvisorWebTest extends AbstractPostgresTest {
     }
 
     @Test
+    void theHienSoKhachKhopThatVaPhieuThuHepTuTungDieuKien() throws Exception {
+        proposal("Rét đợt 1, miền Nam", "R:NAM", 5, today());
+        // đề xuất thứ hai có bộ lọc loại hết khách (lần mua gần nhất cách đây không quá 5 ngày, trong khi khách mua cách đây 20 ngày)
+        long strict = proposal("Đợt lọc chặt", "R:NAM", 5, today().plusDays(1));
+        jdbc.sql("UPDATE campaign_proposal SET filter_json = CAST(:f AS jsonb) WHERE id = :id")
+                .param("f", vn.shop.crm.contact.CustomerFilter.builder().days(null, 5).build().toJson()).param("id", strict).update();
+        String html = mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("khách đang khớp đề xuất này")))
+                .andExpect(content().string(containsString("Đủ điều kiện mời, chưa từng được mời")))
+                .andExpect(content().string(containsString("Lần mua gần nhất cách đây không quá 5 ngày")))
+                .andExpect(content().string(containsString("hiện chưa còn khách nào")))
+                .andExpect(content().string(containsString("Chỉ đếm lúc mở trang")))
+                .andExpect(content().string(not(containsString("+84900002"))))
+                .andExpect(content().string(not(containsString("Khach 1"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("<strong class=\"reach-n\">8</strong>");
+        assertThat(count("invitation_campaign")).as("chỉ đếm, không tạo chiến dịch").isZero();
+        assertThat(count("invitation")).isZero();
+    }
+
+    @Test
+    void theBaoKhiSoKhachKhopItHonLoDeXuat() throws Exception {
+        proposal("Lô lớn", "R:NAM", 20, today());
+        mvc.perform(get("/advisor").with(user("admin"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("AI đề xuất 20 khách nhưng bây giờ chỉ còn 8 khách khớp")))
+                .andExpect(content().string(containsString("triển khai sẽ nhắn")));
+    }
+
+    @Test
     void bamNhoAiKhiTatThiBaoLoiVaKhongGoiGi() throws Exception {
         mvc.perform(post("/advisor/run").with(user("admin")).with(csrf()))
                 .andExpect(redirectedUrl("/advisor"))
