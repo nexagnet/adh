@@ -350,18 +350,15 @@ public class AdvisorSnapshotService {
 
     /**
      * Trạng thái chiến dịch báo cho AI. Chỉ DANG_GUI và CHUA_DUYET là "còn chạy" (chặn đề xuất trùng khu vực và thời gian); các trạng thái còn lại
-     * chỉ để AI học từ kết quả: XONG (hết khách chờ), LUU_TRU (chủ shop đã lưu trữ), HET_HAN (đã quá ngày kết thúc nên hệ thống không gửi nữa),
+     * chỉ để AI học từ kết quả: XONG (hết khách chờ), LUU_TRU (chủ shop đã lưu trữ),
      * BO_DO (chưa từng duyệt tự gửi và tạo đã quá {@value #CAMPAIGN_STALE_DAYS} ngày).
      */
-    static String campaignState(boolean archived, long ready, boolean approved, LocalDate endOn, LocalDate createdOn, LocalDate today) {
+    static String campaignState(boolean archived, long ready, boolean approved, LocalDate createdOn, LocalDate today) {
         if (archived) {
             return "LUU_TRU";
         }
         if (ready == 0) {
             return "XONG";
-        }
-        if (endOn != null && endOn.isBefore(today)) {
-            return "HET_HAN";
         }
         if (!approved && createdOn != null && createdOn.isBefore(today.minusDays(CAMPAIGN_STALE_DAYS))) {
             return "BO_DO";
@@ -395,7 +392,7 @@ public class AdvisorSnapshotService {
                     long sent = rs.getLong("sent");
                     LocalDate endOn = rs.getObject("end_on", LocalDate.class);
                     OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
-                    String state = campaignState(rs.getBoolean("archived"), ready, rs.getBoolean("approved"), endOn,
+                    String state = campaignState(rs.getBoolean("archived"), ready, rs.getBoolean("approved"),
                             created == null ? null : created.atZoneSameInstant(ZONE).toLocalDate(), today);
                     String scope = rs.getString("geo_scope");
                     boolean enough = sent >= MIN_RESULT_SENT;

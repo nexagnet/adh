@@ -490,7 +490,7 @@ class AdvisorWebTest extends AbstractPostgresTest {
                 .query((rs, n) -> new Object[]{rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class),
                         rs.getObject(3, java.time.LocalTime.class), rs.getObject(4, java.time.LocalTime.class), rs.getObject(5), rs.getObject(6)}).single();
         assertThat(sched[0]).as("ngày bắt đầu AI đề xuất được đặt vào chiến dịch").isEqualTo(today());
-        assertThat(sched[1]).isEqualTo(today().plusDays(5));
+        assertThat(sched[1]).as("chiến dịch không còn ngày kết thúc").isNull();
         assertThat(sched[2]).isEqualTo(java.time.LocalTime.of(9, 0));
         assertThat(sched[3]).isEqualTo(java.time.LocalTime.of(11, 0));
         assertThat(sched[4]).isEqualTo(10);

@@ -215,9 +215,8 @@
                 </form>
             </div>
         </details>
-        <details class="more" th:unless="${campaign.archived()}" th:attr="open=${campaign.pastEnd()} ? 'open' : null" data-sub="Lưu trữ">
+        <details class="more" th:unless="${campaign.archived()}" data-sub="Lưu trữ">
             <summary>Lưu trữ chiến dịch cũ</summary>
-            <p th:if="${campaign.pastEnd()}"><span class="badge warn">HẾT HẠN</span> Chiến dịch đã quá ngày kết thúc nên hệ thống không gửi nữa. Nên lưu trữ để AI không nhầm là còn chạy.</p>
             <p class="hint">Lưu trữ khi chiến dịch đã xong hoặc không còn dùng. Hệ thống sẽ ngừng gửi Tin 1 mới, tắt tự nhận khách mới, trả các khách chưa nhắn về danh sách chưa được mời
                 (để AI và chiến dịch mới đề xuất lại) và AI đề xuất không còn coi chiến dịch này là đang chạy. Khách đã nhận Tin 1 vẫn được chăm tiếp (kết bạn, nhóm, AI trả lời).
                 Không xóa khách hay số điện thoại nào, kết quả thật được giữ để AI học, và khôi phục được (khôi phục chỉ bỏ dấu lưu trữ, các khách chưa nhắn đã quay về kho sẽ không tự vào lại chiến dịch).</p>
@@ -238,7 +237,6 @@
         <form th:action="@{/campaigns/{id}/schedule(id=${campaign.id})}" method="post" class="stack">
             <div class="formrow">
                 <label class="field">Bắt đầu từ ngày <input type="date" name="startOn" th:value="${sched.startOn}"></label>
-                <label class="field">Kết thúc ngày <input type="date" name="endOn" th:value="${sched.endOn}"></label>
                 <label class="field">Khung giờ từ <input type="time" name="windowFrom" th:value="${sched.windowFrom}"></label>
                 <label class="field">đến <input type="time" name="windowTo" th:value="${sched.windowTo}"></label>
                 <label class="field">Khách mỗi ngày (tối đa) <input type="number" name="dailyCap" min="1" th:value="${sched.dailyCap}" placeholder="theo hệ thống"></label>

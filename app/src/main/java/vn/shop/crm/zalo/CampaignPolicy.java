@@ -78,7 +78,6 @@ public class CampaignPolicy {
 
     public enum Block {
         NOT_STARTED("Chưa tới ngày bắt đầu của chiến dịch"),
-        ENDED("Đã qua ngày kết thúc của chiến dịch"),
         OUTSIDE_WINDOW("Ngoài khung giờ riêng của chiến dịch"),
         DAILY_CAP("Đã đủ hạn mức ngày riêng của chiến dịch"),
         GAP("Chưa đủ khoảng nghỉ riêng của chiến dịch"),
@@ -165,9 +164,6 @@ public class CampaignPolicy {
         if (raw.startOn() != null && today.isBefore(raw.startOn())) {
             return Optional.of(Block.NOT_STARTED);
         }
-        if (raw.endOn() != null && today.isAfter(raw.endOn())) {
-            return Optional.of(Block.ENDED);
-        }
         if (raw.windowFrom() != null) {
             Effective e = effective(raw);
             LocalTime t = now.toLocalTime();
@@ -250,11 +246,8 @@ public class CampaignPolicy {
         Integer cap = raw.dailyCap() == null ? null : Math.min(sys.daily(), raw.dailyCap());
         Integer gap = raw.gapSeconds() == null ? null : Math.max(sys.gapSeconds(), Math.min(MAX_GAP_SECONDS, raw.gapSeconds()));
         LocalDate start = raw.startOn();
-        LocalDate end = raw.endOn();
-        if (start != null && end != null && end.isBefore(start)) {
-            end = start;
-        }
-        Raw clamped = new Raw(start, end, from, to, cap, gap);
+        // 30/11/2026: chiến dịch không còn ngày kết thúc (tự xong khi hết khách chờ); cột end_on giữ nhưng luôn để trống.
+        Raw clamped = new Raw(start, null, from, to, cap, gap);
         validate(clamped);
         write(campaignId, clamped);
         messages.audit("LICH_CHIEN_DICH", campaignId, by);
@@ -287,7 +280,7 @@ public class CampaignPolicy {
         int n = jdbc.sql("""
                         UPDATE invitation_campaign SET start_on = :s, end_on = :e, window_from = :wf, window_to = :wt,
                             daily_cap = :cap, gap_seconds = :gap WHERE id = :id""")
-                .param("s", raw.startOn(), java.sql.Types.DATE).param("e", raw.endOn(), java.sql.Types.DATE)
+                .param("s", raw.startOn(), java.sql.Types.DATE).param("e", null, java.sql.Types.DATE)
                 .param("wf", raw.windowFrom(), java.sql.Types.TIME).param("wt", raw.windowTo(), java.sql.Types.TIME)
                 .param("cap", raw.dailyCap(), java.sql.Types.INTEGER).param("gap", raw.gapSeconds(), java.sql.Types.INTEGER)
                 .param("id", campaignId).update();
@@ -300,12 +293,6 @@ public class CampaignPolicy {
         ZaloAutoProperties p = cfg.props();
         ZaloMessageService.Limits sys = messages.limits();
         LocalDate today = clock.instant().atZone(clock.getZone()).toLocalDate();
-        if (raw.startOn() != null && raw.endOn() != null && raw.endOn().isBefore(raw.startOn())) {
-            throw new ImportException("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
-        }
-        if (raw.endOn() != null && raw.endOn().isBefore(today)) {
-            throw new ImportException("Ngày kết thúc phải từ hôm nay trở đi.");
-        }
         if ((raw.windowFrom() == null) != (raw.windowTo() == null)) {
             throw new ImportException("Hãy nhập đủ cả giờ bắt đầu và giờ kết thúc của khung giờ riêng, hoặc để trống cả hai.");
         }

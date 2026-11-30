@@ -90,11 +90,6 @@ public class InviteService {
             return archivedAt != null;
         }
 
-        /** Chưa lưu trữ nhưng đã quá ngày kết thúc của chiến dịch: hệ thống không gửi nữa, nên gợi ý lưu trữ. */
-        public boolean pastEnd() {
-            return archivedAt == null && endOn != null && endOn.isBefore(java.time.LocalDate.now(VN));
-        }
-
         /** Khu vực của chiến dịch: rỗng = mọi nơi; "U" = khách chưa rõ khu vực. */
         public String scopeLabel() {
             if (geoScope == null || geoScope.isBlank()) {

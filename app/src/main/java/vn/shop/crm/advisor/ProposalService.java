@@ -379,7 +379,7 @@ public class ProposalService {
         }
         long campaignId = invites.createCampaign(e.name(), e.template(), e.expiresDays(), count, e.area(), e.filter());
         // Lịch, khung giờ và hạn mức ngày AI đề xuất được đặt vào chiến dịch, nhưng luôn KẸP trong trần hệ thống (chỉ chặt hơn, không bao giờ nới).
-        policy.saveClamped(campaignId, new CampaignPolicy.Raw(p.startOn(), p.endOn(), p.windowFrom(), p.windowTo(), p.dailyCap(), null), by);
+        policy.saveClamped(campaignId, new CampaignPolicy.Raw(p.startOn(), null, p.windowFrom(), p.windowTo(), p.dailyCap(), null), by);
         // Cấu hình sẵn thêm: hoãn khi mưa lớn (chỉ HOÃN, không bao giờ gửi nhanh hơn hay nhiều hơn); ngày trong tuần và ngưỡng tự dừng theo hệ thống.
         policy.saveExtra(campaignId, new CampaignPolicy.Extra(p.weekdays(), true, null), by);
         jdbc.sql("""
