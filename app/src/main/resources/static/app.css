@@ -844,6 +844,25 @@ pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 .tabs a:hover { color: var(--text); }
 .tabs a.active { color: var(--primary-dark); border-bottom-color: var(--primary); }
 
+/* Thanh phần phụ (ui.js): nút bấm dạng viên thuốc dưới thanh tab chính, mỗi lúc hiện một phần của tab */
+.subtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.subtab { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); font: inherit; font-weight: 650; cursor: pointer; }
+.subtab:hover { color: var(--text); border-color: var(--field); }
+.subtab[aria-selected=true] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.subtab-count { min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-size: 14px; line-height: 22px; text-align: center; }
+.subtab[aria-selected=true] .subtab-count { background: #fff; color: var(--primary-dark); }
+@media (max-width: 700px) {
+    .subtabs { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; padding: 0 4px 4px; -webkit-overflow-scrolling: touch; }
+    .subtab { flex: none; white-space: nowrap; }
+}
+
+/* Cửa sổ nhỏ báo lỗi (ui.js): nằm trên trang đang làm, không chuyển trang */
+dialog.err-dialog { width: min(480px, calc(100vw - 32px)); padding: 22px 24px; border: 1px solid var(--bad); border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 18px 50px rgba(23, 42, 38, .28); }
+dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .38); }
+dialog.err-dialog h2 { margin: 0 0 10px; font-size: 20px; color: var(--bad); }
+dialog.err-dialog p { margin: 0 0 12px; overflow-wrap: anywhere; }
+dialog.err-dialog button { margin-top: 4px; }
+
 /* Nhóm "Khác" của menu: gập, hiện tổng số việc trên dòng tiêu đề */
 .nav details.nav-more > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 39px; border-radius: 7px; list-style: none; }
 .nav details.nav-more > summary::-webkit-details-marker { display: none; }

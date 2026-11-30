@@ -173,6 +173,15 @@ class ZaloAdminPageTest extends AbstractPostgresTest {
     }
 
     @Test
+    void formGuiNgamBaoLoiBangMaLoiKhongChuyenTrang() throws Exception {
+        // Form gửi ngầm (ui.js) gắn tiêu đề X-Adh-Fetch: lỗi trả 400 kèm thông báo để trang hiện cửa sổ nhỏ, không chuyển hướng.
+        mvc.perform(post("/zalo/limits").with(owner()).with(csrf()).header("X-Adh-Fetch", "1")
+                        .param("daily", "301").param("hourly", "5").param("gap", "2"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("từ 1 đến 300")));
+    }
+
+    @Test
     void hanMucKhongVuotTranCung() throws Exception {
         mvc.perform(post("/zalo/limits").with(owner()).with(csrf()).param("daily", "301").param("hourly", "5").param("gap", "2"))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/zalo?tab=gioi-han"))

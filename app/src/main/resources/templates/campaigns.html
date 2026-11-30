@@ -44,7 +44,7 @@
     <form th:action="@{/campaigns}" method="post" th:if="${!paused and tab == 'moi'}" class="stack">
         <input type="hidden" name="proposalId" th:if="${prefill != null}" th:value="${prefill.proposalId}">
         <span id="prefill-values" hidden th:if="${prefill != null}" th:attr="data-values=${prefill.valuesJson}"></span>
-        <div class="panel stack">
+        <div class="panel stack" data-sub="1. Chọn khách">
             <h2>Bước 1. Chọn khu vực và số khách</h2>
             <div class="formrow">
                 <label class="field grow2">Tên chiến dịch <input type="text" name="name" required maxlength="100" placeholder="Nóng đợt 1, miền Nam" th:value="${prefill != null ? prefill.name : null}"></label>
@@ -75,7 +75,7 @@
             </details>
         </div>
 
-        <details class="panel stack" id="template-panel">
+        <details class="panel stack" id="template-panel" data-sub="1. Chọn khách">
             <summary><strong>Bắt đầu từ mẫu</strong></summary>
             <p class="muted">Chọn một mẫu để điền sẵn "Lọc khách kỹ hơn" ở dưới, rồi sửa tiếp nếu muốn. Chọn mẫu chỉ điền các ô, chưa tạo chiến dịch và chưa gửi gì.</p>
             <ul class="template-list">
@@ -98,7 +98,7 @@
             <p id="template-note" class="hint" aria-live="polite"></p>
         </details>
 
-        <details class="panel stack more">
+        <details class="panel stack more" data-sub="1. Chọn khách">
             <summary><strong>Lọc khách kỹ hơn (không bắt buộc)</strong></summary>
             <p class="muted">Mọi điều kiện kết hợp bằng "và": khách phải thỏa tất cả điều kiện đã chọn. Bộ lọc chỉ làm hẹp danh sách khách đã duyệt, không bao giờ mở rộng:
                 khách từ chối, bị chặn, cần kiểm tra hay đã từng được mời vẫn không được nhắn. Để trống là không lọc. Muốn "hoặc" thì tạo hai chiến dịch.</p>
@@ -177,14 +177,14 @@
             <p class="hint">Mẫu chỉ lưu các điều kiện lọc và thứ tự lấy khách, không lưu khách, số điện thoại hay nội dung tin.</p>
         </details>
 
-        <div class="panel stack">
+        <div class="panel stack" data-sub="2. Soạn tin">
             <h2>Bước 2. Soạn tin nhắn</h2>
             <label class="field">Nội dung tin (có thể dùng {ten}, {cua_hang} và {mien} (Miền Bắc/Trung/Nam theo tỉnh của khách); {link} chỉ cần khi gửi link mời riêng)
                 <textarea name="template" rows="5" maxlength="800" th:text="${defaultTemplate}"></textarea></label>
             <p class="muted">Tin tư vấn sản phẩm là tin quảng cáo (khác với chữ trên giấy in và trang quét QR, vẫn chỉ để kết nối). Cần có câu cho khách biết cách xin ngừng nhận tin.</p>
         </div>
 
-        <div class="panel strong stack">
+        <div class="panel strong stack" data-sub="3. Tạo chiến dịch">
             <h2>Bước 3. Kiểm tra và tạo chiến dịch</h2>
             <div class="actions">
                 <button type="button" class="btn secondary" id="preview-button" th:attr="data-url=@{/campaigns/preview}">Xem trước số khách khớp</button>
@@ -197,7 +197,7 @@
     </form>
 
 
-    <details class="more" th:if="${tab == 'moi'}">
+    <details class="more" th:if="${tab == 'moi'}" data-sub="Cài đặt chung">
         <summary>Cách nhận biết đơn đổi</summary>
         <form th:action="@{/campaigns/exchange-markers}" method="post" class="stack">
             <p class="muted">File đơn của hãng không có trạng thái "đổi hàng" riêng, nên cần cho hệ thống biết đơn đổi của shop trông thế nào. Gõ chữ có trong file (không phân biệt hoa thường), cách nhau bằng dấu phẩy.
@@ -209,7 +209,7 @@
         </form>
     </details>
 
-    <details class="more" th:if="${tab == 'moi'}">
+    <details class="more" th:if="${tab == 'moi'}" data-sub="Cài đặt chung">
         <summary>Nội dung tin mặc định</summary>
         <form th:action="@{/campaigns/default-template}" method="post" class="stack">
             <p class="muted">Soạn một lần ở đây, các chiến dịch mới sẽ điền sẵn nội dung này (vẫn sửa được cho từng chiến dịch). Để trống rồi lưu thì dùng lại nội dung có sẵn.</p>
@@ -219,7 +219,7 @@
         </form>
     </details>
 
-    <section class="stack" th:if="${tab == 'ds'}" aria-labelledby="campaign-list">
+    <section class="stack" th:if="${tab == 'ds'}" aria-labelledby="campaign-list" data-sub="Các chiến dịch">
         <header class="page-head">
             <div class="titles"><h2 id="campaign-list">Các chiến dịch</h2></div>
             <div class="actions">
@@ -257,7 +257,7 @@
         <p class="muted" th:if="${campaigns.isEmpty()}">Chưa có chiến dịch nào.</p>
         <p class="muted small" th:unless="${campaigns.isEmpty()}">Lượt bấm link không phải số người đã vào nhóm.</p>
     </section>
-    <details class="more" th:if="${tab == 'ds'}">
+    <details class="more" th:if="${tab == 'ds'}" data-sub="Số liệu chung">
         <summary>Số liệu tất cả chiến dịch</summary>
         <div class="cards c4">
             <div class="card"><div class="big" th:text="${contact.eligible}">0</div><div class="label">Đã duyệt, đủ điều kiện mời</div></div>
@@ -266,7 +266,7 @@
             <a class="card" th:href="@{/groups}"><div class="big" th:text="${stats.openGroups}">0</div><div class="label">Nhóm đang nhận khách</div></a>
         </div>
     </details>
-    <details class="notice" th:if="${tab == 'ds'}">
+    <details class="notice" th:if="${tab == 'ds'}" data-sub="Cách làm">
         <summary>Cách làm (tài khoản Zalo phụ)</summary>
         <ol>
             <li>Tạo chiến dịch (có thể chỉ chọn khách một miền, ví dụ trời rét thì chọn miền cần nhắn), hoặc duyệt một đề xuất ở <a th:href="@{/advisor}">Đề xuất của AI</a> để có sẵn khu vực, ngày, khung giờ và hạn mức ngày.</li>
