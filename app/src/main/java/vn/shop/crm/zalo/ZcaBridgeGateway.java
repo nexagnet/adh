@@ -155,13 +155,19 @@ public class ZcaBridgeGateway implements ZaloLink {
             java.util.Set<Long> asked = new java.util.HashSet<>();
             windows.forEach(w -> asked.add(w.id()));
             java.util.Set<Long> found = new java.util.HashSet<>();
+            java.util.Set<Long> covered = new java.util.HashSet<>();
             for (JsonNode w : n.path("windows")) {
                 String id = w.path("id").asString("");
-                if (id.matches("[0-9]{1,18}") && w.path("found").asBoolean(false) && asked.contains(Long.parseLong(id))) {
-                    found.add(Long.parseLong(id));
+                if (id.matches("[0-9]{1,18}") && asked.contains(Long.parseLong(id))) {
+                    if (w.path("found").asBoolean(false)) {
+                        found.add(Long.parseLong(id));
+                    }
+                    if (w.path("covered").asBoolean(false)) {
+                        covered.add(Long.parseLong(id));
+                    }
                 }
             }
-            return new SentHistory(true, null, n.path("complete").asBoolean(false), found);
+            return new SentHistory(true, null, n.path("complete").asBoolean(false), found, covered);
         } catch (Unreachable e) {
             return SentHistory.failed("BRIDGE_DOWN");
         } catch (Exception e) {

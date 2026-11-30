@@ -1865,7 +1865,7 @@ test('đối chiếu tin đã gửi: chỉ báo có hay không có tin của mì
   ]);
   assert.equal(r.ok, true);
   assert.equal(r.complete, true);
-  assert.deepEqual(r.windows, [{ id: '11', found: true }, { id: '12', found: false }, { id: '13', found: true }]);
+  assert.deepEqual(r.windows, [{ id: '11', found: true, covered: true }, { id: '12', found: false, covered: true }, { id: '13', found: true, covered: true }]);
   assert.equal(r.selfCount, 3);
   assert.ok(!JSON.stringify(r).includes('msgId'));
   assert.deepEqual(c.adapter.adds, []);
@@ -1889,7 +1889,26 @@ test('đối chiếu tin đã gửi: chưa lật tới cửa sổ cũ nhất th�
   assert.equal(r.complete, false);
   assert.equal(r.pages, 3);
   assert.deepEqual(c.adapter.historyReads, [null, '29', '27']);
-  assert.deepEqual(r.windows, [{ id: '5', found: false }]);
+  assert.deepEqual(r.windows, [{ id: '5', found: false, covered: false }]);
+  c.cleanup();
+});
+
+test('đối chiếu tin đã gửi: cửa sổ gần đã được đọc tới thì covered=true dù cửa sổ cũ hơn chưa tới (complete=false)', async () => {
+  const c = setup({ env: { ...histEnv, BRIDGE_HISTORY_MAX_PAGES: '2' } });
+  await c.bridge.start();
+  await loginAndListen(c);
+  const t = c.clock.t;
+  c.adapter.historyPages = [
+    [{ ts: t - 1000, msgId: '30', self: false }, { ts: t - 60_000, msgId: '29', self: true }],
+    [{ ts: t - 120_000, msgId: '28', self: false }, { ts: t - 200_000, msgId: '27', self: false }],
+  ];
+  const r = await c.bridge.checkSentHistory([
+    { id: '1', from: t - 150_000, to: t - 140_000 },        // đã đọc qua (tin cũ nhất 200 giây trước), không có tin mình
+    { id: '2', from: t - 80_000, to: t - 40_000 },          // có tin mình
+    { id: '3', from: t - 9_000_000, to: t - 8_990_000 },    // cũ hơn mọi thứ đã đọc
+  ]);
+  assert.equal(r.complete, false);
+  assert.deepEqual(r.windows, [{ id: '1', found: false, covered: true }, { id: '2', found: true, covered: true }, { id: '3', found: false, covered: false }]);
   c.cleanup();
 });
 

@@ -163,6 +163,15 @@ class Tin1HistoryTest extends AbstractPostgresTest {
     }
 
     @Test
+    void cuaSoDaDocToiThiKetLuanChuaGuiDuLichSuChuaDocHetCuaSoCuHon() {
+        fake.historyResult = new ZaloGateway.SentHistory(true, "INCOMPLETE", false, Set.of(), Set.of(invitation));
+        var r = history.checkCampaign(campaign, "mẹ");
+        assertThat(r.none()).isEqualTo(1);
+        assertThat(historyState()).isEqualTo("NONE");
+        assertThat(attention.retryInviteCount(campaign)).isEqualTo(1);
+    }
+
+    @Test
     void chuaDocToiKhoangGioDoThiKhongKetLuanVaKhongChoGuiLai() {
         fake.historyResult = new ZaloGateway.SentHistory(true, "INCOMPLETE", false, Set.of());
         assertThat(history.checkCampaign(campaign, "mẹ").unreadable()).isEqualTo(1);

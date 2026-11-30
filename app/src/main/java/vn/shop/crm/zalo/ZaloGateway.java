@@ -126,9 +126,18 @@ public interface ZaloGateway {
      * Kết quả đối chiếu tin đã gửi (29/11/2026, chủ shop duyệt, CHỈ ĐỌC). {@code found} là các mã lời mời mà lịch sử trò chuyện có tin do CHÍNH tài khoản phụ gửi
      * trong cửa sổ giờ. {@code complete = false}: chưa đọc tới cửa sổ cũ nhất, nên việc không thấy KHÔNG có nghĩa là chưa gửi. Không có mã người hay nội dung.
      */
-    record SentHistory(boolean ok, String code, boolean complete, java.util.Set<Long> found) {
+    record SentHistory(boolean ok, String code, boolean complete, java.util.Set<Long> found, java.util.Set<Long> covered) {
+        /** {@code covered}: cửa sổ mà lịch sử đã đọc tới trước giờ bắt đầu, nên không thấy tin nghĩa là chưa gửi dù {@code complete = false}. {@code null} = chỉ dựa vào {@code complete}. */
+        public SentHistory(boolean ok, String code, boolean complete, java.util.Set<Long> found) {
+            this(ok, code, complete, found, null);
+        }
+
+        public boolean covers(long windowId) {
+            return complete || (covered != null && covered.contains(windowId));
+        }
+
         public static SentHistory failed(String code) {
-            return new SentHistory(false, code, false, java.util.Set.of());
+            return new SentHistory(false, code, false, java.util.Set.of(), null);
         }
     }
 

@@ -204,14 +204,14 @@ public class Tin1HistoryCheck implements ZaloTickHook {
                 } else if (markDelivered(r)) {
                     sent++;
                 }
-            } else if (h.complete()) {
+            } else if (h.covers(r.id())) {
                 none += mark(r, "NONE");
             } else {
                 unreadable += mark(r, "UNREADABLE");
             }
         }
         messages.audit("DOI_CHIEU_TIN_1_XONG", rows.size(), "system");
-        return new Outcome(true, h.complete() ? null : "INCOMPLETE", sent, none, unreadable);
+        return new Outcome(true, unreadable == 0 ? null : "INCOMPLETE", sent, none, unreadable);
     }
 
     /**
