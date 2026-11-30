@@ -39,7 +39,7 @@
     <details class="more">
     <summary>Cần xuất Excel từ ngày nào?</summary>
     <p class="hint">Hệ thống không tự đăng nhập vào trang của hãng, nên mẹ xuất file bằng tay rồi tải lên đây. Mục này cho biết nên xuất từ ngày nào.</p>
-    <div class="panel stack" th:each="a : ${advice}" style="margin-top:12px">
+    <div class="panel stack mt-12" th:each="a : ${advice}">
         <h3 th:text="${a.carrier.label()}">J&amp;T Express</h3>
         <p th:if="${!a.hasData}">Chưa nhập đơn nào của hãng này. Lần đầu, hãy xuất từ ngày cửa hàng bắt đầu gửi hàng qua hãng,
             chia thành nhiều file theo từng khoảng ngày ngắn nếu cần.</p>

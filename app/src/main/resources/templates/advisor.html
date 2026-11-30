@@ -212,7 +212,7 @@
             <li th:each="n : ${notes}">
                 <span th:text="${n.body}">Ưu tiên miền Bắc trước Tết</span>
                 <span class="muted small" th:text="'· còn hiệu lực đến ' + ${#temporals.format(n.expiresOn, 'dd/MM/yyyy')} + (${n.daysLeft} == 0 ? ' (hết hạn hôm nay)' : ' (còn ' + ${n.daysLeft} + ' ngày)')">còn 10 ngày</span>
-                <form th:action="@{/advisor/notes/{id}/remove(id=${n.id})}" method="post" style="display:inline">
+                <form class="flow" th:action="@{/advisor/notes/{id}/remove(id=${n.id})}" method="post">
                     <button type="submit" class="btn secondary">Gỡ</button>
                 </form>
             </li>
