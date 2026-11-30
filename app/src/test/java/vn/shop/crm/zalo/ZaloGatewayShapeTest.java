@@ -65,7 +65,7 @@ class ZaloGatewayShapeTest {
         assertThat(users).containsExactlyInAnyOrder("ZaloFriendRequestSender.java", "ZaloMessageService.java", "ZaloMessenger.java",
                 "ZcaBridgeGateway.java", "ManualZaloGateway.java", "SafeZaloLink.java");
         String sender = Files.readString(Path.of("src/main/java/vn/shop/crm/zalo/ZaloFriendRequestSender.java"));
-        assertThat(sender).contains("sendFriendRequest", "friend_request_at IS NULL", "inbound_at IS NULL", "policy.blocker",
+        assertThat(sender).contains("sendFriendRequest", "friend_request_at IS NULL", "inbound_at IS NULL",
                         "testMode.onlyTestSql", "contacts.stillEligible", "UNKNOWN")
                 .doesNotContain("sendByPhone", "sendByUid", "addToGroup", "createGroup", "findByPhone", "while", "Random");
     }
@@ -84,7 +84,7 @@ class ZaloGatewayShapeTest {
         assertThat(users).containsExactlyInAnyOrder("ZaloFriendAskSender.java", "ZaloMessageService.java", "ZcaBridgeGateway.java");
         String sender = Files.readString(Path.of("src/main/java/vn/shop/crm/zalo/ZaloFriendAskSender.java"));
         assertThat(sender).contains("Kind.ASK_FRIEND", "sendByUid", "friendPausedUntil", "friend_ask_at IS NULL", "friend_request_at IS NULL", "inbound_at IS NULL",
-                        "tin1_blocked_at IS NULL", "policy.blocker", "testMode.onlyTestSql", "contacts.stillEligible", "hasUnresolved", "UNKNOWN")
+                        "tin1_blocked_at IS NULL", "testMode.onlyTestSql", "contacts.stillEligible", "hasUnresolved", "UNKNOWN")
                 .doesNotContain("sendByPhone", "addToGroup", "createGroup", "findByPhone", "while", "Random");
     }
 

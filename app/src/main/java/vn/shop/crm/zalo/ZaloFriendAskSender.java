@@ -15,9 +15,7 @@ import vn.shop.crm.zalo.ZaloMessenger.Kind;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * (25/11/2026, bổ sung theo lời chủ dự án) Cũng gửi đúng MỘT tin này cho khách có lời mời kết bạn ĐÃ bị tự thu hồi vì quá hạn chưa đồng ý ({@link ZaloFriendUndoSender}):
@@ -57,10 +55,9 @@ public class ZaloFriendAskSender {
     private final SendService sends;
     private final Clock clock;
     private final TestMode testMode;
-    private final CampaignPolicy policy;
 
     public ZaloFriendAskSender(JdbcClient jdbc, AppSettings settings, ZaloMessageService messages, ContactService contacts,
-                               InviteService invites, SendService sends, Clock clock, TestMode testMode, CampaignPolicy policy) {
+                               InviteService invites, SendService sends, Clock clock, TestMode testMode) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.messages = messages;
@@ -69,7 +66,6 @@ public class ZaloFriendAskSender {
         this.sends = sends;
         this.clock = clock;
         this.testMode = testMode;
-        this.policy = policy;
     }
 
     /** Một nhịp: gửi tối đa MỘT tin nhờ kết bạn lại, chỉ khi lời mời kết bạn đang tạm dừng vì Zalo báo danh sách đầy. */
@@ -82,11 +78,7 @@ public class ZaloFriendAskSender {
         if (general.isPresent() && general.get() != ZaloMessageService.Block.GAP) {
             return Step.BLOCKED;
         }
-        Map<Long, Boolean> open = new HashMap<>();
         for (Task t : due(paused)) {
-            if (!open.computeIfAbsent(t.campaignId(), id -> policy.blocker(id).isEmpty())) {
-                continue;
-            }
             if (!contacts.stillEligible(t.customerId())) {
                 close(t);
                 continue;

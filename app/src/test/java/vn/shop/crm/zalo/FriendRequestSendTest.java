@@ -101,6 +101,26 @@ class FriendRequestSendTest extends AbstractPostgresTest {
                 .query(String.class).optional().orElse(null);
     }
 
+    private void ketThucChienDich() {
+        jdbc.sql("UPDATE invitation_campaign SET end_on = :d WHERE id = :c")
+                .param("d", java.time.LocalDate.of(2026, 11, 1)).param("c", campaign).update();
+    }
+
+    @Test
+    void chienDichQuaNgayKetThucVanGuiLoiMoiKetBanChoKhachDaNhanTin1() {
+        inviteOne();
+        ketThucChienDich();
+        gap();
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.FRIEND_SENT);
+    }
+
+    @Test
+    void chienDichQuaNgayKetThucVanGuiTinNhoKetBanLai() {
+        hitZ223();
+        ketThucChienDich();
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.ASK_SENT);
+    }
+
     @Test
     void sauTin1TaiKhoanPhuGuiMotLoiMoiKetBanChoDungNguoiDoVaKhongGuiLai() {
         long invitation = inviteOne();

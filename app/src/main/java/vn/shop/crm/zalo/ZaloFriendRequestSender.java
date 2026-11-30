@@ -13,9 +13,7 @@ import vn.shop.crm.zalo.ZaloMessageService.Delivery;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tài khoản phụ CHỦ ĐỘNG gửi lời mời kết bạn ngay sau Tin 1 (chủ shop chốt 24/11/2026): người nhận đồng ý thì {@link ZaloAutoService} nhận ra
@@ -55,10 +53,9 @@ public class ZaloFriendRequestSender {
     private final SendService sends;
     private final Clock clock;
     private final TestMode testMode;
-    private final CampaignPolicy policy;
 
     public ZaloFriendRequestSender(JdbcClient jdbc, AppSettings settings, ZaloMessageService messages, ContactService contacts,
-                                   InviteService invites, SendService sends, Clock clock, TestMode testMode, CampaignPolicy policy) {
+                                   InviteService invites, SendService sends, Clock clock, TestMode testMode) {
         this.jdbc = jdbc;
         this.settings = settings;
         this.messages = messages;
@@ -67,7 +64,6 @@ public class ZaloFriendRequestSender {
         this.sends = sends;
         this.clock = clock;
         this.testMode = testMode;
-        this.policy = policy;
     }
 
     /** Câu kèm lời mời: tên shop thay vào, quá 150 ký tự thì dùng câu ngắn không có tên shop. */
@@ -92,11 +88,7 @@ public class ZaloFriendRequestSender {
         if (general.isPresent() && general.get() != ZaloMessageService.Block.GAP) {
             return Step.BLOCKED;
         }
-        Map<Long, Boolean> open = new HashMap<>();
         for (Task t : due()) {
-            if (!open.computeIfAbsent(t.campaignId(), id -> policy.blocker(id).isEmpty())) {
-                continue;
-            }
             if (!contacts.stillEligible(t.customerId())) {
                 close(t);
                 continue;
