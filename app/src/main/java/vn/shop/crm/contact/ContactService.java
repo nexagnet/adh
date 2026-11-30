@@ -258,6 +258,23 @@ public class ContactService {
         return out;
     }
 
+    /**
+     * Số khách THẬT (bỏ số thử) đã được nhắn Tin 1 rồi từ chối nhắn thêm (còn hiệu lực), ở một khu vực (null hay rỗng = mọi nơi). Chỉ đếm;
+     * dùng để so sánh các lần trước ở thẻ đề xuất của AI.
+     */
+    public long optedOutAfterInvite(String area) {
+        StringBuilder sql = new StringBuilder("SELECT count(DISTINCT c.id) FROM customer c "
+                + "JOIN invitation i ON i.customer_id = c.id AND i.sent_at IS NOT NULL "
+                + "WHERE EXISTS (SELECT 1 FROM suppression s WHERE s.phone_hash = " + SUPPRESSED_HASH
+                + " AND s.reason = 'OPT_OUT' AND s.lifted_at IS NULL)" + NOT_TEST);
+        var areaCodes = appendArea(sql, area);
+        var spec = jdbc.sql(sql.toString());
+        if (areaCodes != null) {
+            spec = spec.param("areaCodes", areaCodes);
+        }
+        return spec.query(Long.class).single();
+    }
+
     private java.util.Map<String, Long> countsByProvince(String sql) {
         java.util.Map<String, Long> out = new java.util.LinkedHashMap<>();
         jdbc.sql(sql).query((rs, i) -> java.util.Map.entry(rs.getString("p"), rs.getLong("n"))).list()

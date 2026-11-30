@@ -86,7 +86,9 @@
                 <h4>Nhịp gửi</h4>
                 <p th:if="${sc.allowedDays() == 0}" class="notice warn">Không có ngày nào được gửi trong khoảng này (đã loại các thứ không gửi), nên chiến dịch sẽ không gửi được tin nào.</p>
                 <p th:if="${sc.allowedDays() > 0}">
-                    <strong th:text="${p.dailyCap} + ' khách mỗi ngày'">10 khách mỗi ngày</strong>
+                    <strong th:text="${effectiveCaps.get(p.id)} + ' khách mỗi ngày'">10 khách mỗi ngày</strong>
+                    <span class="muted small" th:if="${effectiveCaps.get(p.id) < p.dailyCap}"
+                          th:text="'(AI đề xuất ' + ${p.dailyCap} + ', hệ thống hạ xuống vì trần chung)'">(hạ xuống)</span>
                     <span th:if="${sc.sendDays() > 0}" th:text="', gửi xong sau ' + ${sc.sendDays()} + ' ngày gửi (dự kiến xong ngày ' + ${sc.finishLabel()} + ')'">, xong sau 4 ngày</span>
                     <span class="muted small">, khung giờ <span th:text="${#temporals.format(p.windowFrom, 'HH:mm')}">09:00</span> đến <span th:text="${#temporals.format(p.windowTo, 'HH:mm')}">11:00</span>. Mưa lớn thì hệ thống tự hoãn.</span>
                 </p>
@@ -110,6 +112,34 @@
                 <strong>Bộ lọc khách của AI:</strong>
                 <ul><li th:each="l : ${p.filterLines()}" th:text="${l}">Không có đơn hủy</li></ul>
             </div>
+            <th:block th:with="hi=${histories.get(p.id)}"><div class="send-plan" th:if="${hi != null}">
+                <h4>So với các lần trước</h4>
+                <div class="table-wrap">
+                    <table class="history">
+                        <thead><tr><th scope="col"></th><th scope="col">Đã nhắn</th><th scope="col">Kết bạn</th><th scope="col">Vào nhóm</th><th scope="col">Từ chối</th></tr></thead>
+                        <tbody>
+                        <tr>
+                            <td>Khách <span th:text="${p.areaLabel}">Miền Nam</span> đã được mời</td>
+                            <td th:text="${hi.sent}">20</td>
+                            <td th:if="${hi.enough()}" th:text="${hi.friended} + ' (' + ${#numbers.formatDecimal(hi.friendedPercent(), 1, 0)} + '%)'">8 (40%)</td>
+                            <td th:if="${hi.enough()}" th:text="${hi.joined} + ' (' + ${#numbers.formatDecimal(hi.joinedPercent(), 1, 0)} + '%)'">5 (25%)</td>
+                            <td th:if="${hi.enough()}" th:text="${hi.optedOut} + ' (' + ${#numbers.formatDecimal(hi.refusalPercent(), 1, 0)} + '%)'">1 (5%)</td>
+                            <td th:unless="${hi.enough()}" colspan="3" class="muted">Chưa đủ số liệu</td>
+                        </tr>
+                        <tr th:if="${historyAll != null}">
+                            <td>Mọi khu vực</td>
+                            <td th:text="${historyAll.sent}">96</td>
+                            <td th:if="${historyAll.enough()}" th:text="${historyAll.friended} + ' (' + ${#numbers.formatDecimal(historyAll.friendedPercent(), 1, 0)} + '%)'">29 (30%)</td>
+                            <td th:if="${historyAll.enough()}" th:text="${historyAll.joined} + ' (' + ${#numbers.formatDecimal(historyAll.joinedPercent(), 1, 0)} + '%)'">17 (18%)</td>
+                            <td th:if="${historyAll.enough()}" th:text="${historyAll.optedOut} + ' (' + ${#numbers.formatDecimal(historyAll.refusalPercent(), 1, 0)} + '%)'">4 (4%)</td>
+                            <td th:unless="${historyAll.enough()}" colspan="3" class="muted">Chưa đủ số liệu</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted small" th:if="${!hi.enough()}">Khu vực này mới nhắn <span th:text="${hi.sent}">0</span> khách (dưới 5): đây là lần thử đầu, chưa có gì để so.</p>
+                <p class="muted small" th:if="${hi.enough()}">Tỉ lệ theo số khách thật đã nhắn Tin 1 ở khu vực, không tính số thử; dưới 20 khách thì còn nhiễu.</p>
+            </div></th:block>
             <th:block th:with="lg=${lights.get(p.id)}"><div class="light-box" th:if="${lg != null}">
                 <p><strong>Mức chắc:</strong> <span class="badge" th:classappend="${lg.css()}" th:text="${lg.label()}">Cần để ý</span>
                     <span class="muted small">(mã tính từ số khách đã nhắn ở khu vực, không phải AI tự chấm)</span></p>

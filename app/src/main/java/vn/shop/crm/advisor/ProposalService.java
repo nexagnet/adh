@@ -239,6 +239,50 @@ public class ProposalService {
         return new Track(outcomes, base[0], base[0] == 0 ? null : 100.0 * base[1] / base[0], base[0] == 0 ? null : 100.0 * base[2] / base[0]);
     }
 
+    /** Phễu các lần mời trước ở một khu vực (hoặc mọi nơi): đã nhắn, kết bạn, vào nhóm, từ chối. Chỉ khách thật. */
+    public record History(long sent, long friended, long joined, long optedOut) {
+        public boolean enough() {
+            return sent >= Outcome.MIN_SENT;
+        }
+
+        public Double friendedPercent() {
+            return sent == 0 ? null : 100.0 * friended / sent;
+        }
+
+        public Double joinedPercent() {
+            return sent == 0 ? null : 100.0 * joined / sent;
+        }
+
+        public Double refusalPercent() {
+            return sent == 0 ? null : 100.0 * optedOut / sent;
+        }
+    }
+
+    /** Phễu các lần mời trước của khách thật ở khu vực (null hay rỗng = mọi khu vực). Chỉ đếm, không ghi gì. */
+    public History history(String area) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT count(*) FILTER (WHERE i.sent_at IS NOT NULL), count(*) FILTER (WHERE i.friended_at IS NOT NULL),
+                       count(*) FILTER (WHERE i.joined_at IS NOT NULL)
+                FROM invitation i JOIN customer c ON c.id = i.customer_id
+                WHERE i.sent_at IS NOT NULL AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)""");
+        String scope = area == null || area.isBlank() ? null : area.strip();
+        long[] f;
+        if (scope == null) {
+            f = jdbc.sql(sql.toString()).query((rs, n) -> new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)}).single();
+        } else if (GeoArea.UNKNOWN.equals(scope)) {
+            f = jdbc.sql(sql + " AND c.province IS NULL").query((rs, n) -> new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)}).single();
+        } else {
+            var parsed = GeoArea.parse(scope);
+            if (parsed.isEmpty()) {
+                return new History(0, 0, 0, 0);
+            }
+            f = jdbc.sql(sql + " AND c.province IN (:codes)")
+                    .param("codes", vn.shop.crm.geo.VnGeo.in(parsed.get()).stream().map(vn.shop.crm.geo.Province::code).toList())
+                    .query((rs, n) -> new long[]{rs.getLong(1), rs.getLong(2), rs.getLong(3)}).single();
+        }
+        return new History(f[0], f[1], f[2], contacts.optedOutAfterInvite(scope));
+    }
+
     /** Số khách THẬT (bỏ số thử) đã được nhắn Tin 1 ở một khu vực: cơ sở để biết khu vực đã có số liệu để so sánh chưa. Chỉ đếm. */
     public long sentInArea(String area) {
         StringBuilder sql = new StringBuilder("""

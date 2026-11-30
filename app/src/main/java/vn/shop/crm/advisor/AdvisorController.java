@@ -15,6 +15,7 @@ import vn.shop.crm.common.ImportException;
 import vn.shop.crm.contact.CampaignPreview;
 import vn.shop.crm.contact.ContactService;
 import vn.shop.crm.invite.InviteService;
+import vn.shop.crm.zalo.ZaloMessageService;
 
 /**
  * Trang "Đề xuất của AI" (D21): bấm nhờ AI đề xuất, xem lý do và số liệu đã gửi, duyệt (tạo chiến dịch CHƯA duyệt tự gửi) hoặc bỏ qua.
@@ -31,10 +32,12 @@ class AdvisorController {
     private final TaskExecutor executor;
     private final CampaignPreview preview;
     private final InviteService invites;
+    private final ZaloMessageService messages;
 
     AdvisorController(AdvisorService advisor, ProposalService proposals, AdvisorNotes notes, ShopProfile shop,
                       AdvisorStore store, @Qualifier("applicationTaskExecutor") TaskExecutor executor, CampaignPreview preview,
-                      InviteService invites) {
+                      InviteService invites, ZaloMessageService messages) {
+        this.messages = messages;
         this.preview = preview;
         this.invites = invites;
         this.shop = shop;
@@ -58,6 +61,9 @@ class AdvisorController {
         model.addAttribute("previews", previews);
         model.addAttribute("lights", lights(open, previews));
         model.addAttribute("schedules", schedules(open, previews));
+        model.addAttribute("effectiveCaps", effectiveCaps(open));
+        model.addAttribute("histories", histories(open));
+        model.addAttribute("historyAll", open.isEmpty() ? null : safeHistory(null));
         model.addAttribute("messageLines", messageLines(open.isEmpty()));
         model.addAttribute("decided", proposals.decided());
         model.addAttribute("runs", proposals.runs());
@@ -94,9 +100,46 @@ class AdvisorController {
                                                                 java.util.Map<Long, CampaignPreview.Result> previews) {
         java.util.Map<Long, ProposalCard.Schedule> out = new java.util.HashMap<>();
         for (ProposalService.Proposal p : open) {
-            out.put(p.id(), ProposalCard.schedule(p.startOn(), p.endOn(), p.weekdays(), p.dailyCap(), willInvite(p, previews)));
+            out.put(p.id(), ProposalCard.schedule(p.startOn(), p.endOn(), p.weekdays(), effectiveCap(p), willInvite(p, previews)));
         }
         return out;
+    }
+
+    /** Hạn mức ngày thật sẽ áp dụng: khi triển khai, hạn mức AI đề xuất bị kẹp về trần hệ thống nếu cao hơn ({@code CampaignPolicy.saveClamped}). */
+    private int effectiveCap(ProposalService.Proposal p) {
+        try {
+            return Math.max(1, Math.min(messages.limits().daily(), p.dailyCap()));
+        } catch (RuntimeException e) {
+            return p.dailyCap();
+        }
+    }
+
+    private java.util.Map<Long, Integer> effectiveCaps(java.util.List<ProposalService.Proposal> open) {
+        java.util.Map<Long, Integer> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            out.put(p.id(), effectiveCap(p));
+        }
+        return out;
+    }
+
+    /** Phễu các lần mời trước ở khu vực của từng đề xuất; lỗi đếm thì bỏ phần so sánh của thẻ đó. */
+    private java.util.Map<Long, ProposalService.History> histories(java.util.List<ProposalService.Proposal> open) {
+        java.util.Map<Long, ProposalService.History> out = new java.util.HashMap<>();
+        for (ProposalService.Proposal p : open) {
+            var h = safeHistory(p.area());
+            if (h != null) {
+                out.put(p.id(), h);
+            }
+        }
+        return out;
+    }
+
+    private ProposalService.History safeHistory(String area) {
+        try {
+            return proposals.history(area);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private java.util.Map<Long, ProposalCard.Light> lights(java.util.List<ProposalService.Proposal> open,
