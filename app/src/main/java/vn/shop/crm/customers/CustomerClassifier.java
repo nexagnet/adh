@@ -25,7 +25,8 @@ import java.util.Set;
  *   <li>Một lần mua chỉ thành công khi có ít nhất một vận đơn DELIVERED. Trạng thái chưa xác định không bao giờ
  *       được coi là thành công.</li>
  *   <li>Đơn "đã lấy hàng/đang giao" quá lâu ({@link StaleOrders#AFTER_DAYS} ngày) là đơn kẹt: không thành công,
- *       không hủy, khách bị gắn cờ cần kiểm tra.</li>
+ *       không hủy. Khách chỉ bị gắn cờ cần kiểm tra khi đơn MỚI NHẤT (hoặc duy nhất) của họ còn kẹt hoặc có trạng thái
+ *       chưa xác định; đơn kẹt/lạ cũ hơn một đơn khác không chặn khách nữa (30/11/2026).</li>
  *   <li>"Mua gần nhất" = ngày tạo của vận đơn giao thành công gần nhất; khách chưa có đơn thành công thì để trống.</li>
  * </ul>
  */
@@ -92,7 +93,10 @@ public final class CustomerClassifier {
 
         int successfulCount = (int) purchases.stream().filter(PurchaseGroup::successful).count();
         Set<ReviewReason> reasons = EnumSet.noneOf(ReviewReason.class);
-        if (shipments.stream().anyMatch(s -> s.status() == CanonicalStatus.UNKNOWN)) {
+        // 30/11/2026 (chủ dự án duyệt): đơn lạ hoặc kẹt cũ KHÔNG chặn khách khi đã có đơn mới hơn; chỉ đơn MỚI NHẤT (hoặc duy nhất) còn lạ/kẹt mới gắn cờ
+        ShipmentFact latest = ordered.reversed().stream().filter(s -> s.createdOn() != null).findFirst()
+                .orElse(ordered.isEmpty() ? null : ordered.getLast());
+        if (latest != null && latest.status() == CanonicalStatus.UNKNOWN) {
             reasons.add(ReviewReason.UNKNOWN_STATUS);
         }
         Set<Long> stale = new java.util.LinkedHashSet<>();
@@ -101,7 +105,7 @@ public final class CustomerClassifier {
                 stale.add(s.id());
             }
         }
-        if (!stale.isEmpty()) {
+        if (latest != null && stale.contains(latest.id())) {
             reasons.add(ReviewReason.STALE_OPEN_ORDER);
         }
         LocalDateTime lastSuccessfulOn = shipments.stream()
