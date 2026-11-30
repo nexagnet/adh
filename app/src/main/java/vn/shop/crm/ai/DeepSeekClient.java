@@ -92,9 +92,16 @@ public class DeepSeekClient implements AiClient {
                 log.warn("AI trả mã HTTP {}", res.statusCode());
                 throw new AiUnavailableException("AI trả mã " + res.statusCode());
             }
-            JsonNode content = JSON.readTree(res.body()).path("choices").path(0).path("message").path("content");
+            JsonNode choice = JSON.readTree(res.body()).path("choices").path(0);
+            JsonNode content = choice.path("message").path("content");
             if (!content.isString() || content.asString().isBlank()) {
                 throw new AiUnavailableException("AI trả câu trả lời rỗng hoặc lạ");
+            }
+            if ("length".equals(choice.path("finish_reason").asString(""))) {
+                // Bị cắt vì hết token (token suy nghĩ cũng tính). Vẫn trả nội dung như cũ để nơi gọi tự kiểm: JSON cụt bị loại ở
+                // ProposalValidator. Lưu ý kiểm cứng câu trả lời khách KHÔNG phát hiện được câu cụt (chưa xử lý, hỏi chủ dự án).
+                // Chỉ ghi log để biết nguyên nhân, không ghi nội dung.
+                log.warn("AI bị cắt vì hết token (max_tokens={}, suy nghĩ sâu={})", maxTokens, think);
             }
             return content.asString();
         } catch (AiUnavailableException e) {

@@ -83,7 +83,7 @@ final class ProposalValidator {
         try {
             root = JSON.readTree(raw);
         } catch (RuntimeException e) {
-            return fatal("AI không trả JSON.");
+            return fatal("AI không trả JSON (thường do câu trả lời bị cắt vì hết token).");
         }
         if (root == null || !root.isObject() || !keysOf(root).equals(TOP_KEYS)) {
             return fatal("Khuôn JSON sai (cần đúng hai khóa proposals và skip_reason).");

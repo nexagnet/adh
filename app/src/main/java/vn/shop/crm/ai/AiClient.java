@@ -23,7 +23,7 @@ public interface AiClient {
         public static final int HARD_MAX_TIMEOUT = 60;
         /** Khi bật suy nghĩ sâu, các token suy nghĩ cũng tính vào giới hạn đầu ra và lượt gọi lâu hơn, nên trần cứng cao hơn. */
         public static final int HARD_MAX_TOKENS_THINKING = 32000;
-        public static final int HARD_MAX_TIMEOUT_THINKING = 120;
+        public static final int HARD_MAX_TIMEOUT_THINKING = 360;
 
         /** Lượt dài nhưng dùng mô hình mặc định và không suy nghĩ sâu. */
         public Options(int maxOutputTokens, int timeoutSeconds) {
