@@ -132,7 +132,7 @@ public class ReplyService {
     }
 
     public record Row(long id, long customerId, String customerName, String state, Reason reason, String detail, String inbound, String reply,
-                      LocalDateTime createdAt, LocalDateTime sentAt, List<String> contextLabels) {
+                      LocalDateTime createdAt, LocalDateTime sentAt, List<String> contextLabels, long accountId, String accountLabel) {
     }
 
     public record Ready(long id, String uid, String text) {
@@ -573,8 +573,9 @@ public class ReplyService {
     // ---------- cho trang quản trị ----------
 
     private static final String SELECT = """
-            SELECT d.id, d.customer_id, c.name, d.state, d.reason, d.detail, d.inbound_text, d.reply_text, d.created_at, d.sent_at, d.context_fields
-            FROM reply_draft d JOIN customer c ON c.id = d.customer_id
+            SELECT d.id, d.customer_id, c.name, d.state, d.reason, d.detail, d.inbound_text, d.reply_text, d.created_at, d.sent_at, d.context_fields,
+                   d.account_id, a.label AS account_label
+            FROM reply_draft d JOIN customer c ON c.id = d.customer_id JOIN zalo_account a ON a.id = d.account_id
             """;
 
     private Row row(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -583,27 +584,36 @@ public class ReplyService {
         return new Row(rs.getLong("id"), rs.getLong("customer_id"), rs.getString("name"), rs.getString("state"),
                 r == null ? null : Reason.valueOf(r), rs.getString("detail"), rs.getString("inbound_text"), rs.getString("reply_text"),
                 rs.getTimestamp("created_at").toInstant().atZone(VN).toLocalDateTime(),
-                sent == null ? null : sent.toInstant().atZone(VN).toLocalDateTime(), ReplyContext.labelsOf(rs.getString("context_fields")));
+                sent == null ? null : sent.toInstant().atZone(VN).toLocalDateTime(), ReplyContext.labelsOf(rs.getString("context_fields")),
+                rs.getLong("account_id"), rs.getString("account_label"));
     }
 
-    /** Việc chờ người thật (hàng đợi chung). */
+    /** Việc chờ người thật (hàng đợi chung của MỌI tài khoản; mỗi dòng ghi rõ tài khoản để biết phải mở Zalo nào). */
     public List<Row> handoffs() {
         return jdbc.sql(SELECT + "WHERE d.state = 'HANDOFF' ORDER BY d.created_at DESC LIMIT 100").query((rs, n) -> row(rs)).list();
     }
 
-    /** Nháp AI soạn (nấc chỉ soạn nháp) chờ người thật xem. */
+    /** Nháp AI soạn (nấc chỉ soạn nháp) chờ người thật xem, chỉ của tài khoản đang xem. */
     public List<Row> drafts() {
-        return jdbc.sql(SELECT + "WHERE d.state = 'DRAFT' ORDER BY d.created_at DESC LIMIT 100").query((rs, n) -> row(rs)).list();
+        return jdbc.sql(SELECT + "WHERE d.state = 'DRAFT' AND d.account_id = :acct ORDER BY d.created_at DESC LIMIT 100")
+                .param("acct", ZaloAccountContext.current()).query((rs, n) -> row(rs)).list();
     }
 
-    /** Những câu trợ lý đã tự gửi trong {@code days} ngày gần đây. */
+    /** Những câu trợ lý đã tự gửi trong {@code days} ngày gần đây, chỉ của tài khoản đang xem. */
     public List<Row> recentSent(int days) {
-        return jdbc.sql(SELECT + "WHERE d.state = 'SENT' AND d.sent_at > now() - make_interval(days => :d) ORDER BY d.sent_at DESC LIMIT 100")
-                .param("d", days).query((rs, n) -> row(rs)).list();
+        return jdbc.sql(SELECT + "WHERE d.state = 'SENT' AND d.account_id = :acct AND d.sent_at > now() - make_interval(days => :d) ORDER BY d.sent_at DESC LIMIT 100")
+                .param("acct", ZaloAccountContext.current()).param("d", days).query((rs, n) -> row(rs)).list();
     }
 
+    /** Số việc chờ người thật của MỌI tài khoản (menu, Tổng quan). */
     public long openCount() {
         return jdbc.sql("SELECT count(*) FROM reply_draft WHERE state = 'HANDOFF'").query(Long.class).single();
+    }
+
+    /** Số việc chờ người thật của tài khoản đang xem. */
+    public long openCountOfCurrentAccount() {
+        return jdbc.sql("SELECT count(*) FROM reply_draft WHERE state = 'HANDOFF' AND account_id = :acct")
+                .param("acct", ZaloAccountContext.current()).query(Long.class).single();
     }
 
     /** Người thật đã xử lý hoặc bỏ qua việc/nháp này: xóa chữ khách và câu AI. */

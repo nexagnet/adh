@@ -92,6 +92,7 @@
                 <span><a th:href="@{/customers/{id}(id=${r.customerId})}" th:text="${r.customerName}">Khách</a>
                     · <span th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}">21/11 09:12</span></span>
             </div>
+            <div class="sub-line" th:text="|Mở Zalo của: ${r.accountLabel}|">Mở Zalo của: Tài khoản phụ 1</div>
             <p class="notice warn" th:if="${r.reason.name() == 'GUI_CHUA_RO'}">Hệ thống không biết câu trả lời của trợ lý đã tới khách chưa, và sẽ không gửi lại.
                 Mở Zalo xem khách đã nhận câu trả lời chưa rồi mới trả lời, để khỏi gửi trùng.</p>
             <div class="what" th:if="${r.inbound != null}" th:text="'“' + ${r.inbound} + '”'">“Cho mình hỏi giá pin”</div>
