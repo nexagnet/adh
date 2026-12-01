@@ -26,6 +26,7 @@ public class ZaloChatController {
     @GetMapping
     public String page(@RequestParam(required = false) Long customer, Model model) {
         long account = ZaloAccountContext.current();
+        model.addAttribute("account", account); // tab chọn tài khoản và mọi link giữ đúng ?account=
         model.addAttribute("accounts", accounts.views());
         model.addAttribute("threads", view.threads(account));
         model.addAttribute("keepDays", ZaloMessageJournal.KEEP_DAYS);
