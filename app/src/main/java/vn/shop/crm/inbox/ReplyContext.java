@@ -303,12 +303,39 @@ public class ReplyContext {
         if (rows.size() > items) {
             rows = new ArrayList<>(rows.subList(rows.size() - items, rows.size()));
         }
+        // Luật cứng: KHÔNG BAO GIỜ đưa tên khách hay link cho AI. Tin 1 đã thay {ten} bằng tên thật và có thể chứa link mời, nên xóa cả hai trước khi che số.
+        String name = rows.isEmpty() ? null : jdbc.sql("SELECT name FROM customer WHERE id = :c").param("c", customerId).query(String.class).optional().orElse(null);
         List<String> out = new ArrayList<>();
         for (Hist h : rows) {
             String who = h.incoming() ? "Khách" : SOURCE_WHO.getOrDefault(h.source(), "Shop");
-            out.add("  " + who + ": “" + clean(h.body(), HISTORY_TEXT_MAX) + "”");
+            out.add("  " + who + ": “" + clean(scrub(h.body(), name), HISTORY_TEXT_MAX) + "”");
         }
         return out;
+    }
+
+    private static final java.util.regex.Pattern URL = java.util.regex.Pattern.compile("(?iu)(https?://|www\\.)\\S+");
+
+    /**
+     * Thay tên khách (từng từ trong tên, không phân biệt hoa thường, đứng riêng thành từ) bằng "[tên khách]" và mọi đường dẫn bằng "[liên kết]". Dùng cho chữ
+     * lấy từ lịch sử tin nhắn trước khi đưa cho AI. Từ một chữ cái bị bỏ qua (không thể là tên riêng đáng tin).
+     */
+    public static String scrub(String text, String customerName) {
+        String t = URL.matcher(text == null ? "" : text).replaceAll("[liên kết]");
+        if (customerName == null || customerName.isBlank()) {
+            return t;
+        }
+        List<String> words = new ArrayList<>();
+        for (String w : customerName.strip().split("\\s+")) {
+            if (w.codePointCount(0, w.length()) >= 2) {
+                words.add(w);
+            }
+        }
+        words.sort((a, b) -> Integer.compare(b.length(), a.length())); // từ dài trước
+        for (String w : words) {
+            t = java.util.regex.Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(w) + "(?![\\p{L}\\p{N}])")
+                    .matcher(t).replaceAll("[tên khách]");
+        }
+        return t;
     }
 
     /** Ngữ cảnh ngắn cho bước phân loại phạm vi (rỗng nếu chưa có lịch sử). Chỉ của đúng khách này. */

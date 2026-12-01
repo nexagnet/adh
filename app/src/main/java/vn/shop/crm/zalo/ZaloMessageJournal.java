@@ -79,6 +79,7 @@ public class ZaloMessageJournal {
                         default -> "SELECT customer_id FROM invitation WHERE id = :r";
                     }).param("r", refId).query(Long.class).optional();
             if (customer.isEmpty()) {
+                log.warn("Không tìm thấy khách để ghi tin đã gửi vào lịch sử: loại tin {}", kind); // chỉ ghi loại tin, không ghi mã hay nội dung
                 return;
             }
             jdbc.sql("""
