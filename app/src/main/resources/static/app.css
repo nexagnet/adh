@@ -1020,3 +1020,31 @@ dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
         scroll-behavior: auto !important;
     }
 }
+
+/* Lịch sử tin nhắn (chỉ xem): danh sách khách bên trái, khung chat bên phải; trên điện thoại hiện lần lượt từng phần. */
+.chat { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+.chat-list, .chat-thread { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.chat-list { max-height: 72vh; overflow-y: auto; }
+.chat-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.chat-item:hover, .chat-item.active { background: var(--head); }
+.chat-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-time { color: var(--faint); font-size: 13px; }
+.chat-last { grid-column: 1 / -1; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; background: var(--head); }
+.chat-back { display: none; font-weight: 400; }
+.chat-empty { padding: 20px; margin: 0; }
+.chat-scroll { display: flex; flex-direction: column; gap: 6px; padding: 16px; max-height: 66vh; overflow-y: auto; background: var(--neutral-bg); }
+.chat-day { text-align: center; margin: 8px 0; color: var(--faint); font-size: 13px; }
+.chat-day span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
+.bubble { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
+.bubble.out { align-self: flex-end; background: var(--info-bg); border-color: var(--primary); }
+.bubble .who { font-size: 12px; color: var(--primary-dark); font-weight: 600; }
+.bubble .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble .at { font-size: 12px; color: var(--faint); text-align: right; }
+@media (max-width: 760px) {
+    .chat { grid-template-columns: 1fr; }
+    .chat.has-thread .chat-list { display: none; }
+    .chat:not(.has-thread) .chat-thread { display: none; }
+    .chat-back { display: inline; }
+    .bubble { max-width: 90%; }
+}
