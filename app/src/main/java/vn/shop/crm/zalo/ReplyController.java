@@ -66,7 +66,7 @@ public class ReplyController {
         model.addAttribute("infoRows", replies.info().rows());
         model.addAttribute("drafts", replies.drafts());
         model.addAttribute("sent", replies.recentSent(14));
-        model.addAttribute("handoffCount", replies.openCount());
+        model.addAttribute("handoffCount", replies.openCountOfCurrentAccount());
         model.addAttribute("inboxRunning", inbox.running());
         model.addAttribute("sendEnabled", messages.enabled());
         model.addAttribute("scopeMin", ReplyService.SCOPE_MIN);
