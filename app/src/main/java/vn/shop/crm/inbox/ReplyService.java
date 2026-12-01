@@ -257,7 +257,7 @@ public class ReplyService {
             }
             // Tin chỉ là lời cảm ơn/biểu tượng: không đụng tới nháp hay hàng chờ đang có, chỉ thả tim.
             if (reactActive() && v.outcome() == RefusalClassifier.Outcome.OK && (v.label() == Label.CAU_HOI || v.label() == Label.KHAC)) {
-                ReplyAssistant.Scope early = assistant.scope(latest);
+                ReplyAssistant.Scope early = assistant.scope(latest, context.recent(s.customerId()));
                 if (early.outcome() == ReplyAssistant.Outcome.OK && early.noReply() && early.confidence() >= REACT_MIN) {
                     return Result.REACT;
                 }
@@ -312,7 +312,7 @@ public class ReplyService {
             return handoff(s, Reason.KHACH_KHIEU_NAI, null, v.confidence(), text, at);
         }
         // Hồ sơ chỉ được dựng (và đọc từ CSDL) khi đã qua bước phân loại phạm vi, và chỉ của đúng khách này.
-        Plan p = plan(latest, text, () -> context.forCustomer(s.customerId()));
+        Plan p = plan(latest, text, () -> context.forCustomer(s.customerId()), () -> context.recent(s.customerId()));
         if (p.react) {
             return Result.REACT;
         }
@@ -363,8 +363,9 @@ public class ReplyService {
     }
 
     /** Bước phân loại phạm vi không nhận hồ sơ khách; chỉ bước soạn câu mới nhận (và chỉ khi tin nằm trong phạm vi). */
-    private Plan plan(String latest, String text, java.util.function.Supplier<ReplyContext.Built> profile) {
-        ReplyAssistant.Scope sc = assistant.scope(latest);
+    private Plan plan(String latest, String text, java.util.function.Supplier<ReplyContext.Built> profile,
+                      java.util.function.Supplier<String> recent) {
+        ReplyAssistant.Scope sc = assistant.scope(latest, recent.get());
         if (sc.outcome() == ReplyAssistant.Outcome.UNAVAILABLE) {
             return Plan.no(Reason.AI_LOI, null, null);
         }
@@ -415,7 +416,7 @@ public class ReplyService {
             return new Preview(false, null, "Hãy gõ một câu khách có thể nhắn.");
         }
         // Thử bằng hồ sơ mẫu GIẢ: không bao giờ đọc hay gửi dữ liệu khách thật ở ô thử.
-        Plan p = plan(text, text, context::sample);
+        Plan p = plan(text, text, context::sample, () -> "");
         if (p.react) {
             return new Preview(false, null, "Tin này không cần đáp: hệ thống sẽ thả tim vào tin (nấc tự động), không trả lời bằng chữ.");
         }
