@@ -1,0 +1,112 @@
+// Hàm thuần dùng chung (không đụng DOM hay chrome.*), có test ở test/util.test.mjs.
+
+export const DEFAULT_ADH_URL = 'https://adh.43-134-105-89.sslip.io';
+export const JT_ORIGIN = 'https://khachhang.jtexpress.vn';
+export const JT_ORDERS_URL = `${JT_ORIGIN}/orderTable`;
+/** J&T chỉ cho lọc tối đa 31 ngày và xuất tối đa 500 đơn mỗi lần. */
+export const JT_MAX_DAYS = 31;
+export const JT_MAX_ROWS = 500;
+/** Tên file đối soát J&T tải về: "<mã khách>-<yyyyMMdd>-<MMdd>.xlsx". */
+export const SETTLEMENT_FILE = /^[A-Za-z0-9]+-\d{8}-\d{4}\.xlsx$/;
+
+const VN_DATE = /(\d{2})\/(\d{2})\/(\d{4})/g;
+
+/** "dd/MM/yyyy" -> Date (giữa trưa, tránh lệch múi giờ). */
+export function parseVnDate(s) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s).trim());
+  if (!m) throw new Error(`Ngày "${s}" không đúng dạng dd/MM/yyyy.`);
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12);
+}
+
+export function fmtVnDate(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+/** Date -> "yyyy-MM-dd" cho ô <input type=date>. */
+export function toIsoDay(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** "yyyy-MM-dd" -> Date giữa trưa. */
+export function fromIsoDay(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+  if (!m) throw new Error('Hãy chọn đủ ngày.');
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+}
+
+export function addDays(d, n) {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+export function daysBetween(a, b) {
+  return Math.round((b - a) / 86400000);
+}
+
+/** Chia khoảng ngày (gồm cả hai đầu) thành các đoạn không quá maxDays ngày. */
+export function splitRange(from, to, maxDays = JT_MAX_DAYS) {
+  if (to < from) throw new Error('Ngày kết thúc trước ngày bắt đầu.');
+  const out = [];
+  let start = from;
+  for (;;) {
+    const end = addDays(start, maxDays - 1);
+    if (end >= to) { out.push({ from: start, to }); break; }
+    out.push({ from: start, to: end });
+    start = addDays(end, 1);
+  }
+  return out;
+}
+
+/** Chia đôi một khoảng ngày (khi vượt 500 đơn); null nếu đã chỉ còn một ngày. */
+export function halveRange(from, to) {
+  const n = daysBetween(from, to);
+  if (n < 1) return null;
+  const mid = addDays(from, Math.floor(n / 2));
+  return [{ from, to: mid }, { from: addDays(mid, 1), to }];
+}
+
+/** Lấy các ngày "dd/MM/yyyy" từ một đoạn chữ. */
+export function datesIn(text) {
+  return [...String(text).matchAll(VN_DATE)].map((m) => parseVnDate(m[0]));
+}
+
+/** Đọc "Hiển thị: N đơn hàng" trên trang J&T; null nếu chưa có. */
+export function parseShownCount(text) {
+  const m = /Hiển thị:\s*([\d.,]+)\s*đơn hàng/.exec(String(text));
+  return m ? Number(m[1].replace(/[.,]/g, '')) : null;
+}
+
+/** Đọc "Xuất (N)" ở nhãn nút; null nếu nhãn không có số. */
+export function parseExportCount(label) {
+  const m = /\(([\d.,]+)\)/.exec(String(label));
+  return m ? Number(m[1].replace(/[.,]/g, '')) : null;
+}
+
+/** Đọc "Kỳ mới nhất đã nhập kết thúc ngày dd/MM/yyyy"; null nếu chưa nhập kỳ nào. */
+export function parseSettlementLatestEnd(text) {
+  const m = /Kỳ mới nhất đã nhập kết thúc ngày\s+(\d{2}\/\d{2}\/\d{4})/.exec(String(text));
+  return m ? m[1] : null;
+}
+
+export function basename(path) {
+  return String(path || '').split(/[\\/]/).pop();
+}
+
+export function bytesToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(bin);
+}
+
+export function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
