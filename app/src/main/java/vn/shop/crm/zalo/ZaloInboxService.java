@@ -116,12 +116,16 @@ public class ZaloInboxService implements ZaloTickHook {
             if (warranty != null) {
                 warranty.purgeOld();
             }
-            if (journal != null) {
-                journal.purgeOld();
-            }
             // việc trả lời khách do ZaloReplySender dọn; ở đây chỉ nhận tin
         } catch (RuntimeException e) {
             log.warn("Không dọn được trích đoạn cũ: {}", e.getClass().getSimpleName());
+        }
+        try {
+            if (journal != null) {
+                journal.purgeOld(); // dọn riêng để một lần dọn khác lỗi không làm sổ lịch sử không được dọn
+            }
+        } catch (RuntimeException e) {
+            log.warn("Không dọn được lịch sử tin nhắn cũ: {}", e.getClass().getSimpleName());
         }
         poll();
     }
