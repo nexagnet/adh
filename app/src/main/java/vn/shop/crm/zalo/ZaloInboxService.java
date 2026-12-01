@@ -59,6 +59,21 @@ public class ZaloInboxService implements ZaloTickHook {
         this.reactions = reactions;
     }
 
+    /** Sổ lịch sử tin nhắn để người thật xem lại; null nghĩa là không có (các bài test dựng tay). */
+    private ZaloMessageJournal journal;
+
+    @Autowired(required = false)
+    void setJournal(ZaloMessageJournal journal) {
+        this.journal = journal;
+    }
+
+    /** Ghi tin khách nhắn vào lịch sử (nội dung nguyên văn, chỉ khách đang có trong Adh); lỗi ghi sổ không làm hỏng việc nhận tin. */
+    private void remember(long customerId, ZaloInboxReader.Inbound m) {
+        if (journal != null) {
+            journal.in(customerId, m.text(), m.at(), m.seq());
+        }
+    }
+
     public ZaloInboxService(ZaloInboxProperties props, ZaloInboxReader reader, ZaloGateway gateway, ZaloAutoSettings cfg,
                             AppSettings settings, RefusalClassifier classifier, RefusalReviewService reviews,
                             ComebackService comebacks, ReplyService replies) {
@@ -104,6 +119,13 @@ public class ZaloInboxService implements ZaloTickHook {
             // việc trả lời khách do ZaloReplySender dọn; ở đây chỉ nhận tin
         } catch (RuntimeException e) {
             log.warn("Không dọn được trích đoạn cũ: {}", e.getClass().getSimpleName());
+        }
+        try {
+            if (journal != null) {
+                journal.purgeOld(); // dọn riêng để một lần dọn khác lỗi không làm sổ lịch sử không được dọn
+            }
+        } catch (RuntimeException e) {
+            log.warn("Không dọn được lịch sử tin nhắn cũ: {}", e.getClass().getSimpleName());
         }
         poll();
     }
@@ -172,6 +194,7 @@ public class ZaloInboxService implements ZaloTickHook {
             return;
         }
         Target t = target.get();
+        remember(t.customerId(), m);
         reviews.noteInbound(t.invitationId()); // khách đã lên tiếng: các tin nhắc của chiến dịch nhiều lần gửi dừng, dù AI gắn nhãn gì
         String text = RefusalClassifier.prepare(m.text());
         if (text.isBlank()) {
@@ -207,6 +230,7 @@ public class ZaloInboxService implements ZaloTickHook {
         if (c.isEmpty() || comebacks.effective(c.get().invitationId()) == ComebackService.Mode.OFF) {
             return false; // chiến dịch của khách này tắt phần khách quay lại: không gọi AI
         }
+        remember(c.get().customerId(), m);
         String text = RefusalClassifier.prepare(m.text());
         if (text.isBlank()) {
             return true;
@@ -222,10 +246,11 @@ public class ZaloInboxService implements ZaloTickHook {
      * (trả lời trong phạm vi hẹp hoặc chuyển người thật). Khách từng từ chối không bao giờ vào đường này. Mode TẮT thì không gọi AI.
      */
     private boolean joined(ZaloInboxReader.Inbound m) {
+        Optional<ReplyService.Subject> s = replies.joinedSubject(m.uid());
+        s.ifPresent(x -> remember(x.customerId(), m)); // lịch sử chat ghi cả khi trợ lý trả lời đang tắt
         if (replies.mode() == ReplyService.Mode.OFF && !warrantyOn()) {
             return false;
         }
-        Optional<ReplyService.Subject> s = replies.joinedSubject(m.uid());
         if (s.isEmpty()) {
             return false;
         }

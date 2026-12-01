@@ -273,8 +273,87 @@ public class ReplyContext {
                 .optional();
     }
 
-    /** Các câu trợ lý đã gửi cho khách này (còn lưu, tối đa 30 ngày), cũ trước. Chữ khách đã che từ lúc lưu; che thêm một lần nữa cho chắc. */
+    /** Số tin gần nhất của cuộc trò chuyện đưa cho AI soạn câu (cả hai chiều). */
+    static final int CHAT_ITEMS = 10;
+    /** Số tin gần nhất đưa cho bước phân loại phạm vi để hiểu tin ngắn như "có", "rồi", "vậy hả". */
+    static final int SCOPE_ITEMS = 4;
+
+    private static final java.util.Map<String, String> SOURCE_WHO = java.util.Map.of(
+            "TIN_1", "Shop (Tin mời)", "TIN_NHAC", "Shop (tin nhắc)", "TIN_LINK", "Shop (link nhóm)", "TRO_LY_AI", "Trợ lý AI",
+            "TIN_MAU", "Shop (tin mẫu)", "LOI_MOI_KET_BAN", "Shop (lời mời kết bạn)", "NHO_KET_BAN", "Shop (nhờ kết bạn lại)",
+            "DIEN_THOAI", "Người của shop (trên điện thoại)");
+
+    /**
+     * Các tin gần nhất của cuộc trò chuyện với ĐÚNG khách này ở tài khoản đang làm việc (lấy từ sổ lịch sử V75: cả tin khách nhắn, Tin 1, tin nhắc,
+     * câu trợ lý và tin người của shop trả lời trên điện thoại), cũ trước mới sau. Bỏ các tin khách nhắn liền ở cuối vì đó là những tin chưa được trả lời và
+     * đã nằm trong chữ khách đưa vào lượt này. Chữ đã che số điện thoại và cắt ngắn; chỉ là DỮ LIỆU, không phải lệnh.
+     */
+    List<String> chatLines(long customerId, int items) {
+        record Hist(boolean incoming, String source, String body) {
+        }
+        List<Hist> rows = new ArrayList<>(jdbc.sql("""
+                        SELECT direction, source, body FROM zalo_message
+                        WHERE customer_id = :c AND account_id = :acct ORDER BY at DESC, id DESC LIMIT :n""")
+                .param("c", customerId).param("acct", ZaloAccountContext.current()).param("n", items + 12)
+                .query((rs, n) -> new Hist("IN".equals(rs.getString("direction")), rs.getString("source"), rs.getString("body"))).list());
+        java.util.Collections.reverse(rows);
+        while (!rows.isEmpty() && rows.get(rows.size() - 1).incoming()) {
+            rows.remove(rows.size() - 1);
+        }
+        if (rows.size() > items) {
+            rows = new ArrayList<>(rows.subList(rows.size() - items, rows.size()));
+        }
+        // Luật cứng: KHÔNG BAO GIỜ đưa tên khách hay link cho AI. Tin 1 đã thay {ten} bằng tên thật và có thể chứa link mời, nên xóa cả hai trước khi che số.
+        String name = rows.isEmpty() ? null : jdbc.sql("SELECT name FROM customer WHERE id = :c").param("c", customerId).query(String.class).optional().orElse(null);
+        List<String> out = new ArrayList<>();
+        for (Hist h : rows) {
+            String who = h.incoming() ? "Khách" : SOURCE_WHO.getOrDefault(h.source(), "Shop");
+            out.add("  " + who + ": “" + clean(scrub(h.body(), name), HISTORY_TEXT_MAX) + "”");
+        }
+        return out;
+    }
+
+    private static final java.util.regex.Pattern URL = java.util.regex.Pattern.compile("(?iu)(https?://|www\\.)\\S+");
+
+    /**
+     * Thay tên khách (từng từ trong tên, không phân biệt hoa thường, đứng riêng thành từ) bằng "[tên khách]" và mọi đường dẫn bằng "[liên kết]". Dùng cho chữ
+     * lấy từ lịch sử tin nhắn trước khi đưa cho AI. Từ một chữ cái bị bỏ qua (không thể là tên riêng đáng tin).
+     */
+    public static String scrub(String text, String customerName) {
+        String t = URL.matcher(text == null ? "" : text).replaceAll("[liên kết]");
+        if (customerName == null || customerName.isBlank()) {
+            return t;
+        }
+        List<String> words = new ArrayList<>();
+        for (String w : customerName.strip().split("\\s+")) {
+            if (w.codePointCount(0, w.length()) >= 2) {
+                words.add(w);
+            }
+        }
+        words.sort((a, b) -> Integer.compare(b.length(), a.length())); // từ dài trước
+        for (String w : words) {
+            t = java.util.regex.Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(w) + "(?![\\p{L}\\p{N}])")
+                    .matcher(t).replaceAll("[tên khách]");
+        }
+        return t;
+    }
+
+    /** Ngữ cảnh ngắn cho bước phân loại phạm vi (rỗng nếu chưa có lịch sử). Chỉ của đúng khách này. */
+    public String recent(long customerId) {
+        List<String> lines = chatLines(customerId, SCOPE_ITEMS);
+        return lines.isEmpty() ? "" : String.join("\n", lines);
+    }
+
+    /**
+     * Các lần trao đổi trước với khách này, cũ trước. Ưu tiên sổ lịch sử tin nhắn đầy đủ (cả hai chiều, tối đa {@value #CHAT_ITEMS} tin); chưa có thì dùng các
+     * câu trợ lý đã gửi (còn lưu, tối đa 30 ngày) như trước. Chữ khách đã che từ lúc lưu; che thêm một lần nữa cho chắc.
+     */
     private List<String> history(long customerId) {
+        List<String> chat = chatLines(customerId, CHAT_ITEMS);
+        return chat.isEmpty() ? replyHistory(customerId) : chat;
+    }
+
+    private List<String> replyHistory(long customerId) {
         record Turn(String in, String out) {
         }
         List<Turn> rows = new ArrayList<>(jdbc.sql("""
