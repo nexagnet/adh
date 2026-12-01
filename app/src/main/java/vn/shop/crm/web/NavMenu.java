@@ -116,6 +116,7 @@ public class NavMenu {
                         // Luôn hiện (D18): đây là trung tâm điều khiển tự gửi; khi bộ nối tắt, trang chỉ báo "đang tắt".
                         item("Zalo tài khoản phụ", "/zalo", "/zalo", zalo.attentionCount() + zaloHealth.openCriticalCount(), key),
                         item("Trợ lý AI trả lời khách", "/zalo/reply", "/zalo/reply", 0, key),
+                        item("Lịch sử tin nhắn", "/zalo/chat", "/zalo/chat", 0, key),
                         item("Báo cáo sức khỏe", "/health-report", "/health-report", 0, key))),
                 new Group("Khác", List.of(
                         item("Yêu cầu của khách", "/privacy", "/privacy", privacyOpen, key),
@@ -126,9 +127,9 @@ public class NavMenu {
     }
 
     private static Item item(String label, String url, String itemKey, long badge, String current) {
-        // /zalo/reply có mục riêng trên menu nên không tô sáng thêm mục /zalo.
+        // /zalo/reply và /zalo/chat có mục riêng trên menu nên không tô sáng thêm mục /zalo.
         boolean underItem = !"/".equals(itemKey) && current.startsWith(itemKey + "/")
-                && !("/zalo".equals(itemKey) && current.startsWith("/zalo/reply"));
+                && !("/zalo".equals(itemKey) && (current.startsWith("/zalo/reply") || current.startsWith("/zalo/chat")));
         boolean active = itemKey.equals(current) || underItem;
         return new Item(label, url, itemKey, badge, active);
     }

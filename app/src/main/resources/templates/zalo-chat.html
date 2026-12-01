@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Lịch sử tin nhắn')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
+    <header class="page-head">
+        <div class="titles">
+            <h1>Lịch sử tin nhắn</h1>
+            <p class="hint">Xem lại cuộc trò chuyện giữa tài khoản Zalo phụ và khách, giống khung chat Zalo. Trang này <strong>chỉ để xem</strong>: muốn trả lời khách,
+                mở Zalo của tài khoản phụ đó. Tin được giữ <span th:text="${keepDays}">90</span> ngày rồi tự xóa.</p>
+        </div>
+    </header>
+
+    <nav class="tabs" aria-label="Chọn tài khoản Zalo phụ" th:if="${accounts.size() > 1}">
+        <a th:each="a : ${accounts}" th:href="@{/zalo/chat(account=${a.id})}" th:text="${a.label}"
+           th:classappend="${a.id == account} ? 'active'" th:attr="aria-current=${a.id == account} ? 'page'">Tài khoản phụ 1</a>
+    </nav>
+
+    <div class="chat" th:classappend="${selectedId != null} ? 'has-thread'">
+        <aside class="chat-list" aria-label="Các cuộc trò chuyện">
+            <p class="hint" th:if="${threads.isEmpty()}">Chưa có tin nhắn nào được ghi lại cho tài khoản này. Tin chỉ được ghi từ khi tính năng này bật; khách nhắn tới hoặc
+                hệ thống gửi đi là sẽ hiện ở đây.</p>
+            <a class="chat-item" th:each="t : ${threads}" th:href="@{/zalo/chat(customer=${t.customerId}, account=${account})}"
+               th:classappend="${t.customerId == selectedId} ? 'active'" th:attr="aria-current=${t.customerId == selectedId} ? 'page'">
+                <span class="chat-name" th:text="${t.name}">Nguyễn Văn A</span>
+                <span class="chat-time" th:text="${#temporals.format(t.lastAt, 'dd/MM HH:mm')}">01/12 09:15</span>
+                <span class="chat-last" th:text="${(t.lastIncoming ? '' : 'Shop: ') + t.lastBody}">Dạ em chào bác</span>
+            </a>
+        </aside>
+
+        <section class="chat-thread" aria-label="Cuộc trò chuyện">
+            <p class="hint chat-empty" th:if="${selectedId == null}">Chọn một khách ở danh sách để xem cuộc trò chuyện.</p>
+            <th:block th:if="${selectedId != null}">
+                <header class="chat-head">
+                    <a class="chat-back" th:href="@{/zalo/chat(account=${account})}">&larr; Danh sách</a>
+                    <a th:href="@{/customers/{id}(id=${selectedId})}" th:text="${selectedName}">Nguyễn Văn A</a>
+                </header>
+                <div class="chat-scroll" id="chat-scroll">
+                    <th:block th:each="d : ${days}">
+                        <div class="chat-day"><span th:text="${#temporals.format(d.date, 'dd/MM/yyyy')}">01/12/2026</span></div>
+                        <div class="bubble" th:each="l : ${d.lines}" th:classappend="${l.incoming} ? 'in' : 'out'">
+                            <div class="who" th:unless="${l.incoming}" th:text="${l.sourceLabel}">Trợ lý AI</div>
+                            <div class="body" th:text="${l.body}">Dạ em chào bác</div>
+                            <div class="at" th:text="${#temporals.format(l.at, 'HH:mm')}">09:15</div>
+                        </div>
+                    </th:block>
+                </div>
+            </th:block>
+        </section>
+    </div>
+</main>
+<script defer th:src="@{/chat.js}"></script>
+</body>
+</html>
