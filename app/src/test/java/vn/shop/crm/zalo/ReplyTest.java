@@ -1092,4 +1092,27 @@ class ReplyTest extends AbstractPostgresTest {
         assertThat(journal.purgeOld()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT body FROM zalo_message").query(String.class).list()).containsExactly("tin mới");
     }
+
+    /** Có nhiều tài khoản phụ: trang của tài khoản nào chỉ hiện nháp và câu đã gửi của tài khoản đó; hàng đợi chung ghi rõ tài khoản. */
+    @Test
+    void danhSachTraLoiChiHienDungTaiKhoanDangXem() {
+        jdbc.sql("INSERT INTO zalo_account (id, label) VALUES (2, 'Tài khoản phụ 2')").update();
+        for (long acct : new long[]{1, 2}) {
+            for (String state : new String[]{"DRAFT", "SENT", "HANDOFF"}) {
+                jdbc.sql("""
+                                INSERT INTO reply_draft (account_id, customer_id, zalo_uid, state, inbound_text, reply_text, inbound_at, sent_at)
+                                VALUES (:a, :c, :u, :s, 'xin chào', 'Dạ chào bác ạ', now(), CASE WHEN :s = 'SENT' THEN now() END)""")
+                        .param("a", acct).param("c", cust((int) acct)).param("u", "9" + acct + state).param("s", state).update();
+            }
+        }
+        assertThat(replies.drafts()).extracting(ReplyService.Row::accountId).containsExactly(1L);
+        assertThat(replies.recentSent(14)).extracting(ReplyService.Row::accountId).containsExactly(1L);
+        assertThat(replies.openCountOfCurrentAccount()).isEqualTo(1);
+        assertThat(ZaloAccountContext.call(2, () -> replies.drafts())).extracting(ReplyService.Row::accountId).containsExactly(2L);
+        assertThat(ZaloAccountContext.call(2, () -> replies.recentSent(14))).extracting(ReplyService.Row::accountId).containsExactly(2L);
+        assertThat(ZaloAccountContext.call(2, () -> replies.openCountOfCurrentAccount())).isEqualTo(1);
+        // hàng đợi chung và số trên menu gộp cả hai, mỗi dòng ghi rõ tài khoản
+        assertThat(replies.openCount()).isEqualTo(2);
+        assertThat(replies.handoffs()).extracting(ReplyService.Row::accountLabel).containsExactlyInAnyOrder("Tài khoản phụ 1", "Tài khoản phụ 2");
+    }
 }
