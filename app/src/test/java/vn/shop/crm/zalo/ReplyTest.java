@@ -1059,4 +1059,37 @@ class ReplyTest extends AbstractPostgresTest {
         assertThat(sys).contains(PROFILE_HEAD).contains("mẫu giả").doesNotContain("HANG_THAT_CUA_KHACH").doesNotContain("Khach 1");
         assertThat(count("SELECT count(*) FROM reply_draft")).isZero();
     }
+
+    @Autowired ZaloMessageJournal journal;
+
+    /** Lịch sử chat (V75): tin khách nhắn và câu trợ lý đã gửi cùng nằm trong sổ, nguyên văn, đúng khách và đúng tài khoản. */
+    @Test
+    void lichSuChatGhiTinKhachVaCauTroLyDaGui() {
+        svc.setJournal(journal);
+        autoOn();
+        label.set(aiLabel("DONG_Y", 0.95));
+        says("Ok");
+        freshInbound();
+        assertThat(sender.step()).isTrue();
+        var rows = jdbc.sql("SELECT direction, source, body, customer_id, account_id FROM zalo_message ORDER BY id")
+                .query((rs, n) -> rs.getString("direction") + "|" + rs.getString("source") + "|" + rs.getString("body") + "|"
+                        + rs.getLong("customer_id") + "|" + rs.getLong("account_id")).list();
+        assertThat(rows).containsExactly("IN|KHACH|Ok|" + cust(1) + "|1", "OUT|TRO_LY_AI|" + ReplyService.AGREE_NOT_FRIEND + "|" + cust(1) + "|1");
+        // đọc lại đúng tin đó (cùng số thứ tự cầu nối) không ghi hai lần
+        long seq = jdbc.sql("SELECT bridge_seq FROM zalo_message WHERE direction = 'IN'").query(Long.class).single();
+        journal.in(cust(1), "Ok", java.time.Instant.now(), seq);
+        assertThat(count("SELECT count(*) FROM zalo_message WHERE direction = 'IN'")).isEqualTo(1);
+    }
+
+    @Test
+    void lichSuChatKhongGhiNguoiLaVaXoaSauChinMuoiNgay() {
+        svc.setJournal(journal);
+        fake.pushInbound("77777777", "xin chào");
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM zalo_message")).isZero(); // người chưa là khách trong Adh: không lưu
+        journal.in(cust(1), "tin cũ", java.time.Instant.now().minus(91, java.time.temporal.ChronoUnit.DAYS), 98);
+        journal.in(cust(1), "tin mới", java.time.Instant.now(), 99);
+        assertThat(journal.purgeOld()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT body FROM zalo_message").query(String.class).list()).containsExactly("tin mới");
+    }
 }

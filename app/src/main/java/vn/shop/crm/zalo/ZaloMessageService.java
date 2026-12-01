@@ -564,22 +564,38 @@ public class ZaloMessageService {
 
     /** Tin 1: tra số rồi gửi. {@code phoneDigits} dạng 849... */
     public Delivery sendByPhone(String scope, Kind kind, Long refId, String phoneDigits, String text, Integer scopeDaily, Integer scopeGap) {
-        return deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByPhone(kind, phoneDigits, text));
+        return journaled(deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByPhone(kind, phoneDigits, text)), kind, refId, text);
     }
 
     /** Tin 2: gửi cho mã Zalo đã biết. */
     public Delivery sendByUid(String scope, Kind kind, Long refId, String uid, String text, Integer scopeDaily, Integer scopeGap) {
-        return deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByUid(kind, uid, text));
+        return journaled(deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByUid(kind, uid, text)), kind, refId, text);
     }
 
     Delivery sendReply(long draftId, String uid, String text, java.util.function.BooleanSupplier stillEligible) {
-        return deliver(SCOPE_REAL, Kind.REPLY, draftId, null, null, () -> link.sendReply(uid, text, stillEligible));
+        return journaled(deliver(SCOPE_REAL, Kind.REPLY, draftId, null, null, () -> link.sendReply(uid, text, stillEligible)), Kind.REPLY, draftId, text);
     }
 
     /** Lời mời kết bạn cho người đã nhận Tin 1 (theo mã Zalo): cùng chốt chặn như tin, thêm trần lời mời mỗi ngày. */
     public Delivery sendFriendRequest(String scope, Long refId, String uid, String text) {
         Objects.requireNonNull(refId, "friend invitation ID");
-        return deliver(scope, Kind.FRIEND, refId, null, null, () -> link.sendFriendRequest(uid, text));
+        return journaled(deliver(scope, Kind.FRIEND, refId, null, null, () -> link.sendFriendRequest(uid, text)), Kind.FRIEND, refId, text);
+    }
+
+    /** Sổ lịch sử tin nhắn (chỉ ghi nhận, không bao giờ ảnh hưởng việc gửi); null nghĩa là không có (các bài test dựng tay). */
+    private ZaloMessageJournal journal;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setJournal(ZaloMessageJournal journal) {
+        this.journal = journal;
+    }
+
+    /** Tin đã gửi được thì ghi vào lịch sử để người thật xem lại; kết quả gửi không đổi dù ghi sổ lỗi. */
+    private Delivery journaled(Delivery d, Kind kind, Long refId, String text) {
+        if (d.status() == Status.SENT && journal != null) {
+            journal.out(kind, refId, text, clock.instant());
+        }
+        return d;
     }
 
     /** Thu hồi lời mời kết bạn đã gửi cho người này (theo mã Zalo): cùng chốt chặn như tin, thêm trần thu hồi mỗi ngày riêng. */
