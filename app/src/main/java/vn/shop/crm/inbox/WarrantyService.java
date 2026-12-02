@@ -114,9 +114,11 @@ public class WarrantyService {
         if (open.isPresent()) {
             // đã có việc đang mở: ghi thêm chữ khách, không gọi AI nữa
             jdbc.sql("""
-                            UPDATE warranty_case SET inbound_text = :t, message_count = message_count + 1, inbound_at = :at, updated_at = now()
+                            UPDATE warranty_case SET inbound_text = :t, message_count = message_count + 1, inbound_at = :at, updated_at = now(),
+                                   last_message_id = coalesce(:m, last_message_id)
                             WHERE id = :id AND state = 'OPEN'""")
-                    .param("t", tail(join(open.get().inbound, text))).param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC)).param("id", open.get().id).update();
+                    .param("t", tail(join(open.get().inbound, text))).param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+                    .param("m", s.messageId(), java.sql.Types.BIGINT).param("id", open.get().id).update();
             return true;
         }
         if (!ok || v.label() != Label.KHIEU_NAI) {
@@ -128,8 +130,9 @@ public class WarrantyService {
         try {
             jdbc.sql("""
                             INSERT INTO warranty_case (account_id, customer_id, invitation_id, zalo_uid, state, category, urgency,
-                                                       needs_photo, summary, draft_text, inbound_text, inbound_at)
-                            VALUES (:acct, :c, :i, :u, 'OPEN', :cat, :urg, :ph, :sum, :dr, :in, :at)""")
+                                                       needs_photo, summary, draft_text, inbound_text, inbound_at, last_message_id)
+                            VALUES (:acct, :c, :i, :u, 'OPEN', :cat, :urg, :ph, :sum, :dr, :in, :at, :msg)""")
+                    .param("msg", s.messageId(), java.sql.Types.BIGINT)
                     .param("acct", ZaloAccountContext.current())
                     .param("c", s.customerId()).param("i", s.invitationId(), java.sql.Types.BIGINT).param("u", s.uid())
                     .param("cat", t.category().name()).param("urg", t.urgency().name()).param("ph", t.needsPhoto())

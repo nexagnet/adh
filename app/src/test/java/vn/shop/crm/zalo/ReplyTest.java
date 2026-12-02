@@ -59,6 +59,7 @@ class ReplyTest extends AbstractPostgresTest {
     @Autowired InviteService invites;
     @Autowired RefusalReviewService reviews;
     @Autowired ComebackService comebacks;
+    @Autowired ZaloInboundStore inbound;
     @Autowired ZaloMessageService messages;
     @Autowired ZaloAutoSettings auto;
     @Autowired AppSettings settings;
@@ -123,7 +124,7 @@ class ReplyTest extends AbstractPostgresTest {
         replies = new ReplyService(jdbc, settings, new ReplyAssistant(gate, info), info, invites, contacts, profile);
         sender = new ZaloReplySender(replies, messages, settings);
         svc = new ZaloInboxService(new ZaloInboxProperties(true, 0.8, 0.85), fake, fake, auto, settings, new RefusalClassifier(gate), reviews,
-                comebacks, replies);
+                comebacks, replies, inbound);
         svc.setReactions(new ZaloReactionSender(replies, messages, auto, settings, fake, jdbc, clock));
         label.set(aiLabel("CAU_HOI", 0.95));
         scope.set(aiScope("TRONG", 0.95));
@@ -253,6 +254,21 @@ class ReplyTest extends AbstractPostgresTest {
         assertThatThrownBy(() -> replies.setMode(Mode.AUTO, false, "mẹ")).isInstanceOf(ImportException.class);
         replies.setMode(Mode.AUTO, true, "mẹ");
         assertThat(replies.mode()).isEqualTo(Mode.AUTO);
+    }
+
+    @Test
+    void xuLyLaiCungMotTinThiKhongThemCauTraLoiHayChuLap() {
+        replies.setMode(Mode.DRAFT, false, "mẹ");
+        says("Vào nhóm có mất phí không");
+        says("Ưu đãi là gì");
+        String before = one("inbound_text");
+        // như khi tiến trình sập sau khi đã tạo việc nhưng trước khi đánh dấu xong
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'PENDING', next_attempt_at = now()").update();
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM reply_draft")).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM reply_draft WHERE state = 'DRAFT'")).isEqualTo(1);
+        assertThat(one("inbound_text")).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
     }
 
     @Test

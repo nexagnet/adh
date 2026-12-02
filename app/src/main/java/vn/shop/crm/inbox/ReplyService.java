@@ -114,8 +114,18 @@ public class ReplyService {
         }
     }
 
-    /** Người nhắn: khách, lời mời (nếu có) và mã Zalo. */
-    public record Subject(long customerId, Long invitationId, String uid) {
+    /**
+     * Người nhắn: khách, lời mời (nếu có) và mã Zalo. {@code messageId} là mã dòng tin đã lưu đang được xử lý (null khi không xử lý từ tin đã lưu);
+     * việc tạo ra ghi lại mã này để chạy lại không tạo thêm việc cho cùng một tin.
+     */
+    public record Subject(long customerId, Long invitationId, String uid, Long messageId) {
+        public Subject(long customerId, Long invitationId, String uid) {
+            this(customerId, invitationId, uid, null);
+        }
+
+        public Subject forMessage(long id) {
+            return new Subject(customerId, invitationId, uid, id);
+        }
     }
 
     public enum Result {
@@ -251,8 +261,8 @@ public class ReplyService {
             }
             if ("HANDOFF".equals(o.state)) {
                 // Người thật đã được báo: ghi thêm tin mới vào việc đó, không nhờ AI trả lời chen vào.
-                jdbc.sql("UPDATE reply_draft SET inbound_text = :t, updated_at = now() WHERE id = :id")
-                        .param("t", tail(join(o.inbound, text))).param("id", o.id).update();
+                jdbc.sql("UPDATE reply_draft SET inbound_text = :t, last_message_id = coalesce(:m, last_message_id), updated_at = now() WHERE id = :id")
+                        .param("t", tail(join(o.inbound, text))).param("m", s.messageId(), java.sql.Types.BIGINT).param("id", o.id).update();
                 return Result.HANDOFF;
             }
             // Tin chỉ là lời cảm ơn/biểu tượng: không đụng tới nháp hay hàng chờ đang có, chỉ thả tim.
@@ -439,8 +449,9 @@ public class ReplyService {
                         Instant at) {
         jdbc.sql("""
                         INSERT INTO reply_draft (account_id, customer_id, invitation_id, zalo_uid, state, reason, detail, scope_confidence, inbound_text, reply_text,
-                                                 context_fields, inbound_at)
-                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at)""")
+                                                 context_fields, inbound_at, last_message_id)
+                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at, :msg)""")
+                .param("msg", s.messageId(), java.sql.Types.BIGINT)
                 .param("acct", ZaloAccountContext.current())
                 .param("cx", fields, java.sql.Types.VARCHAR)
                 .param("c", s.customerId()).param("i", s.invitationId(), java.sql.Types.BIGINT).param("u", s.uid()).param("s", state)

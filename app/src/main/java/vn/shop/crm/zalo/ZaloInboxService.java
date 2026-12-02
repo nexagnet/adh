@@ -23,7 +23,7 @@ import java.util.Optional;
 
 /**
  * Nhận diện khách từ chối bằng AI (D19, docs/THIET-KE-AI-DOC-TIN-DEN.md mục 3). Mỗi nhịp: hỏi cầu nối tin riêng mới của người đã nhận Tin 1
- * hoặc Tin 2, che dữ liệu, nhờ AI gắn nhãn, rồi:
+ * hoặc Tin 2 và LƯU NGAY (ADR-0003 mục 3), rồi xử lý từng tin đã lưu: che dữ liệu, nhờ AI gắn nhãn, và:
  * <ul>
  *   <li>TỪ CHỐI và độ chắc từ ngưỡng: ghi sổ từ chối, hủy Tin 2 và việc thêm nhóm, còn nút Hoàn tác (không giữ nội dung tin);</li>
  *   <li>TỪ CHỐI nhưng chưa đủ chắc, AI lỗi, hết hạn mức hay trả sai khuôn: TẠM DỪNG mọi tin cho khách đó và báo mẹ, không bao giờ tự ghi từ chối;</li>
@@ -51,6 +51,8 @@ public class ZaloInboxService implements ZaloTickHook {
     private final RefusalReviewService reviews;
     private final ComebackService comebacks;
     private final ReplyService replies;
+    /** Tin đến đã lưu và trạng thái xử lý của chúng. */
+    private final ZaloInboundStore store;
     /** Phần phân loại bảo hành và khiếu nại; null nghĩa là không có (các bài test dựng tay). */
     private final WarrantyService warranty;
     /** Thả tim tin không cần đáp; null nghĩa là không có (các bài test dựng tay). */
@@ -77,27 +79,17 @@ public class ZaloInboxService implements ZaloTickHook {
         this.clock = clock;
     }
 
-    /**
-     * Ghi tin khách nhắn vào lịch sử (nội dung nguyên văn, chỉ khách đang có trong Adh); lỗi ghi sổ không làm hỏng việc nhận tin.
-     * Lần ghi đầu của một tin thì đo thời gian từ lúc cầu nối nhận ({@code at}) tới lúc lưu (ADR-0003 mục 7). Dòng đo chỉ có số tài khoản
-     * nội bộ và mili giây; số âm nghĩa là đồng hồ hai máy lệch nhau.
-     */
-    private void remember(long customerId, ZaloInboxReader.Inbound m) {
-        if (journal != null && journal.in(customerId, m.text(), m.at(), m.seq())) {
-            log.info("DO_TRE_LUU account={} ms={}", ZaloAccountContext.current(), Duration.between(m.at(), clock.instant()).toMillis());
-        }
-    }
-
     public ZaloInboxService(ZaloInboxProperties props, ZaloInboxReader reader, ZaloGateway gateway, ZaloAutoSettings cfg,
                             AppSettings settings, RefusalClassifier classifier, RefusalReviewService reviews,
-                            ComebackService comebacks, ReplyService replies) {
-        this(props, reader, gateway, cfg, settings, classifier, reviews, comebacks, replies, null);
+                            ComebackService comebacks, ReplyService replies, ZaloInboundStore store) {
+        this(props, reader, gateway, cfg, settings, classifier, reviews, comebacks, replies, store, null);
     }
 
     @Autowired
     public ZaloInboxService(ZaloInboxProperties props, ZaloInboxReader reader, ZaloGateway gateway, ZaloAutoSettings cfg,
                             AppSettings settings, RefusalClassifier classifier, RefusalReviewService reviews,
-                            ComebackService comebacks, ReplyService replies, WarrantyService warranty) {
+                            ComebackService comebacks, ReplyService replies, ZaloInboundStore store, WarrantyService warranty) {
+        this.store = store;
         this.props = props;
         this.reader = reader;
         this.gateway = gateway;
@@ -152,7 +144,10 @@ public class ZaloInboxService implements ZaloTickHook {
         return reason != null && reason.matches("^(STOP|SESSION_LOST|RESTRICTED|DUPLICATE_CONNECTION|KICKED|RECONNECT_FAILED|LEDGER_CORRUPT|CRASH_LOOP|INTERRUPTED|DUNG_TAY|DANG_XUAT)(:.*)?$");
     }
 
-    /** Trả số tin đã xử lý. Cầu dao chỉ chặn việc GỬI; việc nhận tin vẫn chạy (trừ khi người bấm Dừng ngay hay mất phiên). */
+    /**
+     * Một nhịp: lưu hết tin mới trước (ADR-0003 mục 3), rồi xử lý tối đa {@value #PER_TICK} tin đang chờ. Trả số tin đã nhận từ cầu nối.
+     * Cầu dao chỉ chặn việc GỬI; việc nhận tin vẫn chạy (trừ khi người bấm Dừng ngay hay mất phiên).
+     */
     public int poll() {
         if (!running() || !cfg.props().enabled() || !cfg.chosenMode().listens()) {
             return 0;
@@ -167,26 +162,24 @@ public class ZaloInboxService implements ZaloTickHook {
             return 0;
         }
         long cursor = cursor();
-        int handled = 0;
+        int taken = 0;
         for (ZaloInboxReader.Inbound m : reader.inbound(cursor).messages()) {
             if (m.seq() <= cursor) {
                 continue;
             }
-            if (handled >= PER_TICK) {
-                break;
-            }
             try {
-                process(m);
+                take(m);
             } catch (RuntimeException e) {
-                // Chưa ghi nhận được: giữ nguyên con trỏ để nhịp sau thử lại (cầu nối giữ tin tối đa 6 giờ).
-                log.warn("Không xử lý được một tin riêng: {}", e.getClass().getSimpleName());
+                // Chưa lưu được: giữ nguyên con trỏ để nhịp sau kéo lại (cầu nối giữ tin tối đa 24 giờ).
+                log.warn("Không lưu được một tin riêng: {}", e.getClass().getSimpleName());
                 break;
             }
             cursor = m.seq();
             settings.set(CURSOR, Long.toString(cursor), "system");
-            handled++;
+            taken++;
         }
-        return handled;
+        processWaiting();
+        return taken;
     }
 
     private long cursor() {
@@ -203,11 +196,29 @@ public class ZaloInboxService implements ZaloTickHook {
     private sealed interface Route {
         Long customerId();
 
+        default long invitationId() {
+            throw new IllegalStateException("Người nhắn không có lời mời");
+        }
+
+        default ZaloInboundStore.RouteKind kind() {
+            throw new IllegalStateException("Người nhắn không có đường xử lý");
+        }
+
         /** Đang có lời mời chạy: nhận diện từ chối. */
         record Active(Target target) implements Route {
             @Override
             public Long customerId() {
                 return target.customerId();
+            }
+
+            @Override
+            public long invitationId() {
+                return target.invitationId();
+            }
+
+            @Override
+            public ZaloInboundStore.RouteKind kind() {
+                return ZaloInboundStore.RouteKind.ACTIVE;
             }
         }
 
@@ -217,6 +228,16 @@ public class ZaloInboxService implements ZaloTickHook {
             public Long customerId() {
                 return candidate.customerId();
             }
+
+            @Override
+            public long invitationId() {
+                return candidate.invitationId();
+            }
+
+            @Override
+            public ZaloInboundStore.RouteKind kind() {
+                return ZaloInboundStore.RouteKind.COMEBACK;
+            }
         }
 
         /** Khách đã vào nhóm, trợ lý trả lời hoặc phần bảo hành đang bật. */
@@ -225,10 +246,34 @@ public class ZaloInboxService implements ZaloTickHook {
             public Long customerId() {
                 return subject.customerId();
             }
+
+            @Override
+            public long invitationId() {
+                return subject.invitationId();
+            }
+
+            @Override
+            public ZaloInboundStore.RouteKind kind() {
+                return ZaloInboundStore.RouteKind.JOINED;
+            }
         }
 
         /** Khách đã vào nhóm nhưng cả hai phần đều tắt: chỉ ghi sổ lịch sử, không gọi AI. */
-        record KeepOnly(Long customerId) implements Route {
+        record KeepOnly(ReplyService.Subject subject) implements Route {
+            @Override
+            public Long customerId() {
+                return subject.customerId();
+            }
+
+            @Override
+            public long invitationId() {
+                return subject.invitationId();
+            }
+
+            @Override
+            public ZaloInboundStore.RouteKind kind() {
+                return ZaloInboundStore.RouteKind.KEEP_ONLY;
+            }
         }
 
         record Unknown() implements Route {
@@ -260,18 +305,90 @@ public class ZaloInboxService implements ZaloTickHook {
         }
         return replies.mode() != ReplyService.Mode.OFF || warrantyOn()
                 ? new Route.Joined(s.get())
-                : new Route.KeepOnly(s.get().customerId());
+                : new Route.KeepOnly(s.get());
     }
 
-    void process(ZaloInboxReader.Inbound m) {
+    /**
+     * Làn đọc (ADR-0003 mục 3): lưu tin và trạng thái chờ, KHÔNG gọi AI, không gọi Zalo. Người không thuộc ba nhóm được lưu thì bỏ như trước.
+     * Khách đang có lời mời: ghi giờ khách lên tiếng trong cùng giao dịch, để tin nhắc dừng mà không đợi AI. Lỗi thì ném ra.
+     */
+    private void take(ZaloInboxReader.Inbound m) {
         Route route = routeFor(m.uid());
-        if (route.customerId() != null) {
-            remember(route.customerId(), m); // lịch sử chat ghi cả khi trợ lý trả lời đang tắt
+        if (route.customerId() == null) {
+            notACustomer();
+            return;
+        }
+        Runnable heard = route instanceof Route.Active a ? () -> reviews.noteInbound(a.target().invitationId()) : () -> {
+        };
+        if (m.text() == null || m.text().isBlank()) {
+            heard.run(); // không có chữ để lưu hay xử lý
+            return;
+        }
+        if (store.keep(route.customerId(), route.invitationId(), route.kind(), m, heard)) {
+            // Độ trễ từ lúc cầu nối nhận tới lúc lưu (ADR-0003 mục 7). Chỉ có số tài khoản nội bộ và mili giây; số âm là đồng hồ hai máy lệch.
+            log.info("DO_TRE_LUU account={} ms={}", ZaloAccountContext.current(), Duration.between(m.at(), clock.instant()).toMillis());
+        }
+        if (route instanceof Route.KeepOnly) {
+            notACustomer();
+        }
+    }
+
+    /** Làn hiểu (ADR-0003 mục 4): xử lý tin đã lưu, mỗi khách đúng thứ tự đến. Một tin lỗi không chặn khách khác. */
+    private void processWaiting() {
+        for (int n = 0; n < PER_TICK; n++) {
+            Optional<ZaloInboundStore.Task> next = store.due();
+            if (next.isEmpty()) {
+                return;
+            }
+            work(next.get());
+        }
+    }
+
+    private void work(ZaloInboundStore.Task t) {
+        if (t.attempts() >= ZaloInboundStore.MAX_ATTEMPTS) {
+            giveUp(t); // các lần trước sập giữa chừng
+            return;
+        }
+        store.claim(t);
+        try {
+            handle(t);
+        } catch (RuntimeException e) {
+            log.warn("Không xử lý được một tin riêng (lần {}): {}", t.attempts() + 1, e.getClass().getSimpleName());
+            if (t.attempts() + 1 >= ZaloInboundStore.MAX_ATTEMPTS) {
+                giveUp(t);
+            }
+            return;
+        }
+        store.done(t.messageId());
+    }
+
+    /** Bỏ sau nhiều lần lỗi. Khách đang có lời mời thì tạm dừng và báo người, vì chưa biết họ có xin ngừng không. */
+    private void giveUp(ZaloInboundStore.Task t) {
+        store.fail(t.messageId());
+        cfg.log(A_INBOX, t.invitationId(), null, "XU_LY_LOI", null, "system");
+        if (t.uid() == null) {
+            return;
+        }
+        try {
+            reviews.targetFor(t.uid()).ifPresent(x -> hold(x, Reason.AI_LOI, null, null, RefusalClassifier.prepare(t.text())));
+        } catch (RuntimeException e) {
+            log.warn("Không tạm dừng được khách của một tin lỗi: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    private void handle(ZaloInboundStore.Task t) {
+        if (t.uid() == null) {
+            throw new IllegalStateException("Lời mời không còn mã Zalo của người nhắn");
+        }
+        ZaloInboxReader.Inbound m = new ZaloInboxReader.Inbound(t.seq(), t.uid(), t.text(), t.at());
+        Route route = routeFor(m.uid()); // định lại theo trạng thái LÚC NÀY: tin trước của cùng khách có thể đã đổi trạng thái
+        if (t.attempts() > 0 && t.route() == ZaloInboundStore.RouteKind.COMEBACK && !(route instanceof Route.Comeback)) {
+            return; // chạy lại sau khi cờ đã được gỡ: không trả lời thêm cho đúng tin này
         }
         switch (route) {
-            case Route.Active a -> handleActive(a.target(), m);
+            case Route.Active a -> handleActive(a.target(), m, t.messageId());
             case Route.Comeback c -> handleComeback(c.candidate(), m);
-            case Route.Joined j -> handleJoined(j.subject(), m);
+            case Route.Joined j -> handleJoined(j.subject().forMessage(t.messageId()), m);
             case Route.KeepOnly k -> notACustomer();
             case Route.Unknown u -> notACustomer();
         }
@@ -281,7 +398,7 @@ public class ZaloInboxService implements ZaloTickHook {
         cfg.log(A_INBOX, null, null, "KHONG_PHAI_KHACH", null, "system");
     }
 
-    private void handleActive(Target t, ZaloInboxReader.Inbound m) {
+    private void handleActive(Target t, ZaloInboxReader.Inbound m, long messageId) {
         reviews.noteInbound(t.invitationId()); // khách đã lên tiếng: các tin nhắc của chiến dịch nhiều lần gửi dừng, dù AI gắn nhãn gì
         String text = RefusalClassifier.prepare(m.text());
         if (text.isBlank()) {
@@ -294,7 +411,7 @@ public class ZaloInboxService implements ZaloTickHook {
             case OK -> {
                 if (v.label() != Label.TU_CHOI) {
                     cfg.log(A_INBOX, t.invitationId(), null, "AI_BO_QUA", null, "system");
-                    answer(new ReplyService.Subject(t.customerId(), t.invitationId(), m.uid()), v, text, m);
+                    answer(new ReplyService.Subject(t.customerId(), t.invitationId(), m.uid(), messageId), v, text, m);
                 } else if (v.confidence() >= props.threshold()) {
                     reviews.autoRecord(t, v.label().name(), v.confidence());
                     cfg.log(A_INBOX, t.invitationId(), null, "AI_GHI_TU_CHOI", null, "system");
@@ -328,21 +445,20 @@ public class ZaloInboxService implements ZaloTickHook {
         return warranty != null && warranty.enabled();
     }
 
-    /** Việc trả lời lỗi không được làm kẹt con trỏ tin đến hay phần nhận diện từ chối: ghi log và bỏ qua tin này. */
+    /** Lỗi ở đây được ném lên để tin được thử lại; kiểm {@code alreadyApplied} để một tin không thành hai câu trả lời hay hai việc. */
     private void answer(ReplyService.Subject s, Verdict v, String text, ZaloInboxReader.Inbound m) {
-        try {
-            // Báo lỗi, phàn nàn: phần bảo hành lập việc cho người thật (kèm đơn đã mua), không để AI trả lời chen vào.
-            if (warranty != null && warranty.take(s, v, text, m.at())) {
-                cfg.log(A_INBOX, s.invitationId(), null, "BAO_HANH_NHAN_VIEC", null, "system");
-                return;
-            }
-            ReplyService.Result r = replies.handle(s, v, text, m.at());
-            cfg.log(A_INBOX, s.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
-            if (r == ReplyService.Result.REACT && reactions != null) {
-                reactions.react(s.invitationId(), m.seq(), s.uid()); // tin không cần đáp: thả tim vào đúng tin này, không gửi chữ
-            }
-        } catch (RuntimeException e) {
-            log.warn("Không xử lý được việc trả lời một tin riêng: {}", e.getClass().getSimpleName());
+        if (store.alreadyApplied(s.customerId(), s.messageId())) {
+            return;
+        }
+        // Báo lỗi, phàn nàn: phần bảo hành lập việc cho người thật (kèm đơn đã mua), không để AI trả lời chen vào.
+        if (warranty != null && warranty.take(s, v, text, m.at())) {
+            cfg.log(A_INBOX, s.invitationId(), null, "BAO_HANH_NHAN_VIEC", null, "system");
+            return;
+        }
+        ReplyService.Result r = replies.handle(s, v, text, m.at());
+        cfg.log(A_INBOX, s.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
+        if (r == ReplyService.Result.REACT && reactions != null) {
+            reactions.react(s.invitationId(), m.seq(), s.uid()); // tin không cần đáp: thả tim vào đúng tin này, không gửi chữ
         }
     }
 
