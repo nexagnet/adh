@@ -581,7 +581,7 @@ async function waitHumanCaptcha(tabId) {
 /** Đưa tab J&T tới trạng thái đã đăng nhập. Gặp captcha hay cần người thì ném NeedsHuman (không né, không giải). */
 async function ensureJtLogin(tabId) {
   const cfg = await loadCfg();
-  let gmail = null; let gmailFailed = null; let loginTried = 0; let otpTried = 0; let loading = 0;
+  let gmail = null; let gmailFailed = null; let loginTried = 0; let otpTried = 0; let loading = 0; let navTried = 0;
   try {
     for (let step = 0; step < 60; step++) {
       checkCancel();
@@ -624,7 +624,15 @@ async function ensureJtLogin(tabId) {
         await sleep(4000);
         continue;
       }
-      if (++loading === 8) log(`Chưa nhận ra trang J&T (đường dẫn ${s.path}). Ô nhập: ${JSON.stringify(s.inputs)}; nút: ${JSON.stringify(s.buttons)}`);
+      // Đăng nhập xong J&T đưa về /dashboard (không có ô ngày): đã đăng nhập nhưng chưa ở trang đơn hàng thì tự chuyển sang đó.
+      if (++loading >= (navTried ? 6 : 3) && navTried < 2 && !/login|otp|captcha/i.test(s.path)) {
+        navTried++; loading = 0;
+        log(`Đã đăng nhập J&T (đang ở ${s.path}), chuyển sang trang đơn hàng...`);
+        await chrome.tabs.update(tabId, { url: JT_ORDERS_URL });
+        await sleep(3000);
+        continue;
+      }
+      if (loading === 8) log(`Chưa nhận ra trang J&T (đường dẫn ${s.path}). Ô nhập: ${JSON.stringify(s.inputs)}; nút: ${JSON.stringify(s.buttons)}`);
       await sleep(1500);
     }
     throw new NeedsHuman('Không đăng nhập J&T xong trong thời gian chờ; hãy xem tab J&T.');
