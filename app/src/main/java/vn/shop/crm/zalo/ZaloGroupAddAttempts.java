@@ -76,7 +76,7 @@ public class ZaloGroupAddAttempts {
                           AND NOT EXISTS (SELECT 1 FROM zalo_group_proposal_member m
                             JOIN zalo_group_proposal p ON p.id = m.proposal_id
                             WHERE m.invitation_id = i.id AND p.state = 'CREATING')
-                        """ + testMode.onlyTestSql("c.phone") + " FOR UPDATE OF i")
+                        """ + testMode.onlyTestSql("c.phone") + ZaloInboundGate.clearSql("i.customer_id") + " FOR UPDATE OF i")
                 .param("id", invitation).param("customer", customer).param("account", account).param("group", selected.id())
                 .param("uid", uid).param("state", expectedState)
                 .query((rs, n) -> new Candidate(rs.getObject("held", Long.class), rs.getObject("group_id", Long.class),

@@ -38,10 +38,13 @@ public class BotController {
     private final vn.shop.crm.inbox.ReplyService replies;
     private final vn.shop.crm.inbox.WarrantyService warranty;
 
+    private final vn.shop.crm.zalo.ZaloInboundStore inbound;
+
     public BotController(JdbcClient jdbc, AppSettings settings, FaqService faqs, BotEngine engine,
                          HandoffService handoffs, vn.shop.crm.inbox.RefusalReviewService refusals,
                          vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ReplyService replies,
-                         vn.shop.crm.inbox.WarrantyService warranty) {
+                         vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloInboundStore inbound) {
+        this.inbound = inbound;
         this.warranty = warranty;
         this.refusals = refusals;
         this.replies = replies;
@@ -161,6 +164,7 @@ public class BotController {
         model.addAttribute("comebackLifted", done ? List.of() : comebacks.recentLifted(14));
         model.addAttribute("replyHandoffs", done ? List.of() : replies.handoffs());
         model.addAttribute("warrantyCases", done ? List.of() : warranty.open());
+        model.addAttribute("stuckInbound", done ? List.of() : inbound.stuck());
         return "handoffs";
     }
 
@@ -200,6 +204,16 @@ public class BotController {
         boolean restored = refusals.undo(id);
         redirect.addFlashAttribute("flash", restored ? "Đã hoàn tác: khách không còn bị ghi từ chối, lời mời trở lại như trước."
                 : "Đã gỡ ghi từ chối, nhưng lời mời của khách đã bị đổi ở chỗ khác nên không khôi phục.");
+        return "redirect:/handoffs";
+    }
+
+    // ---------- tin khách chưa xử lý được: khách đang bị chốt không gửi gì (ADR-0003 mục 5.1) ----------
+
+    @PostMapping("/handoffs/inbound/{customerId}/seen")
+    public String seenInbound(@PathVariable long customerId, RedirectAttributes redirect) {
+        int n = inbound.seen(customerId);
+        redirect.addFlashAttribute("flash", n > 0 ? "Đã ghi là đã xem: hệ thống tiếp tục phục vụ khách này như thường."
+                : "Khách này không còn tin nào đang kẹt.");
         return "redirect:/handoffs";
     }
 

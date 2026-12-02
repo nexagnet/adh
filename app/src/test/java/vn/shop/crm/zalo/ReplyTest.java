@@ -511,6 +511,32 @@ class ReplyTest extends AbstractPostgresTest {
     }
 
     @Test
+    void khachConTinChoXuLyThiCauTraLoiDaSoanChuaDuocGui() { // ADR-0003 mục 5.1
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        freshInbound();
+        long draft = replies.nextReady().orElseThrow().id();
+        long message = jdbc.sql("""
+                        INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at)
+                        VALUES (1, :c, 'IN', 'KHACH', 'tin gia', now()) RETURNING id""")
+                .param("c", cust(1)).query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO zalo_inbound_task (message_id, account_id, invitation_id, route, uid_column, state)
+                        SELECT :m, 1, id, 'ACTIVE', 'TARGET', 'PENDING' FROM invitation WHERE customer_id = :c""")
+                .param("m", message).param("c", cust(1)).update();
+
+        assertThat(replies.nextReady()).isEmpty();
+        assertThat(replies.claim(draft)).isFalse();
+        assertThat(sender.step()).isFalse();
+        assertThat(fake.messages).isEmpty();
+        assertThat(one("state")).isEqualTo("READY"); // chờ, không bỏ câu đã soạn
+
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'DONE'").update();
+        assertThat(sender.step()).isTrue();
+        assertThat(fake.messages).hasSize(1);
+    }
+
+    @Test
     void chuyenNguoiThatKhiLuotGuiBiGianDoan() {
         autoOn();
         says("Vào nhóm có mất phí không");

@@ -729,7 +729,8 @@ public class ZaloAutoService {
                         WHERE i.zalo_add_state IN %s AND i.zalo_uid IS NOT NULL AND i.status IN ('SENT', 'CLICKED', 'FRIENDED')
                           AND (i.tin1_blocked_at IS NULL OR i.tin1_resent_at IS NOT NULL)
                         """.formatted(states) + (preview ? " AND c.phone IN (SELECT phone FROM zalo_test_number)" : testMode.onlyTestSql("c.phone"))
-                        + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.friended_at NULLS LAST, i.id LIMIT 500")
+                        + " AND " + ZaloAccountContext.sql("i.account_id") + ZaloInboundGate.clearSql("i.customer_id")
+                        + " ORDER BY i.friended_at NULLS LAST, i.id LIMIT 500")
                 .query((rs, n) -> new Task(rs.getLong("id"), rs.getLong("customer_id"), rs.getString("zalo_uid"),
                          rs.getString("province"), rs.getString("zalo_add_state"), (Long) rs.getObject("held_group"),
                          rs.getBoolean("foreign_held_group"),

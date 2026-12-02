@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
+import vn.shop.crm.zalo.ZaloInboundGate;
 import vn.shop.crm.common.AppSettings;
 import vn.shop.crm.zalo.ZaloAccountContext;
 import vn.shop.crm.common.ImportException;
@@ -426,7 +427,7 @@ public class ComebackService {
         return jdbc.sql("""
                         SELECT k.id, i.zalo_uid FROM comeback k JOIN invitation i ON i.id = k.invitation_id
                         WHERE k.state = 'LIFTED' AND k.welcome_state = 'PENDING' AND i.zalo_uid IS NOT NULL AND i.account_id = :acct
-                        """ + contacts.onlyTestCustomerSql("k.customer_id") + " ORDER BY k.id LIMIT 1")
+                        """ + contacts.onlyTestCustomerSql("k.customer_id") + ZaloInboundGate.clearSql("k.customer_id") + " ORDER BY k.id LIMIT 1")
                 .param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Welcome(rs.getLong(1), rs.getString(2))).optional();
     }

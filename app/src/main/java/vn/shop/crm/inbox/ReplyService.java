@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import vn.shop.crm.zalo.ZaloInboundGate;
 import vn.shop.crm.common.AppSettings;
 import vn.shop.crm.zalo.ZaloAccountContext;
 import vn.shop.crm.common.ImportException;
@@ -511,7 +512,8 @@ public class ReplyService {
                         SELECT d.id, d.zalo_uid, d.reply_text FROM reply_draft d
                         WHERE d.state = 'READY' AND d.reply_text IS NOT NULL AND d.inbound_at > now() - make_interval(hours => :h)
                           AND d.account_id = :acct
-                        """ + " AND NOT " + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + " ORDER BY d.id LIMIT 1")
+                        """ + " AND NOT " + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id")
+                        + " ORDER BY d.id LIMIT 1")
                 .param("h", REPLY_WINDOW_HOURS).param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Ready(rs.getLong("id"), rs.getString("zalo_uid"), rs.getString("reply_text"))).optional();
     }
@@ -522,7 +524,7 @@ public class ReplyService {
                         UPDATE reply_draft d SET state = 'SENDING', updated_at = now()
                         WHERE d.id = :id AND d.account_id = :acct AND d.state = 'READY'
                           AND d.inbound_at > now() - make_interval(hours => :h) AND NOT
-                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id"))
+                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id"))
                 .param("id", id).param("acct", ZaloAccountContext.current()).param("h", REPLY_WINDOW_HOURS).update() == 1;
     }
 
@@ -532,7 +534,7 @@ public class ReplyService {
                         SELECT EXISTS (SELECT 1 FROM reply_draft d
                         WHERE d.id = :id AND d.account_id = :acct AND d.state = 'SENDING'
                           AND d.inbound_at > now() - make_interval(hours => :h) AND NOT
-                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ")")
+                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id") + ")")
                 .param("id", id).param("acct", ZaloAccountContext.current()).param("h", REPLY_WINDOW_HOURS)
                 .query(Boolean.class).single();
     }

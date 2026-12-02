@@ -292,7 +292,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
                           AND i.account_id = :acct
-                        ORDER BY i.friended_at NULLS LAST, i.id""")
+                        """ + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.friended_at NULLS LAST, i.id")
                 .param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Object[]{rs.getLong("id"), rs.getLong("customer_id"), rs.getString("province"),
                         rs.getObject("friended_at", OffsetDateTime.class)}).list().forEach(r -> {
@@ -612,7 +612,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND NOT EXISTS (SELECT 1 FROM zalo_group_add_attempt a WHERE a.invitation_id = i.id AND a.state IN ('DISPATCHED', 'REVIEW'))
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
-                        ORDER BY i.friended_at NULLS LAST, i.id""")
+                        """ + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.friended_at NULLS LAST, i.id")
                 .param("p", proposalId).param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Member(rs.getLong(1), rs.getLong(2), rs.getString(3))).list()
                 .forEach(m -> {

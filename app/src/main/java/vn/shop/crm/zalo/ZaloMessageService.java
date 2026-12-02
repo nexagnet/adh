@@ -79,7 +79,8 @@ public class ZaloMessageService {
         GAP("Chưa đủ khoảng nghỉ sau tin trước"),
         BUSY("Đang có một tin khác được gửi"),
         NOT_READY("Cầu nối chưa nghe được hoặc chưa chắc đúng tài khoản phụ"),
-        FRIEND_PAUSED("Zalo báo danh sách lời mời kết bạn đã đầy, đang tạm dừng gửi lời mời kết bạn");
+        FRIEND_PAUSED("Zalo báo danh sách lời mời kết bạn đã đầy, đang tạm dừng gửi lời mời kết bạn"),
+        INBOUND_PENDING("Khách còn tin chưa xử lý");
 
         private final String label;
 
@@ -520,6 +521,10 @@ public class ZaloMessageService {
                 return Optional.of(Block.FRIEND_PAUSED);
             }
         }
+        // Khách còn tin chưa xử lý (ADR-0003 mục 5.1): có thể họ vừa từ chối hay phàn nàn, không gửi gì cho tới khi xử lý xong.
+        if (ZaloInboundGate.waiting(jdbc, kind, refId)) {
+            return Optional.of(Block.INBOUND_PENDING);
+        }
         Limits l = limits();
         Instant now = clock.instant();
         // Hạn mức ngày là số tin shop chủ động nhắn (Tin 1 và tin nhắc, D21: tin nhắc tính vào hạn mức). Tin 2 (link nhóm) và tin mẫu trả lời người đã nhắn mình không bị giới hạn riêng,
@@ -649,6 +654,11 @@ public class ZaloMessageService {
             if (cfg.tripped()) {
                 deleteUnsentAttempt(logId, kind, null);
                 return Delivery.blocked(Block.MODE_OFF);
+            }
+            // Kiểm lại sau khi hỏi cầu nối và giành chỗ: tin mới của khách có thể vừa được ghi vào trong lúc đó.
+            if (ZaloInboundGate.waiting(jdbc, kind, refId)) {
+                deleteUnsentAttempt(logId, kind, null);
+                return Delivery.blocked(Block.INBOUND_PENDING);
             }
             Sent s;
             try {
