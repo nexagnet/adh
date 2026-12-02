@@ -22,9 +22,11 @@ public class ZaloAutoScheduler {
     private final ObjectProvider<ZaloTickHook> hooks;
     private final ZaloAccountRegistry accounts;
     private final ZaloRestoreFence restoreFence;
+    private final ZaloInboxService inbox;
 
     public ZaloAutoScheduler(ZaloAutoService service, ZaloInviteSender sender, ObjectProvider<ZaloTickHook> hooks,
-                             ZaloAccountRegistry accounts, ZaloRestoreFence restoreFence) {
+                             ZaloAccountRegistry accounts, ZaloRestoreFence restoreFence, ZaloInboxService inbox) {
+        this.inbox = inbox;
         this.service = service;
         this.sender = sender;
         this.hooks = hooks;
@@ -79,6 +81,12 @@ public class ZaloAutoScheduler {
         long start = System.nanoTime();
         StringBuilder parts = new StringBuilder();
         try {
+            try {
+                // Kéo và LƯU tin khách trước mọi việc gửi (ADR-0003 mục 5.2); việc hiểu tin vẫn là một hook bên dưới.
+                timed(parts, "keo_tin", inbox::pull);
+            } catch (RuntimeException e) {
+                log.warn("Bộ nối Zalo gặp lỗi khi đọc tin: {}", e.getClass().getSimpleName());
+            }
             timed(parts, "nghe_them_nhom", () -> service.tick(status)); // nghe kết bạn, thêm tối đa một người vào nhóm
             try {
                 timed(parts, "tu_gui", sender::step); // tự gửi tối đa một tin của chiến dịch thật (tắt thì không làm gì)

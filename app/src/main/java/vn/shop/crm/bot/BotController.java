@@ -212,7 +212,7 @@ public class BotController {
     @PostMapping("/handoffs/inbound/{customerId}/seen")
     public String seenInbound(@PathVariable long customerId, RedirectAttributes redirect) {
         int n = inbound.seen(customerId);
-        redirect.addFlashAttribute("flash", n > 0 ? "Đã ghi là đã xem: hệ thống tiếp tục phục vụ khách này như thường."
+        redirect.addFlashAttribute("flash", n > 0 ? "Đã đóng các tin đang kẹt. Nếu khách không còn tin nào chờ xử lý thì hệ thống phục vụ như thường."
                 : "Khách này không còn tin nào đang kẹt.");
         return "redirect:/handoffs";
     }

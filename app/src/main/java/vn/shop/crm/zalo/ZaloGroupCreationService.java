@@ -83,6 +83,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
     private final Clock clock;
     private final ZaloDeputyService deputies;
     private final ZaloDeputyReconcileService deputyReconcile;
+    private final ZaloInboxFreshness freshness;
     private final ZaloAccountRegistry accounts;
     private final ZaloSharedGroupGrants grants;
     private final vn.shop.crm.safety.TestMode testMode;
@@ -92,7 +93,8 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                                     ZaloAutoSettings auto, ZaloGroupSettings cfg, GroupService groups, InviteService invites,
                                     ContactService contacts, TransactionTemplate tx, Clock clock, ZaloDeputyService deputies,
                                     ZaloAccountRegistry accounts, ZaloSharedGroupGrants grants, vn.shop.crm.safety.TestMode testMode,
-                                    ZaloDeputyReconcileService deputyReconcile) {
+                                    ZaloDeputyReconcileService deputyReconcile, ZaloInboxFreshness freshness) {
+        this.freshness = freshness;
         this.grants = grants;
         this.deputyReconcile = deputyReconcile;
         this.testMode = testMode;
@@ -483,8 +485,8 @@ public class ZaloGroupCreationService implements ZaloTickHook {
     // ---------- tạo nhóm ----------
 
     private Step execute(long id) {
-        if (!mayCreateNow()) {
-            return Step.WAIT;
+        if (!mayCreateNow() || freshness.stale()) {
+            return Step.WAIT; // chưa đọc được tin mới của khách (ADR-0003 mục 5.2) thì cũng chờ
         }
         Step blocked = gatewayBlocker();
         if (blocked != null) {

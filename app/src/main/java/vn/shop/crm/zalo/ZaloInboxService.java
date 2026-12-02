@@ -18,6 +18,7 @@ import vn.shop.crm.inbox.RefusalReviewService.Target;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -71,6 +72,14 @@ public class ZaloInboxService implements ZaloTickHook {
         this.journal = journal;
     }
 
+    /** Mốc "đã đọc được tin mới" cho chốt ở làn gửi; null nghĩa là không có (các bài test dựng tay). */
+    private ZaloInboxFreshness freshness;
+
+    @Autowired(required = false)
+    void setFreshness(ZaloInboxFreshness freshness) {
+        this.freshness = freshness;
+    }
+
     /** Giờ dùng để đo độ trễ; bài test thay bằng đồng hồ cố định. */
     private Clock clock = Clock.systemUTC();
 
@@ -102,8 +111,14 @@ public class ZaloInboxService implements ZaloTickHook {
         this.warranty = warranty;
     }
 
+    /** Đọc và HIỂU tin riêng: cần cả phần đọc lẫn AI. Tin nhắc đòi mức này (không phân loại được lời xin ngừng thì không nhắc). */
     public boolean running() {
-        return props.enabled() && classifier.aiEnabled();
+        return reading() && classifier.aiEnabled();
+    }
+
+    /** Chỉ ĐỌC và lưu tin riêng: không cần AI (ADR-0003 mục 3). */
+    public boolean reading() {
+        return props.enabled();
     }
 
     public double threshold() {
@@ -122,7 +137,7 @@ public class ZaloInboxService implements ZaloTickHook {
             if (warranty != null) {
                 warranty.purgeOld();
             }
-            // việc trả lời khách do ZaloReplySender dọn; ở đây chỉ nhận tin
+            // việc trả lời khách do ZaloReplySender dọn
         } catch (RuntimeException e) {
             log.warn("Không dọn được trích đoạn cũ: {}", e.getClass().getSimpleName());
         }
@@ -133,7 +148,7 @@ public class ZaloInboxService implements ZaloTickHook {
         } catch (RuntimeException e) {
             log.warn("Không dọn được lịch sử tin nhắn cũ: {}", e.getClass().getSimpleName());
         }
-        poll();
+        understand(); // việc KÉO tin đã chạy ở đầu nhịp (bộ hẹn giờ gọi pull)
     }
 
     /**
@@ -144,15 +159,24 @@ public class ZaloInboxService implements ZaloTickHook {
         return reason != null && reason.matches("^(STOP|SESSION_LOST|RESTRICTED|DUPLICATE_CONNECTION|KICKED|RECONNECT_FAILED|LEDGER_CORRUPT|CRASH_LOOP|INTERRUPTED|DUNG_TAY|DANG_XUAT)(:.*)?$");
     }
 
-    /**
-     * Một nhịp: lưu hết tin mới trước (ADR-0003 mục 3), rồi xử lý tối đa {@value #PER_TICK} tin đang chờ. Trả số tin đã nhận từ cầu nối.
-     * Cầu dao chỉ chặn việc GỬI; việc nhận tin vẫn chạy (trừ khi người bấm Dừng ngay hay mất phiên).
-     */
+    /** Kéo rồi hiểu ngay trong một lượt. Trả số tin đã nhận từ cầu nối. Bộ hẹn giờ gọi riêng hai phần. */
     public int poll() {
-        if (!running() || !cfg.props().enabled() || !cfg.chosenMode().listens()) {
-            return 0;
-        }
-        if (cfg.tripped() && hardTrip(cfg.trippedReason())) {
+        int taken = pull();
+        understand();
+        return taken;
+    }
+
+    /** Điều kiện chung của việc nhận và hiểu tin. Cầu dao chỉ chặn việc GỬI, trừ khi người bấm Dừng ngay hay mất phiên. */
+    private boolean allowed() {
+        return cfg.props().enabled() && cfg.chosenMode().listens() && !(cfg.tripped() && hardTrip(cfg.trippedReason()));
+    }
+
+    /**
+     * Làn đọc (ADR-0003 mục 3): lưu hết tin mới của tài khoản đang xét, không cần AI. Chỉ khi cầu nối trả lời được và MỌI tin đã lưu xong
+     * mới ghi mốc "đã đọc mới" (chốt ở làn gửi, mục 5.2). Trả số tin đã nhận.
+     */
+    public int pull() {
+        if (!reading() || !allowed()) {
             return 0;
         }
         ZaloGateway.Status st = gateway.status();
@@ -162,8 +186,11 @@ public class ZaloInboxService implements ZaloTickHook {
             return 0;
         }
         long cursor = cursor();
+        Instant started = clock.instant();
+        ZaloInboxReader.Pull pull = reader.inbound(cursor);
         int taken = 0;
-        for (ZaloInboxReader.Inbound m : reader.inbound(cursor).messages()) {
+        boolean stored = true;
+        for (ZaloInboxReader.Inbound m : pull.messages()) {
             if (m.seq() <= cursor) {
                 continue;
             }
@@ -172,14 +199,24 @@ public class ZaloInboxService implements ZaloTickHook {
             } catch (RuntimeException e) {
                 // Chưa lưu được: giữ nguyên con trỏ để nhịp sau kéo lại (cầu nối giữ tin tối đa 24 giờ).
                 log.warn("Không lưu được một tin riêng: {}", e.getClass().getSimpleName());
+                stored = false;
                 break;
             }
             cursor = m.seq();
             settings.set(CURSOR, Long.toString(cursor), "system");
             taken++;
         }
-        processWaiting();
+        if (pull.ok() && stored && freshness != null) {
+            freshness.pulled(started);
+        }
         return taken;
+    }
+
+    /** Làn hiểu: xử lý tin đã lưu. AI tắt thì tin giữ trạng thái chờ và khách đó bị chốt (ADR-0003 mục 4 và 5.1). */
+    public void understand() {
+        if (running() && allowed()) {
+            processWaiting();
+        }
     }
 
     private long cursor() {

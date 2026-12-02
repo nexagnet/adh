@@ -154,11 +154,17 @@ class RefusalDetectionTest extends AbstractPostgresTest {
                         Clock.systemUTC())), reviews, comebacks, replies, inbound);
         assertThat(off.poll()).isZero();
         assertThat(fake.inboxCalls).isZero();
+    }
+
+    @Test
+    void aiTatThiVanDocVaLuuNhungKhongGoiAiVaTinGiuTrangThaiCho() { // ADR-0003 mục 3 và 4
+        fake.pushInbound(uid(1), "đừng nhắn nữa");
         ZaloInboxService noAi = service(false, 0.8);
-        assertThat(noAi.poll()).isZero();
-        assertThat(fake.inboxCalls).isZero();
+        assertThat(noAi.poll()).isEqualTo(1);
+        assertThat(fake.inboxCalls).isEqualTo(1);
         assertThat(aiPrompts).isEmpty();
         assertThat(reviewRows()).isZero();
+        assertThat(jdbc.sql("SELECT state FROM zalo_inbound_task").query(String.class).list()).containsExactly("PENDING");
     }
 
     @Test
@@ -274,7 +280,7 @@ class RefusalDetectionTest extends AbstractPostgresTest {
         scheduler.tick();
         List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_NHIP")).toList();
         assertThat(lines).hasSize(1);
-        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
+        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ keo_tin_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
                 .containsPattern(" ZaloInboxService_ms=\\d+");
     }
 
