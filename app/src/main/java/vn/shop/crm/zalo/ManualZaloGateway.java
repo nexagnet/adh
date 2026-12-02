@@ -109,8 +109,8 @@ public class ManualZaloGateway implements ZaloLink {
     }
 
     @Override
-    public List<Inbound> inbound(long afterSeq) {
-        return List.of();
+    public Pull inbound(long afterSeq) {
+        return Pull.failed();
     }
 
     @Override

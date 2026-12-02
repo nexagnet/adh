@@ -54,6 +54,7 @@ class ComebackTest extends AbstractPostgresTest {
     @Autowired InviteService invites;
     @Autowired RefusalReviewService reviews;
     @Autowired ComebackService comebacks;
+    @Autowired ZaloInboundStore inbound;
     @Autowired vn.shop.crm.inbox.ReplyService replies;
     @Autowired ZaloWelcomeSender welcome;
     @Autowired ZaloMessageService messages;
@@ -94,7 +95,7 @@ class ComebackTest extends AbstractPostgresTest {
             return aiAnswer.get();
         }, p, usage, Clock.systemUTC());
         svc = new ZaloInboxService(new ZaloInboxProperties(true, 0.8, 0.85), fake, fake, auto, settings, new RefusalClassifier(gate), reviews,
-                comebacks, replies);
+                comebacks, replies, inbound);
         aiAnswer.set(ai("MUON_MUA", 0.95));
         // khách 1 đã nhận Tin 1 rồi TỪ CHỐI (mẹ ghi tay): lời mời CANCELLED, sổ từ chối có hiệu lực
         long c1 = cust(1);
@@ -336,6 +337,28 @@ class ComebackTest extends AbstractPostgresTest {
         clock.advance(java.time.Duration.ofMinutes(10));
         assertThat(welcome.step()).isFalse();
         assertThat(fake.messages).hasSize(1);
+    }
+
+    @Test
+    void tinMauChoToiKhiTinMoiCuaKhachDuocXuLyXong() { // ADR-0003 mục 5.1
+        autoOn();
+        says("mua pin");
+        long message = jdbc.sql("""
+                        INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at)
+                        VALUES (1, :c, 'IN', 'KHACH', 'tin gia', now()) RETURNING id""")
+                .param("c", cust(1)).query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO zalo_inbound_task (message_id, account_id, invitation_id, route, uid_column, state)
+                        SELECT :m, 1, id, 'ACTIVE', 'TARGET', 'PENDING' FROM invitation WHERE customer_id = :c""")
+                .param("m", message).param("c", cust(1)).update();
+
+        assertThat(comebacks.nextWelcome()).isEmpty();
+        assertThat(welcome.step()).isFalse();
+        assertThat(fake.messages).isEmpty();
+        assertThat(count("SELECT count(*) FROM comeback WHERE welcome_state = 'PENDING'")).isEqualTo(1);
+
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'DONE'").update();
+        assertThat(welcome.step()).isTrue();
     }
 
     @Test

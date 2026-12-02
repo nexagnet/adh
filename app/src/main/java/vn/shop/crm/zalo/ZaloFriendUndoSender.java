@@ -89,7 +89,7 @@ public class ZaloFriendUndoSender {
                           AND i.zalo_target_uid IS NOT NULL AND i.friend_request_at < :before
                           AND
                         """ + UNDO_MAY_STILL_BE_PENDING + testMode.onlyTestSql("c.phone") + " AND "
-                + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.friend_request_at, i.id LIMIT 1")
+                + ZaloAccountContext.sql("i.account_id") + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.friend_request_at, i.id LIMIT 1")
                 .param("before", OffsetDateTime.now(clock).minusDays(days))
                 .query((rs, n) -> new Task(rs.getLong("id"), rs.getString("zalo_target_uid"))).list();
     }

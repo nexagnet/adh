@@ -59,6 +59,7 @@ class ReplyTest extends AbstractPostgresTest {
     @Autowired InviteService invites;
     @Autowired RefusalReviewService reviews;
     @Autowired ComebackService comebacks;
+    @Autowired ZaloInboundStore inbound;
     @Autowired ZaloMessageService messages;
     @Autowired ZaloAutoSettings auto;
     @Autowired AppSettings settings;
@@ -77,6 +78,7 @@ class ReplyTest extends AbstractPostgresTest {
     ReplyService replies;
     ZaloReplySender sender;
     ZaloInboxService svc;
+    ZaloHeartQueue hearts;
     AiGate gate;
     boolean aiDown;
 
@@ -123,8 +125,8 @@ class ReplyTest extends AbstractPostgresTest {
         replies = new ReplyService(jdbc, settings, new ReplyAssistant(gate, info), info, invites, contacts, profile);
         sender = new ZaloReplySender(replies, messages, settings);
         svc = new ZaloInboxService(new ZaloInboxProperties(true, 0.8, 0.85), fake, fake, auto, settings, new RefusalClassifier(gate), reviews,
-                comebacks, replies);
-        svc.setReactions(new ZaloReactionSender(replies, messages, auto, settings, fake, jdbc, clock));
+                comebacks, replies, inbound);
+        hearts = new ZaloHeartQueue(inbound, new ZaloReactionSender(replies, messages, auto, settings, fake, jdbc, clock));
         label.set(aiLabel("CAU_HOI", 0.95));
         scope.set(aiScope("TRONG", 0.95));
         compose.set(aiReply(GOOD));
@@ -159,7 +161,8 @@ class ReplyTest extends AbstractPostgresTest {
 
     private void says(String text) {
         fake.pushInbound("60000001", text);
-        svc.poll();
+        svc.poll(); // làn đọc và làn hiểu
+        hearts.tick(); // làn gửi: tim đã yêu cầu (nếu có)
     }
 
     private void autoOn() {
@@ -235,6 +238,60 @@ class ReplyTest extends AbstractPostgresTest {
         assertThat(count("SELECT count(*) FROM reply_draft WHERE state = 'SUPERSEDED'")).isZero();
     }
 
+    @Test
+    void lanHieuChiGhiYeuCauTimLanGuiMoiThaVaChiMotLan() {
+        autoOn();
+        scope.set(aiScope("KHONG_CAN", 0.95));
+        fake.pushInbound("60000001", "Cảm ơn shop nhé");
+        svc.poll();
+        assertThat(fake.hearts).isEmpty(); // đọc và hiểu không ghi gì lên Zalo
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE heart = 'WAITING'")).isEqualTo(1);
+
+        hearts.tick();
+        hearts.tick();
+
+        assertThat(fake.hearts).hasSize(1);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE heart = 'TRIED'")).isEqualTo(1);
+    }
+
+    @Test
+    void khachDaTamDungThiBoTimDangCho() {
+        autoOn();
+        scope.set(aiScope("KHONG_CAN", 0.95));
+        fake.pushInbound("60000001", "Cảm ơn shop nhé");
+        svc.poll();
+        jdbc.sql("UPDATE invitation SET status = 'CANCELLED' WHERE zalo_target_uid = '60000001'").update();
+
+        hearts.tick();
+
+        assertThat(fake.hearts).isEmpty();
+    }
+
+    @Test
+    void cauTraLoiDangGuiDoThiTinMoiChoRoiMoiXuLy() {
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        jdbc.sql("UPDATE reply_draft SET state = 'SENDING', updated_at = now()").update();
+        says("Thế có ship không");
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'PENDING' AND attempts = 0")).isEqualTo(1);
+
+        jdbc.sql("UPDATE reply_draft SET state = 'SENT'").update();
+        svc.understand();
+
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'PENDING'")).isZero();
+    }
+
+    @Test
+    void trangThaiNhoDeHoanTacLaTrangThaiLucGhiKhongPhaiLucAiBatDauDoc() {
+        var target = reviews.targetFor("60000001").orElseThrow();
+        jdbc.sql("UPDATE invitation SET status = 'FRIENDED', friended_at = now() WHERE id = :i")
+                .param("i", target.invitationId()).update(); // làn gửi đổi trong lúc AI còn đọc tin
+
+        reviews.hold(target, RefusalReviewService.Reason.AI_LOI, null, null, "x");
+
+        assertThat(jdbc.sql("SELECT prior_status FROM refusal_review").query(String.class).single()).isEqualTo("FRIENDED");
+    }
+
     // ---------- tắt mặc định và các nấc ----------
 
     @Test
@@ -253,6 +310,38 @@ class ReplyTest extends AbstractPostgresTest {
         assertThatThrownBy(() -> replies.setMode(Mode.AUTO, false, "mẹ")).isInstanceOf(ImportException.class);
         replies.setMode(Mode.AUTO, true, "mẹ");
         assertThat(replies.mode()).isEqualTo(Mode.AUTO);
+    }
+
+    @Test
+    void xuLyLaiCungMotTinThiKhongThemCauTraLoiHayChuLap() {
+        replies.setMode(Mode.DRAFT, false, "mẹ");
+        says("Vào nhóm có mất phí không");
+        says("Ưu đãi là gì");
+        String before = one("inbound_text");
+        // như khi tiến trình sập sau khi đã tạo việc nhưng trước khi đánh dấu xong
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'PENDING', next_attempt_at = now()").update();
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM reply_draft")).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM reply_draft WHERE state = 'DRAFT'")).isEqualTo(1);
+        assertThat(one("inbound_text")).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
+    }
+
+    /** Đường duy nhất NỐI chữ vào việc sẵn có của trợ lý: việc đã chuyển người thật. */
+    @Test
+    void xuLyLaiCungMotTinThiKhongNoiLapChuVaoViecDaChuyenNguoiThat() {
+        replies.setMode(Mode.DRAFT, false, "mẹ");
+        scope.set(aiScope("NGOAI", 0.95));
+        says("Bảo hành mấy tháng vậy shop");
+        says("Shop ơi trả lời giúp mình");
+        assertThat(one("state")).isEqualTo("HANDOFF");
+        String before = one("inbound_text");
+        assertThat(before).contains("Bảo hành").contains("trả lời giúp");
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'PENDING', next_attempt_at = now()").update();
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM reply_draft")).isEqualTo(1);
+        assertThat(one("inbound_text")).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
     }
 
     @Test
@@ -475,6 +564,32 @@ class ReplyTest extends AbstractPostgresTest {
         sender.tick();
         assertThat(fake.messages).isEmpty();
         assertThat(one("state")).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void khachConTinChoXuLyThiCauTraLoiDaSoanChuaDuocGui() { // ADR-0003 mục 5.1
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        freshInbound();
+        long draft = replies.nextReady().orElseThrow().id();
+        long message = jdbc.sql("""
+                        INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at)
+                        VALUES (1, :c, 'IN', 'KHACH', 'tin gia', now()) RETURNING id""")
+                .param("c", cust(1)).query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO zalo_inbound_task (message_id, account_id, invitation_id, route, uid_column, state)
+                        SELECT :m, 1, id, 'ACTIVE', 'TARGET', 'PENDING' FROM invitation WHERE customer_id = :c""")
+                .param("m", message).param("c", cust(1)).update();
+
+        assertThat(replies.nextReady()).isEmpty();
+        assertThat(replies.claim(draft)).isFalse();
+        assertThat(sender.step()).isFalse();
+        assertThat(fake.messages).isEmpty();
+        assertThat(one("state")).isEqualTo("READY"); // chờ, không bỏ câu đã soạn
+
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'DONE'").update();
+        assertThat(sender.step()).isTrue();
+        assertThat(fake.messages).hasSize(1);
     }
 
     @Test

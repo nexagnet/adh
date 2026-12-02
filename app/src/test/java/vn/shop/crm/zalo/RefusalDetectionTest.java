@@ -19,8 +19,14 @@ import vn.shop.crm.inbox.RefusalReviewService;
 import vn.shop.crm.invite.InviteService;
 import vn.shop.crm.shipping.Carrier;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,11 +55,14 @@ class RefusalDetectionTest extends AbstractPostgresTest {
     @Autowired RefusalReviewService reviews;
     @Autowired vn.shop.crm.inbox.ComebackService comebacks;
     @Autowired vn.shop.crm.inbox.ReplyService replies;
+    @Autowired ZaloInboundStore inbound;
     @Autowired ZaloAutoSettings auto;
     @Autowired AppSettings settings;
     @Autowired AiUsage usage;
     @Autowired FakeZaloGateway fake;
     @Autowired vn.shop.crm.customers.CustomerService customers;
+    @Autowired ZaloMessageJournal journal;
+    @Autowired ZaloAutoScheduler scheduler;
 
     final AtomicReference<String> aiAnswer = new AtomicReference<>();
     final List<String> aiPrompts = new ArrayList<>();
@@ -93,7 +102,7 @@ class RefusalDetectionTest extends AbstractPostgresTest {
             return aiAnswer.get();
         }, p, usage, Clock.systemUTC());
         return new ZaloInboxService(new ZaloInboxProperties(true, threshold, 0.85), fake, fake, auto, settings,
-                new RefusalClassifier(gate), reviews, comebacks, replies);
+                new RefusalClassifier(gate), reviews, comebacks, replies, inbound);
     }
 
     private long inv(int n) {
@@ -142,14 +151,20 @@ class RefusalDetectionTest extends AbstractPostgresTest {
         fake.pushInbound(uid(1), "đừng nhắn nữa");
         ZaloInboxService off = new ZaloInboxService(new ZaloInboxProperties(false, 0.8, 0.85), fake, fake, auto, settings,
                 new RefusalClassifier(new AiGate((s, u, j) -> "x", new AiProperties(true, "k", "m", "u", 5, 10, 300), usage,
-                        Clock.systemUTC())), reviews, comebacks, replies);
+                        Clock.systemUTC())), reviews, comebacks, replies, inbound);
         assertThat(off.poll()).isZero();
         assertThat(fake.inboxCalls).isZero();
+    }
+
+    @Test
+    void aiTatThiVanDocVaLuuNhungKhongGoiAiVaTinGiuTrangThaiCho() { // ADR-0003 mục 3 và 4
+        fake.pushInbound(uid(1), "đừng nhắn nữa");
         ZaloInboxService noAi = service(false, 0.8);
-        assertThat(noAi.poll()).isZero();
-        assertThat(fake.inboxCalls).isZero();
+        assertThat(noAi.poll()).isEqualTo(1);
+        assertThat(fake.inboxCalls).isEqualTo(1);
         assertThat(aiPrompts).isEmpty();
         assertThat(reviewRows()).isZero();
+        assertThat(jdbc.sql("SELECT state FROM zalo_inbound_task").query(String.class).list()).containsExactly("PENDING");
     }
 
     @Test
@@ -242,6 +257,33 @@ class RefusalDetectionTest extends AbstractPostgresTest {
         assertThat(jdbc.sql("SELECT inbound_at IS NOT NULL FROM invitation WHERE id = :id").param("id", inv(4)).query(Boolean.class).single()).isFalse();
     }
 
+    /** ADR-0003 bước 1: đo thời gian từ lúc cầu nối nhận tới lúc lưu, một lần cho mỗi tin, không lộ nội dung, mã Zalo hay số điện thoại. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void doTreTuCauNoiToiLucLuuGhiMotLanVaKhongLoDuLieu(CapturedOutput output) {
+        svc.setJournal(journal);
+        svc.setClock(Clock.fixed(Instant.parse("2026-11-22T03:00:01.234Z"), ZoneOffset.UTC)); // tin giả đến lúc 03:00:00
+        fake.pushInbound(uid(1), "Cho mình hỏi áo size nào");
+        assertThat(svc.poll()).isEqualTo(1);
+        settings.set(ZaloInboxService.CURSOR, "0", "system"); // đọc lại đúng tin đó: sổ không ghi lần hai, không đo lần hai
+        assertThat(svc.poll()).isEqualTo(1);
+        List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_TRE_LUU")).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0)).endsWith("DO_TRE_LUU account=1 ms=1234");
+        assertThat(output.getAll()).doesNotContain("áo size").doesNotContain(uid(1)).doesNotContain("+84900000001");
+    }
+
+    /** Mỗi nhịp của một tài khoản ghi một dòng thời gian từng phần. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void moiNhipGhiThoiGianTungPhan(CapturedOutput output) {
+        scheduler.tick();
+        List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_NHIP")).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
+                .containsPattern(" ZaloInboxService_ms=\\d+");
+    }
+
     @Test
     void nguongChinhDuoc() {
         ZaloInboxService strict = service(true, 0.97);
@@ -319,7 +361,7 @@ class RefusalDetectionTest extends AbstractPostgresTest {
         // hết hạn mức ngày cũng vậy
         AiProperties zero = new AiProperties(true, "khoa", "m", "https://api.deepseek.com", 0, 10, 300);
         ZaloInboxService limited = new ZaloInboxService(new ZaloInboxProperties(true, 0.8, 0.85), fake, fake, auto, settings,
-                new RefusalClassifier(new AiGate((s, u, j) -> "x", zero, usage, Clock.systemUTC())), reviews, comebacks, replies);
+                new RefusalClassifier(new AiGate((s, u, j) -> "x", zero, usage, Clock.systemUTC())), reviews, comebacks, replies, inbound);
         fake.pushInbound(uid(2), "khỏi nhé");
         limited.poll();
         assertThat(status(2)).isEqualTo("CANCELLED");

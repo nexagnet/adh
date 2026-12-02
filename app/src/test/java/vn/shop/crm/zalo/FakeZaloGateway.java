@@ -26,12 +26,15 @@ public class FakeZaloGateway implements ZaloLink {
     public int resumes;
     public boolean resumeResult = true;
     public boolean eventsFail;
+    /** Cầu nối không trả lời được khi kéo tin. */
+    public boolean inboxFails;
     public int logouts;
 
     /** Đưa về trạng thái ban đầu giữa hai test (bean dùng chung trong một ngữ cảnh Spring). */
     public void reset() {
         status = new Status(State.LISTENING, null, true, null, Instant.parse("2026-11-22T00:00:00Z"), null);
         events.clear();
+        inboxFails = false;
         hearts.clear();
         heartResult = null;
         results.clear();
@@ -92,9 +95,12 @@ public class FakeZaloGateway implements ZaloLink {
     }
 
     @Override
-    public List<Inbound> inbound(long afterSeq) {
+    public Pull inbound(long afterSeq) {
         inboxCalls++;
-        return inboxItems.stream().filter(m -> m.seq() > afterSeq).toList();
+        if (inboxFails) {
+            return Pull.failed();
+        }
+        return Pull.of(inboxItems.stream().filter(m -> m.seq() > afterSeq).toList());
     }
 
     // ---------- tạo nhóm (D19) ----------

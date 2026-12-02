@@ -68,6 +68,7 @@ class FollowupSendTest extends AbstractPostgresTest {
     @Autowired SendService sends;
     @Autowired TestMode testMode;
     @Autowired RainHold rain;
+    @Autowired ZaloInboxService inbox;
 
     long campaign;
 
@@ -95,6 +96,7 @@ class FollowupSendTest extends AbstractPostgresTest {
         cfg.setMode(ZaloMode.AUTO, true, "mẹ");
         messages.setEnabled(true, "mẹ");
         sender.approveCampaign(campaign, "mẹ");
+        inbox.pull(); // việc đọc đang bật: gửi ngoài Tin 1 đòi vừa kéo tin (ADR-0003 mục 5.2)
     }
 
     // ---------- tiện ích ----------
@@ -115,10 +117,12 @@ class FollowupSendTest extends AbstractPostgresTest {
 
     private void days(int d) {
         clock.advance(Duration.ofDays(d));
+        inbox.pull();
     }
 
     private void seconds(long s) {
         clock.advance(Duration.ofSeconds(s));
+        inbox.pull();
     }
 
     /** Gửi Tin 1 cho đúng MỘT khách (khách đầu tiên trong hàng) rồi bỏ các lời mời READY còn lại để thử riêng tin nhắc. Trả mã lời mời. */

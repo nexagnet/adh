@@ -17,6 +17,22 @@ public interface ZaloInboxReader {
     record Inbound(long seq, String uid, String text, Instant at) {
     }
 
-    /** Tin mới có số thứ tự lớn hơn {@code afterSeq}, tăng dần. Rỗng nếu tắt, không có hoặc không gọi được. Không bao giờ ném lỗi. */
-    List<Inbound> inbound(long afterSeq);
+    /**
+     * Kết quả một lần kéo.
+     *
+     * @param ok       cầu nối trả lời được và đang bật đọc tin; false thì KHÔNG được coi là "không có tin mới"
+     * @param messages tin mới, tăng dần; rỗng khi không có tin hoặc khi {@code ok} là false
+     */
+    record Pull(boolean ok, List<Inbound> messages) {
+        public static Pull of(List<Inbound> messages) {
+            return new Pull(true, messages);
+        }
+
+        public static Pull failed() {
+            return new Pull(false, List.of());
+        }
+    }
+
+    /** Tin mới có số thứ tự lớn hơn {@code afterSeq}. Không bao giờ ném lỗi: tắt hoặc không gọi được thì {@code ok} là false. */
+    Pull inbound(long afterSeq);
 }

@@ -296,6 +296,20 @@ class TestModeTest extends AbstractPostgresTest {
         assertThat(replies.nextReady()).isPresent().get().extracting(ReplyService.Ready::uid).isEqualTo("UTEST");
     }
 
+    /** Làn hiểu cũng lọc: tin đã lưu của khách thật (lưu lúc còn chạy thật) không được xử lý khi quay về chế độ thử. */
+    @Test
+    void tinDaLuuCuaKhachThatKhongDuocLayRaXuLy() {
+        java.time.Instant at = java.time.Instant.parse("2026-11-22T03:00:00Z");
+        inboundStore.keep(cust(1), inv(1), ZaloInboundStore.RouteKind.ACTIVE, new ZaloInboxReader.Inbound(1, "UREAL", "alo", at), () -> {
+        });
+        assertThat(inboundStore.due()).isEmpty();
+        inboundStore.keep(cust(4), inv(4), ZaloInboundStore.RouteKind.ACTIVE, new ZaloInboxReader.Inbound(2, "UTEST", "alo", at), () -> {
+        });
+        assertThat(inboundStore.due()).hasValueSatisfying(t -> assertThat(t.invitationId()).isEqualTo(inv(4)));
+    }
+
+    @Autowired ZaloInboundStore inboundStore;
+
     @Test
     void tinRiengCuaKhachThatBiBoNgayKhongToiAI() {
         jdbc.sql("UPDATE invitation SET zalo_uid = 'UREAL' WHERE id = :id").param("id", inv(1)).update();
@@ -304,10 +318,10 @@ class TestModeTest extends AbstractPostgresTest {
         fake.pushInbound("UNKNOWN", "alo");
         fake.pushInbound("UTEST", "vào nhóm có ưu đãi gì vậy");
         long before = mode.blockedCount();
-        assertThat(link.inbound(0)).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
+        assertThat(link.inbound(0).messages()).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
         assertThat(mode.blockedCount()).isEqualTo(before + 2);
         // hỏi lại ở nhịp sau: vẫn bỏ nhưng không đếm lại cùng những tin đó
-        assertThat(link.inbound(0)).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
+        assertThat(link.inbound(0).messages()).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
         assertThat(mode.blockedCount()).isEqualTo(before + 2);
     }
 

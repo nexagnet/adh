@@ -22,7 +22,8 @@
     <p class="notice info">Việc chỉ hiện ở trang này và trên Tổng quan. Hệ thống chưa gửi thông báo Zalo cho người xử lý.</p>
 
     <nav class="chips" aria-label="Đi nhanh tới nhóm việc"
-         th:if="${!heldRefusals.isEmpty() or !warrantyCases.isEmpty() or !replyHandoffs.isEmpty() or !comebackTasks.isEmpty() or !comebackLifted.isEmpty() or !autoRefusals.isEmpty()}">
+         th:if="${!stuckInbound.isEmpty() or !heldRefusals.isEmpty() or !warrantyCases.isEmpty() or !replyHandoffs.isEmpty() or !comebackTasks.isEmpty() or !comebackLifted.isEmpty() or !autoRefusals.isEmpty()}">
+        <a class="chip" href="#v-tin-ket" th:if="${!stuckInbound.isEmpty()}">Tin chưa xử lý được <span class="n" th:text="${stuckInbound.size()}">0</span></a>
         <a class="chip" href="#v-nghi-tu-choi" th:if="${!heldRefusals.isEmpty()}">Nghi từ chối <span class="n" th:text="${heldRefusals.size()}">0</span></a>
         <a class="chip" href="#v-bao-hanh" th:if="${!warrantyCases.isEmpty()}">Bảo hành, khiếu nại <span class="n" th:text="${warrantyCases.size()}">0</span></a>
         <a class="chip" href="#v-tra-loi" th:if="${!replyHandoffs.isEmpty()}">Cần trả lời <span class="n" th:text="${replyHandoffs.size()}">0</span></a>
@@ -30,6 +31,25 @@
         <a class="chip" href="#v-da-go" th:if="${!comebackLifted.isEmpty()}">Đã gỡ cờ <span class="n" th:text="${comebackLifted.size()}">0</span></a>
         <a class="chip" href="#v-ai-tu-choi" th:if="${!autoRefusals.isEmpty()}">AI đã ghi từ chối <span class="n" th:text="${autoRefusals.size()}">0</span></a>
     </nav>
+
+    <section class="stack" id="v-tin-ket" data-sub="Tin chưa xử lý được" th:attr="data-sub-badge=${stuckInbound.size()}" th:if="${!stuckInbound.isEmpty()}" aria-label="Tin khách chưa xử lý được">
+        <h2>Tin khách chưa xử lý được</h2>
+        <p class="hint">Hệ thống <strong>đang không gửi gì</strong> cho các khách này và không thêm họ vào nhóm. Đọc tin của khách trước. Khách bảo đừng nhắn nữa thì vào trang khách
+            ghi từ chối rồi mới bấm "Đã xem".</p>
+        <div class="job" th:each="s : ${stuckInbound}">
+            <div class="meta">
+                <span class="badge warn" th:text="${s.messages} + ' tin chưa xử lý được'">1 tin chưa xử lý được</span>
+                <span><a th:href="@{/customers/{id}(id=${s.customerId})}" th:text="${s.customerName} ?: 'Khách chưa có tên'">Khách</a>
+                    · <span th:text="${#temporals.format(s.since, 'dd/MM HH:mm')}">21/11 09:12</span></span>
+            </div>
+            <div class="actions">
+                <a class="btn sm secondary" th:href="@{/zalo/chat(customer=${s.customerId},account=${s.accountId})}">Đọc tin của khách</a>
+                <form th:action="@{/handoffs/inbound/{id}/seen(id=${s.customerId})}" method="post">
+                    <button type="submit" class="btn sm">Đã xem</button>
+                </form>
+            </div>
+        </div>
+    </section>
 
     <section class="stack" id="v-nghi-tu-choi" data-sub="Nghi từ chối" th:attr="data-sub-badge=${heldRefusals.size()}" th:if="${!heldRefusals.isEmpty()}" aria-label="Tin khách nhắn riêng cần người thật xem">
         <h2>Khách nhắn riêng, cần người thật xem</h2>
