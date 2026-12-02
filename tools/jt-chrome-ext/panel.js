@@ -1,10 +1,14 @@
 // Bảng điều khiển: đăng nhập adh, lấy file từ tab J&T đã đăng nhập, xem trước, và chỉ nhập khi bạn xác nhận.
 import { AdhClient } from './lib/adh-client.js';
 import * as jt from './lib/jt-page.js';
+import * as jtl from './lib/jt-login.js';
+import * as gm from './lib/gmail.js';
 import {
-  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE,
-  fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep,
+  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME,
+  fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, extractOtp, autoCommitVerdict, nextRunAt,
 } from './lib/util.js';
+
+const AUTO = new URLSearchParams(location.search).get('auto') === '1';
 
 const $ = (id) => document.getElementById(id);
 let client = null;
@@ -73,7 +77,9 @@ $('adh-url-save').addEventListener('click', async () => {
 $('login-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try {
-    await client.login($('username').value.trim(), $('password').value);
+    const u = $('username').value.trim(); const p = $('password').value;
+    await client.login(u, p);
+    if ($('remember-adh').checked) await chrome.storage.local.set({ adhUser: u, adhPass: p });
     $('password').value = '';
     log('Đã đăng nhập adh.');
     await refreshSession();
@@ -319,15 +325,12 @@ $('orders-check').addEventListener('click', async () => {
 
 $('orders-cancel').addEventListener('click', () => { cancelled = true; log('Đang dừng...'); });
 
-$('orders-run').addEventListener('click', async () => {
-  cancelled = false;
-  pending = null;
-  $('preview').hidden = true; $('result').hidden = true;
-  setBusy(true);
+/** Lấy file đơn từ J&T theo khoảng adh gợi ý (hoặc khoảng tự chọn) và tải lên adh để xem trước. null nếu không có đơn. */
+async function syncOrders({ ensureLogin = false, useManualRange = true } = {}) {
   const files = [];
   try {
     let ranges;
-    if ($('from').value) {
+    if (useManualRange && $('from').value) {
       const from = fromIsoDay($('from').value);
       const to = $('to').value ? fromIsoDay($('to').value) : new Date();
       ranges = splitRange(from, to);
@@ -339,13 +342,26 @@ $('orders-run').addEventListener('click', async () => {
       log(`adh gợi ý ${ranges.length} khoảng.`);
     }
     const tabId = await jtTab({ needOrders: true });
+    if (ensureLogin) await ensureJtLogin(tabId);
     await ordersPageReady(tabId);
     for (const r of ranges) await exportRange(tabId, r.from, r.to, files);
-    if (!files.length) { log('J&T không có đơn nào trong khoảng này, không cần nhập gì.'); return; }
+    if (!files.length) { log('J&T không có đơn nào trong khoảng này, không cần nhập gì.'); return null; }
     log(`Tải ${files.length} file lên adh (chỉ xem trước, chưa lưu gì)...`);
-    showPreview('orders', await client.uploadOrders(files));
-  } catch (e) { fail(e); } finally {
+    return await client.uploadOrders(files);
+  } finally {
     files.length = 0; // bỏ dữ liệu khách khỏi bộ nhớ
+  }
+}
+
+$('orders-run').addEventListener('click', async () => {
+  cancelled = false;
+  pending = null;
+  $('preview').hidden = true; $('result').hidden = true;
+  setBusy(true);
+  try {
+    const preview = await syncOrders({ ensureLogin: !!(await loadCfg()).jtUser });
+    if (preview) showPreview('orders', preview);
+  } catch (e) { fail(e); } finally {
     setBusy(false);
     updateSettleButtons();
   }
@@ -424,5 +440,255 @@ $('settle-upload').addEventListener('click', async () => {
   } catch (e) { fail(e); } finally { setBusy(false); updateSettleButtons(); }
 });
 
+// ---------- cài đặt: tài khoản J&T, Gmail, lịch hằng ngày ----------
+
+const ALARM = 'adh-daily-sync';
+
+class NeedsHuman extends Error {}
+
+async function loadCfg() {
+  const c = await chrome.storage.local.get(['adhUser', 'adhPass', 'jtUser', 'jtPass', 'gmailQuery', 'dailyEnabled', 'dailyTime', 'lastRun']);
+  return { ...c, gmailQuery: c.gmailQuery || DEFAULT_GMAIL_QUERY, dailyTime: c.dailyTime || DEFAULT_DAILY_TIME };
+}
+
+function describeLastRun(l) {
+  if (!l) return 'Chưa có lần chạy tự động nào.';
+  const label = { ok: 'Thành công', attention: 'Cần bạn xem', error: 'Lỗi' }[l.status] || l.status;
+  return `Lần chạy gần nhất ${new Date(l.at).toLocaleString('vi-VN')}: ${label}. ${l.message}`;
+}
+
+async function renderCfg() {
+  const c = await loadCfg();
+  $('jt-user').value = c.jtUser || '';
+  $('jt-pass').placeholder = c.jtPass ? '(đã lưu mật khẩu; để trống để giữ nguyên)' : 'Mật khẩu J&T';
+  $('gmail-query').value = c.gmailQuery;
+  $('daily-enabled').checked = !!c.dailyEnabled;
+  $('daily-time').value = c.dailyTime;
+  setStatus('auto-status', describeLastRun(c.lastRun), c.lastRun?.status === 'error');
+}
+
+async function applySchedule(enabled, time) {
+  await chrome.alarms.clear(ALARM);
+  if (enabled) chrome.alarms.create(ALARM, { when: nextRunAt(time), periodInMinutes: 1440 });
+}
+
+$('auto-save').addEventListener('click', async () => {
+  try {
+    const old = await loadCfg();
+    const set = {
+      jtUser: $('jt-user').value.trim(),
+      gmailQuery: $('gmail-query').value.trim() || DEFAULT_GMAIL_QUERY,
+      dailyEnabled: $('daily-enabled').checked,
+      dailyTime: $('daily-time').value || DEFAULT_DAILY_TIME,
+    };
+    if ($('jt-pass').value) set.jtPass = $('jt-pass').value;
+    if (set.dailyEnabled) {
+      if (!set.jtUser || !(set.jtPass || old.jtPass)) throw new Error('Chạy hằng ngày cần lưu tài khoản và mật khẩu J&T.');
+      if (!old.adhUser || !old.adhPass) throw new Error('Chạy hằng ngày cần lưu tài khoản adh: đăng xuất adh, rồi đăng nhập lại với ô "Nhớ tài khoản" được tích.');
+    }
+    await applySchedule(set.dailyEnabled, set.dailyTime);
+    await chrome.storage.local.set(set);
+    $('jt-pass').value = '';
+    await renderCfg();
+    log(set.dailyEnabled ? `Đã lưu. Lịch hằng ngày lúc ${set.dailyTime} (Chrome phải đang mở).` : 'Đã lưu cài đặt. Lịch hằng ngày đang tắt.');
+  } catch (e) { setStatus('auto-status', e.message, true); }
+});
+
+$('auto-clear').addEventListener('click', async () => {
+  await chrome.storage.local.remove(['adhUser', 'adhPass', 'jtUser', 'jtPass']);
+  await chrome.storage.local.set({ dailyEnabled: false });
+  await applySchedule(false);
+  await renderCfg();
+  log('Đã xóa tài khoản adh và J&T đã lưu, và tắt lịch hằng ngày.');
+});
+
+// ---------- tự đăng nhập J&T (OTP từ Gmail) ----------
+
+async function gmailOpen(query) {
+  const url = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(query)}`;
+  // Luôn mở tab Gmail riêng (không chiếm tab Gmail bạn đang dùng) và đóng lại khi xong.
+  const t = await chrome.tabs.create({ url, active: false });
+  await waitTabComplete(t.id);
+  return { tabId: t.id, created: true };
+}
+
+/** Mở Gmail ở trang tìm thư OTP của J&T và chụp danh sách thư hiện có (TRƯỚC khi J&T gửi OTP). */
+const GMAIL_NOT_SIGNED_IN = 'Gmail chưa đăng nhập trong Chrome này (Google đưa về trang đăng nhập). Hãy đăng nhập Gmail, đúng tài khoản nhận OTP của J&T và là tài khoản đầu tiên trong Chrome, rồi chạy lại.';
+
+async function gmailCheckSignedIn(tabId) {
+  const t = await chrome.tabs.get(tabId);
+  if (!/^https:\/\/mail\.google\.com\/mail\//.test(t.url || '')) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
+}
+
+async function gmailBegin(query) {
+  const g = await gmailOpen(query);
+  try {
+    let snapshot = [];
+    for (let i = 0; i < 20; i++) {
+      await sleep(1000);
+      await gmailCheckSignedIn(g.tabId);
+      snapshot = await run(g.tabId, gm.gmailSnapshot) ?? [];
+      if (snapshot.length) break;
+    }
+    return { ...g, query, snapshot };
+  } catch (e) {
+    await chrome.tabs.remove(g.tabId).catch(() => {});
+    if (e instanceof NeedsHuman) throw e;
+    if (/Cannot access|permission/i.test(e.message)) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
+    throw e;
+  }
+}
+
+/** Chờ thư OTP mới (tối đa 2 phút). Chỉ lấy dãy số OTP, không giữ hay ghi nội dung thư. */
+async function gmailWaitOtp(g) {
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    checkCancel();
+    await sleep(6000);
+    await chrome.tabs.reload(g.tabId);
+    await waitTabComplete(g.tabId);
+    await sleep(2500);
+    await gmailCheckSignedIn(g.tabId);
+    const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
+    for (const text of r?.fresh ?? []) {
+      const code = extractOtp(text);
+      if (code) return code;
+    }
+  }
+  return null;
+}
+
+/** J&T hiện captcha: báo người, đưa tab lên trước và CHỜ người tự trượt (tối đa 5 phút). Extension không giải captcha. */
+async function waitHumanCaptcha(tabId) {
+  const tab = await chrome.tabs.update(tabId, { active: true });
+  if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  log('J&T hiện captcha trượt ghép hình. Hãy tự trượt trong tab J&T; extension đang chờ tối đa 5 phút rồi tự chạy tiếp.');
+  notify('ADH: cần bạn trượt captcha J&T', 'Hãy trượt ghép hình trong tab J&T; extension sẽ tự chạy tiếp.');
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    checkCancel();
+    await sleep(2000);
+    const s = await run(tabId, jtl.jtDetect);
+    if (!s.hasCaptcha || s.state === 'orders') {
+      log('Captcha đã được bạn xử lý, chạy tiếp.');
+      await sleep(1500);
+      return;
+    }
+  }
+  throw new NeedsHuman('Chờ quá 5 phút mà captcha J&T chưa được trượt. Hãy trượt tay rồi chạy lại.');
+}
+
+/** Đưa tab J&T tới trạng thái đã đăng nhập. Gặp captcha hay cần người thì ném NeedsHuman (không né, không giải). */
+async function ensureJtLogin(tabId) {
+  const cfg = await loadCfg();
+  let gmail = null; let gmailFailed = null; let loginTried = 0; let otpTried = 0; let loading = 0;
+  try {
+    for (let step = 0; step < 60; step++) {
+      checkCancel();
+      const s = await run(tabId, jtl.jtDetect);
+      if (s.state === 'orders') return;
+      if (s.state === 'captcha' || (s.state === 'login' && s.hasCaptcha && loginTried > 0)) {
+        await waitHumanCaptcha(tabId); // chờ bạn tự trượt; không né, không giải
+        continue;
+      }
+      if (s.state === 'login') {
+        if (!cfg.jtUser || !cfg.jtPass) throw new NeedsHuman('J&T cần đăng nhập nhưng chưa lưu tài khoản J&T trong extension.');
+        if (loginTried >= 3) throw new NeedsHuman('Đăng nhập J&T chưa qua sau 3 lần (có thể sai mật khẩu đã lưu). Hãy kiểm tra tài khoản J&T đã lưu.');
+        // Chụp danh sách thư Gmail TRƯỚC khi đăng nhập (để nhận ra thư OTP mới). Gmail lỗi thì chỉ cảnh báo:
+        // nhiều khi J&T không hỏi OTP (đã xác thực OTP trong ngày), chỉ dừng nếu J&T thật sự hỏi OTP.
+        if (!gmail && !gmailFailed) {
+          try { gmail = await gmailBegin(cfg.gmailQuery); } catch (e) {
+            gmailFailed = e;
+            log(`Chưa đọc được Gmail (${e.message}). Vẫn đăng nhập J&T; chỉ cần Gmail nếu J&T hỏi OTP.`);
+          }
+        }
+        log('Đăng nhập J&T bằng tài khoản đã lưu...');
+        const r = await run(tabId, jtl.jtFillLogin, [cfg.jtUser, cfg.jtPass]);
+        if (!r.ok) throw new NeedsHuman(r.reason);
+        loginTried++; loading = 0;
+        await sleep(4000);
+        continue;
+      }
+      if (s.state === 'otp') {
+        if (otpTried >= 2) throw new NeedsHuman('Mã OTP chưa được J&T chấp nhận sau 2 lần. Hãy xem tab J&T.');
+        if (!gmail) {
+          if (gmailFailed) throw gmailFailed;
+          gmail = await gmailBegin(cfg.gmailQuery);
+        }
+        log('J&T yêu cầu OTP, đang đọc mã mới từ Gmail...');
+        const code = await gmailWaitOtp(gmail);
+        if (!code) throw new NeedsHuman('Không thấy thư OTP mới trong Gmail sau 2 phút. Kiểm tra ô "Tìm thư OTP" và Gmail đã đăng nhập.');
+        const r = await run(tabId, jtl.jtFillOtp, [code]);
+        if (!r.ok) throw new NeedsHuman(r.reason);
+        otpTried++; loading = 0;
+        await sleep(4000);
+        continue;
+      }
+      if (++loading === 8) log(`Chưa nhận ra trang J&T (đường dẫn ${s.path}). Ô nhập: ${JSON.stringify(s.inputs)}; nút: ${JSON.stringify(s.buttons)}`);
+      await sleep(1500);
+    }
+    throw new NeedsHuman('Không đăng nhập J&T xong trong thời gian chờ; hãy xem tab J&T.');
+  } finally {
+    if (gmail?.created) await chrome.tabs.remove(gmail.tabId).catch(() => {});
+  }
+}
+
+// ---------- chế độ tự động ----------
+
+function notify(title, message) {
+  chrome.notifications.create({ type: 'basic', iconUrl: 'icons/icon128.png', title, message });
+}
+
+async function finishAuto(status, message, { closeOnOk }) {
+  await chrome.storage.local.set({ lastRun: { at: Date.now(), status, message } });
+  log(`${{ ok: 'XONG', attention: 'CẦN BẠN XEM', error: 'LỖI' }[status]}: ${message}`);
+  notify(status === 'ok' ? 'ADH: đồng bộ J&T xong' : 'ADH: đồng bộ J&T cần bạn', message);
+  await renderCfg();
+  if (status === 'ok' && closeOnOk) {
+    await sleep(8000);
+    const me = await chrome.tabs.getCurrent();
+    if (me) await chrome.tabs.remove(me.id);
+  }
+}
+
+async function runAuto({ closeOnOk }) {
+  cancelled = false;
+  const cfg = await loadCfg();
+  if (closeOnOk && cfg.lastRun?.status === 'ok' && Date.now() - cfg.lastRun.at < 6 * 3600 * 1000) {
+    log('Đã đồng bộ thành công trong 6 giờ qua, bỏ qua lần chạy này.');
+    return;
+  }
+  setBusy(true);
+  log('Chế độ tự động bắt đầu.');
+  try {
+    if (!(await client.isLoggedIn())) {
+      if (!cfg.adhUser || !cfg.adhPass) throw new NeedsHuman('Chưa lưu tài khoản adh cho chế độ tự động.');
+      await client.login(cfg.adhUser, cfg.adhPass);
+      log('Đã đăng nhập adh bằng tài khoản đã lưu.');
+      await refreshSession();
+    }
+    const preview = await syncOrders({ ensureLogin: true, useManualRange: false });
+    if (!preview) { await finishAuto('ok', 'J&T không có đơn mới cần nhập.', { closeOnOk }); return; }
+    const verdict = autoCommitVerdict(preview);
+    if (!verdict.ok) {
+      showPreview('orders', preview);
+      await chrome.tabs.update((await chrome.tabs.getCurrent()).id, { active: true });
+      await finishAuto('attention', `Bản xem trước chưa sạch nên chưa nhập: ${verdict.reason} Hãy xem và xác nhận tay.`, { closeOnOk });
+      return;
+    }
+    const r = await client.commitOrders(preview);
+    const summary = r.cards.map((c) => `${c.label}: ${c.value}`).join(', ');
+    await finishAuto('ok', `Đã nhập đơn J&T vào adh${summary ? ` (${summary})` : ''}.`, { closeOnOk });
+  } catch (e) {
+    await finishAuto(e instanceof NeedsHuman ? 'attention' : 'error', e.message, { closeOnOk });
+  } finally {
+    setBusy(false);
+    updateSettleButtons();
+  }
+}
+
+$('auto-test').addEventListener('click', () => runAuto({ closeOnOk: false }));
+
 updateSettleButtons();
-refreshSession();
+renderCfg();
+refreshSession().then(() => { if (AUTO) runAuto({ closeOnOk: true }); });

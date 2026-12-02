@@ -24,10 +24,31 @@
     <form id="login-form" hidden>
       <div class="row"><label for="username">Tên đăng nhập</label><input id="username" autocomplete="username" required></div>
       <div class="row"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div class="row"><label for="remember-adh">Chạy tự động</label><label class="inline"><input id="remember-adh" type="checkbox"> Nhớ tài khoản này để lịch hằng ngày tự đăng nhập adh</label></div>
       <div class="row"><button type="submit">Đăng nhập</button></div>
-      <p class="muted small">Mật khẩu chỉ gửi tới adh để đăng nhập, extension không lưu lại.</p>
+      <p class="muted small">Mật khẩu chỉ gửi tới adh để đăng nhập. Chỉ khi bạn tích ô "Nhớ tài khoản" thì extension mới lưu nó trong bộ nhớ riêng của extension trên máy này (cần cho lịch hằng ngày vì phiên adh hết sau khoảng 30 phút).</p>
     </form>
     <div id="logged-in" hidden><button id="logout" class="secondary">Đăng xuất adh</button></div>
+  </section>
+
+  <section class="card" id="auto-card">
+    <h2>Tài khoản J&amp;T và lịch tự động</h2>
+    <p class="muted small">Để tự đăng nhập J&amp;T, extension lưu tài khoản J&amp;T trong bộ nhớ riêng của extension trên máy này (không gửi đi đâu, không đưa lên adh). Mã OTP được đọc từ danh sách thư trong tab Gmail đã đăng nhập: chỉ đọc tiêu đề và đoạn trích của vài thư mới đầu danh sách, không mở thư, không gửi hay xóa. Gặp captcha thì dừng và báo bạn.</p>
+    <div class="row"><label for="jt-user">Tài khoản J&amp;T</label><input id="jt-user" autocomplete="off" placeholder="Số điện thoại hoặc mã khách hàng"></div>
+    <div class="row"><label for="jt-pass">Mật khẩu J&amp;T</label><input id="jt-pass" type="password" autocomplete="new-password" placeholder="(để trống nếu giữ mật khẩu đã lưu)"></div>
+    <div class="row"><label for="gmail-query">Tìm thư OTP</label><input id="gmail-query" autocomplete="off"></div>
+    <div class="row">
+      <label for="daily-enabled">Hằng ngày</label>
+      <label class="inline"><input id="daily-enabled" type="checkbox"> Tự đồng bộ đơn J&amp;T lúc</label>
+      <input id="daily-time" type="time" value="07:30">
+    </div>
+    <div class="row">
+      <button id="auto-save">Lưu cài đặt</button>
+      <button id="auto-clear" class="secondary">Xóa tài khoản đã lưu</button>
+      <button id="auto-test" class="secondary">Chạy thử ngay như tự động</button>
+    </div>
+    <p id="auto-status" class="status"></p>
+    <p class="muted small">Lịch chỉ chạy khi Chrome đang mở (đang đóng thì chạy lúc mở lại). Tự xác nhận nhập chỉ khi bản xem trước sạch (không dòng lỗi, không trạng thái lạ, không chạm giới hạn 500 đơn); ngược lại extension để nguyên bản xem trước và báo bạn.</p>
   </section>
 
   <section id="work" hidden>

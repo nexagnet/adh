@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { extractOtp, autoCommitVerdict, nextRunAt } from '../lib/util.js';
+
+test('đọc mã OTP từ tiêu đề hoặc đoạn trích thư', () => {
+  assert.equal(extractOtp('Mã OTP của bạn là 482913. Hiệu lực 5 phút'), '482913');
+  assert.equal(extractOtp('J&T Express: mã xác thực 1234 dùng một lần'), '1234');
+  assert.equal(extractOtp('Đơn 842626552576 đã giao; mã xác nhận 667788'), '667788');
+  assert.equal(extractOtp('Không có mã nào ở đây'), null);
+  assert.equal(extractOtp('Số 12 và 123456789012'), null);
+});
+
+const card = (label, value) => ({ label, value });
+const clean = () => ({
+  canCommit: true,
+  cards: [card('Tổng số dòng', 36), card('Dòng hợp lệ', 36), card('Dòng lỗi', 0)],
+  notices: ['Ghi chú bình thường'],
+});
+
+test('chỉ tự xác nhận khi bản xem trước sạch', () => {
+  assert.equal(autoCommitVerdict(clean()).ok, true);
+  assert.equal(autoCommitVerdict({ ...clean(), canCommit: false }).ok, false);
+  assert.equal(autoCommitVerdict({ ...clean(), cards: [card('Dòng hợp lệ', 0), card('Dòng lỗi', 0)] }).ok, false);
+  const withErr = clean();
+  withErr.cards[2] = card('Dòng lỗi', 2);
+  assert.match(autoCommitVerdict(withErr).reason, /2 dòng lỗi/);
+  assert.equal(autoCommitVerdict({ ...clean(), notices: ['1 trạng thái chưa rõ nghĩa'] }).ok, false);
+  assert.equal(autoCommitVerdict({ ...clean(), notices: ['File có đúng 500 dòng: có thể cổng của hãng đã cắt bớt đơn'] }).ok, false);
+  assert.equal(autoCommitVerdict({ ...clean(), notices: ['Có dòng trùng mã vận đơn trong file'] }).ok, false);
+});
+
+test('giờ chạy kế tiếp của lịch hằng ngày', () => {
+  const now = new Date(2026, 11, 2, 9, 0, 0).getTime();
+  assert.equal(new Date(nextRunAt('07:30', now)).getDate(), 3);
+  assert.equal(new Date(nextRunAt('07:30', now)).getHours(), 7);
+  assert.equal(new Date(nextRunAt('18:15', now)).getDate(), 2);
+  assert.throws(() => nextRunAt('25:00', now));
+  assert.throws(() => nextRunAt('abc', now));
+});

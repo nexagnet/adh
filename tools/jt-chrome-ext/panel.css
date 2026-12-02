@@ -10,7 +10,8 @@ h2 { font-size: 16px; margin: 0 0 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .row label { min-width: 110px; font-weight: 600; font-size: 13px; }
 input { padding: 6px 8px; border: 1px solid #b9c3cf; border-radius: 6px; font: inherit; }
-#adh-url { flex: 1; min-width: 240px; }
+#adh-url, #gmail-query, #jt-user, #jt-pass { flex: 1; min-width: 240px; }
+.row label.inline { min-width: 0; font-weight: 400; }
 button { padding: 7px 14px; border: 0; border-radius: 6px; background: #0b5ed7; color: #fff; font: inherit; cursor: pointer; }
 button.secondary { background: #e6ebf1; color: #1c2430; }
 button:disabled { opacity: .5; cursor: default; }
