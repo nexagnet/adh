@@ -119,7 +119,7 @@ Chỉ có hai ngoại lệ trên, đều do người bấm, giữ nguyên các c
 | Luồng mới quên đặt tài khoản Zalo, rơi về tài khoản 1 | Mọi việc chạy qua `ZaloAccountContext.run`; test hai tài khoản |
 | Luồng mới bỏ qua chốt khóa sau khôi phục dữ liệu | Kiểm `ZaloRestoreFence` ở mọi làn |
 | Chỗ đang ngầm dựa vào một luồng | Rà trạng thái dùng chung trước bước 3 |
-| PR #253 và #254 đang giữ V76, V77 | Gộp chúng trước, bảng trạng thái lấy số kế tiếp |
+| PR #253 và #254 từng giữ V76, V77 | Ba làn gộp trước và lấy V76, V77; #253 đổi sang V78, #254 đổi sang V79 (02/12/2026) |
 
 ## 10. Thứ tự làm
 
