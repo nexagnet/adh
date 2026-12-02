@@ -210,6 +210,10 @@ export class FakeAdapter {
     this.handlers?.onMessage?.(String(uid), text, { msgId: String(5000 + this.msgCounter), cliMsgId: String(7000 + this.msgCounter) });
   }
 
+  emitSignal(kind) {
+    this.handlers?.onSignal?.(kind);
+  }
+
   emitDisconnect(code) {
     this.handlers?.onDisconnected(code);
   }

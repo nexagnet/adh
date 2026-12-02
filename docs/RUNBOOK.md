@@ -89,6 +89,7 @@ Hệ thống đọc tin khách vài giây một lần, tách riêng khỏi việ
 - Hay gặp: cầu nối mất kết nối hoặc chưa đăng nhập; cầu nối tắt đọc tin (`BRIDGE_INBOX_ENABLED`); đã bật đọc tin ở máy chủ nhưng nấc đang Tắt; phải bật đọc tin ở **cả hai** cầu nối.
 - Chỉ còn Tin 1 được gửi mà không thấy lời mời kết bạn, trả lời hay thêm nhóm: kiểm các mục trên trước.
 - Nhật ký máy chủ: dòng `DO_NHIP` là thời gian một nhịp gửi, `DO_TRE_LUU` là độ trễ lưu tin khách. Hai dòng này không có số điện thoại hay nội dung tin.
+- Nhật ký cầu nối: dòng `đếm tin đến:` (mỗi phút, chỉ khi số đổi, đếm từ lúc khởi động) cho biết tin rơi ở đâu: `nhan` đã giữ; `chua_moi` người chưa được chính tài khoản này mời nên bỏ; `nhom` tin nhóm (không đọc); `khong_chu` ảnh, nhãn dán, cuộc gọi; `loi` gói tin đọc không được; `tin_hieu` đã xem/đang gõ (đường nghe còn sống). Không thấy dòng nào sau khi vừa nhắn thử là đường nghe không nhận được gì. **Hệ thống không đọc và không báo cuộc gọi nhỡ.**
 
 ---
 

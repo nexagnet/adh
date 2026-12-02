@@ -1124,6 +1124,26 @@ test('tin riêng: bật thì chỉ giữ tin của người đã nhận Tin 1 ho
   c.cleanup();
 });
 
+test('đếm tin đến: chỉ con số theo loại, không mã Zalo, không nội dung; không đổi thì không báo lại', async () => {
+  const c = setup({ env: { BRIDGE_INBOX_ENABLED: 'true' } });
+  await c.bridge.start();
+  await loginAndListen(c);
+  assert.equal(c.bridge.rxReport(), null);
+  assert.equal((await c.bridge.sendMessage({ kind: 'INVITE', uid: '777', text: 'Chào anh' })).outcome, 'OK');
+  c.adapter.emitMessage('777', 'alo');
+  c.adapter.emitMessage('555', 'tôi là người lạ');
+  c.adapter.emitMessage('777', '   ');
+  c.adapter.emitSignal('nhom');
+  c.adapter.emitSignal('loi');
+  c.adapter.emitSignal('toString');
+  const line = c.bridge.rxReport();
+  assert.equal(line, 'đếm tin đến: nhan=1 chua_moi=1 nhom=1 khong_chu=1 sai_dang=0 phien_cu=0 loi=1 tin_hieu=0');
+  assert.equal(c.bridge.rxReport(), null);
+  assert.ok(!line.includes('777') && !line.includes('555') && !line.includes('alo'));
+  assert.equal(c.bridge.inboxMessages(0).length, 1);
+  c.cleanup();
+});
+
 test('tin riêng: cắt 500 ký tự, xác nhận (after) thì bỏ tin cũ, quá hạn thì tự bỏ', async () => {
   const c = setup({ env: { BRIDGE_INBOX_ENABLED: '1' } });
   await c.bridge.start();

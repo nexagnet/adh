@@ -48,6 +48,10 @@ const bridge = new Bridge({
   log,
 });
 await bridge.start();
+setInterval(() => {
+  const line = bridge.rxReport();
+  if (line) log(line);
+}, 60_000).unref();
 const server = createServer({ bridge, config, fake: config.mode === 'fake' ? adapter : null });
 server.listen(config.port, config.host, () => log(`nghe ở cổng ${config.port}, trạng thái ${bridge.status().state}`));
 
