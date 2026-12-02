@@ -1,6 +1,6 @@
 # Kế hoạch (bản 2): chốt đơn qua Zalo và tự tạo đơn bằng API J&T
 
-**Trạng thái:** bản 2 viết lại ngày 02/12/2026, thay bản 1 (PR #249) sau khi đối chiếu mã và rà lựa chọn công nghệ. **Chưa có mã nào.** Bản 1 đã được chủ dự án duyệt hướng ("Duyệt, làm PR 1"); bản 2 giữ nguyên yêu cầu và các mặc định đã chốt, chỉ đổi cách cắt việc, thứ tự và vài lựa chọn kỹ thuật (mục 9 liệt kê đổi gì). Đây là phần mở rộng có chủ ý của giai đoạn 2 trong `docs/NGHIEP-VU-HIEN-HANH.md` mục 6, chỉ cho hai việc ở mục 1. **Chờ chủ dự án duyệt bản 2 trước khi viết mã.**
+**Trạng thái:** bản 2 viết lại ngày 02/12/2026, thay bản 1 (PR #249) sau khi đối chiếu mã và rà lựa chọn công nghệ. **Chưa có mã nào.** Bản 1 đã được chủ dự án duyệt hướng ("Duyệt, làm PR 1"); bản 2 giữ nguyên yêu cầu và các mặc định đã chốt, chỉ đổi cách cắt việc, thứ tự và vài lựa chọn kỹ thuật (mục 9 liệt kê đổi gì). Đây là phần mở rộng có chủ ý của giai đoạn 2 trong `docs/NGHIEP-VU-HIEN-HANH.md` mục 6, chỉ cho hai việc ở mục 1. **Chủ dự án đã duyệt bản 2 ngày 02/12/2026** ("Duyệt, làm A1", sau đó "làm toàn bộ kế hoạch đi"). Mục 12 ghi các điều đã xác minh thêm từ tài liệu J&T; **chỗ nào mục 5, 7, 8, 11 mâu thuẫn thì mục 12 thắng.**
 
 ## 1. Yêu cầu của chủ dự án (không đổi)
 
@@ -30,7 +30,7 @@
 | `VnGeo`: đoán **tỉnh** (danh sách 63 tỉnh cũ, `VnGeo.java:21-27`) | **Không đủ**: không có phường xã, và địa giới đã đổi (mục 5) |
 | `zalo-bridge/src/zca-adapter.mjs:79` bỏ mọi tin không phải `ThreadType.User`; `test/no-send.test.mjs:132` khóa điều đó | Phải mở có chủ ý ở đợt D |
 
-**Không có:** đơn bán, sản phẩm, bảng giá, bảng phường xã. AI hiện không chốt đơn, `ReplyValidator` cấm "địa chỉ", "số điện thoại", "chuyển khoản" và mọi con số không có trong bảng thông tin cửa hàng. Migration cuối hiện tại là `V75`; số tiếp theo `V76` (luôn kiểm lại bằng `ls app/src/main/resources/db/migration | sort -V | tail`).
+**Không có:** đơn bán, sản phẩm, bảng giá, bảng phường xã. AI hiện không chốt đơn, `ReplyValidator` cấm "địa chỉ", "số điện thoại", "chuyển khoản" và mọi con số không có trong bảng thông tin cửa hàng. Migration cuối trước đợt này là `V75` (luôn kiểm lại bằng `ls app/src/main/resources/db/migration | sort -V | tail`).
 
 ## 4. Lựa chọn công nghệ (đã rà, có chỗ khác bản 1)
 
@@ -58,9 +58,9 @@
 
 | PR | Nội dung | Ghi chú |
 |---|---|---|
-| A1 | **Bảng phường xã** (`V76`), nạp dữ liệu, bộ so khớp địa chỉ trong mã, test | Không đụng khách. Giữ cả "tỉnh cũ" để khớp khách cũ |
-| A2 | **Danh mục hàng và bảng giá** (`V77`): tên, biến thể, giá, giá nhóm, cân nặng, hết hàng; trang quản trị | Bảng giá là nguồn duy nhất cho giá. Cần trước: chủ dự án nhập giá, và giá nhóm có đúng bằng giá TikTok trừ 10% không |
-| A3 | **Đơn bán nháp** (`V78`): đơn, dòng hàng, trạng thái, gắn khách và tài khoản Zalo; trang "Tạo đơn nhanh" cho mẹ dùng trên điện thoại | Đã có giá trị khi chưa có API: mẹ nhập đơn từ nhóm hay tin nhắn vào một màn thay vì gõ trên J&T. Cột mới thêm vào `infra/analytics/setup.sql` (`X` cho tên, số, địa chỉ nhận) và danh sách TRUNCATE của `AbstractPostgresTest` |
+| A1 | **Danh mục phường xã** nạp vào bộ nhớ từ tệp tài nguyên (không migration), bộ so khớp địa chỉ trong mã, test | Không đụng khách. Giữ bảng đổi "tỉnh cũ" sang tỉnh mới để khớp khách cũ |
+| A2 | **Danh mục hàng và bảng giá** (`V76`): tên, biến thể, giá, giá nhóm, cân nặng, hết hàng; trang quản trị | Bảng giá là nguồn duy nhất cho giá. Cần trước: chủ dự án nhập giá, và giá nhóm có đúng bằng giá TikTok trừ 10% không |
+| A3 | **Đơn bán nháp** (`V77`): đơn, dòng hàng, trạng thái, gắn khách và tài khoản Zalo; trang "Tạo đơn nhanh" cho mẹ dùng trên điện thoại | Đã có giá trị khi chưa có API: mẹ nhập đơn từ nhóm hay tin nhắn vào một màn thay vì gõ trên J&T. Cột mới thêm vào `infra/analytics/setup.sql` (`X` cho tên, số, địa chỉ nhận) và danh sách TRUNCATE của `AbstractPostgresTest` |
 
 ### Đợt B. Nối J&T
 
@@ -153,3 +153,26 @@ PR C1 và D1 đụng lõi Zalo: review kỹ nhất theo quy trình repo. Độ p
 **Chưa kiểm chứng:** nội dung trường địa chỉ của API Việt Nam, phí và điều kiện cấp khóa, mật khẩu API, giấy phép các bộ dữ liệu phường xã, cổng J&T có nhập hàng loạt bằng file không.
 
 Cách chạy test và quy trình PR theo `CLAUDE.md` mục 5 và mục 10. Mô tả PR dùng mẫu `.github/pull_request_template.md`.
+
+## 12. Đã xác minh thêm từ tài liệu J&T (02/12/2026, đọc trong tài khoản đã đăng nhập)
+
+Chỉ đọc trang tài liệu và trung tâm hỗ trợ; **không đọc khóa riêng hay mật khẩu của tài khoản**, không ghi giá trị nào vào repo (tài liệu có công bố một cặp khóa môi trường thử dùng chung; chủ dự án tự đặt vào `.env` nếu muốn dùng).
+
+**Địa chỉ (gỡ rủi ro lớn nhất).**
+- Trường `selfAddress`: `0` dùng danh mục địa chỉ của J&T (dạng "Tên-mã"), **`1` dùng danh mục hành chính quốc gia** (danhmuchanhchinh.gso.gov.vn). Dùng `1`.
+- Địa chỉ hai cấp mới thì **để trống `city`**: gửi `prov`, `area` (xã phường), `address` (số nhà, đường).
+- Còn phải kiểm khi chạy môi trường thử: J&T nhận đúng tên như danh mục của bộ A1 ("Phường Ba Đình", tên tỉnh) hay đòi dạng khác.
+
+**Chữ ký và mật khẩu.**
+- `digest = base64(md5(bizContent + privateKey))`, md5 lấy 16 byte. `timestamp` mili giây (UTC+7).
+- Trường `password` trong `bizContent` = **MD5 viết hoa (32 ký tự) của `mật khẩu + "jadada369t3"`**. Đã tính lại đúng ví dụ trên trang hỗ trợ.
+- `privateKey` chỉ có ở tài khoản nhà phát triển đã xác thực.
+
+**Tạo đơn (`/webopenplatformapi/api/order/addOrder`).** Dành cho khách đã ký hợp đồng; `customerCode` và mật khẩu do IT hoặc kinh doanh J&T cấp. Bắt buộc: `txlogisticId`, `orderType` (1), `serviceType` (1 lấy tận nơi), `deliveryType` (1), `payType` (`PP_PM` cuối tháng, `PP_CASH` trả trước, `CC_CASH` người nhận trả), `productType` (`EXPRESS`), `goodsType` (`bm000010`), `sender` (tên, điện thoại, tỉnh, xã, địa chỉ của shop), `receiver`, `packageInfo.weight` (kg), `isInsured`, `goodsValue` (0 đến 30.000.000). Tùy chọn: `codMoney`, `items` (mỗi dòng cần `itemName`, `englishName`, `number`, `itemValue`), `remark` (200 ký tự). Trả về `billCode`, `txlogisticId`, `sortLine`, các loại phí.
+
+**Hủy** `cancelOrder`: `txlogisticId`, `reason`. **Cước** `getComCost`: cân nặng, `sender`, `receiver`, `selfAddress`, loại hàng. **In phiếu** `printOrder`: theo `txlogisticId`, `templateSize` (`A6`, `A5`, `K80`...), trả PDF base64. **Tra hành trình** `logistics/trace`: `billcodes` cách nhau dấu phẩy, tối đa 30.
+
+**Idempotency (đổi mục 7).** Mã lỗi `145003204`: trùng `txlogisticId`. Vì vậy gửi lại **cùng một `txlogisticId`** không thể tạo đơn thứ hai. Khi `CHUA_RO`, trước tiên hỏi `printOrder` theo `txlogisticId`: có `billCode` thì đơn đã tạo; không có thì người thật mới được bấm "Thử lại" với đúng mã cũ. Vẫn không tự gọi lại.
+
+**Còn chưa biết:** phí gọi API, trạng thái xác thực nhà phát triển của tài khoản, `customerCode` và mật khẩu API, J&T có mở môi trường chính thức không, tên địa chỉ nào J&T chấp nhận trong môi trường thử.
+
