@@ -26,6 +26,19 @@ public class ZaloInboundStore {
     record Task(long messageId, long invitationId, RouteKind route, int attempts, long seq, String uid, String text, Instant at) {
     }
 
+    /**
+     * Khách có tin hệ thống không xử lý được, đang bị chốt không gửi gì (ADR-0003 mục 5.1), chờ người xem.
+     * {@code since} là giờ Việt Nam của tin cũ nhất trong số đó.
+     */
+    public record Stuck(long customerId, long accountId, String customerName, int messages, java.time.LocalDateTime since) {
+    }
+
+    /** Tin kẹt: đã bỏ sau khi thử hết số lần, hoặc còn chờ quá 30 phút (đường xử lý đang tắt). */
+    private static final String STUCK = "(gt.state = 'FAILED' OR (gt.state = 'PENDING' AND gt.created_at < now() - interval '30 minutes'))";
+
+    private static final String HELD_ELSEWHERE =
+            "EXISTS (SELECT 1 FROM refusal_review r WHERE r.customer_id = gm.customer_id AND r.state = 'HELD')";
+
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final ZaloMessageJournal journal;
@@ -36,6 +49,28 @@ public class ZaloInboundStore {
         this.tx = tx;
         this.journal = journal;
         this.testMode = testMode;
+    }
+
+    /** Khách đang bị chốt vì tin kẹt. Khách đã nằm ở mục "Nghi từ chối" thì xử lý ở đó, không liệt kê lần nữa. */
+    public java.util.List<Stuck> stuck() {
+        return jdbc.sql("SELECT gm.customer_id, max(gm.account_id) AS account_id, max(c.name) AS name, count(*) AS n, min(gm.at) AS since "
+                        + "FROM zalo_inbound_task gt JOIN zalo_message gm ON gm.id = gt.message_id JOIN customer c ON c.id = gm.customer_id "
+                        + "WHERE " + STUCK + " AND NOT " + HELD_ELSEWHERE + " GROUP BY gm.customer_id ORDER BY min(gm.at)")
+                .query((rs, n) -> new Stuck(rs.getLong("customer_id"), rs.getLong("account_id"), rs.getString("name"), rs.getInt("n"),
+                        rs.getObject("since", OffsetDateTime.class).atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDateTime()))
+                .list();
+    }
+
+    public long stuckCount() {
+        return jdbc.sql("SELECT count(DISTINCT gm.customer_id) FROM zalo_inbound_task gt JOIN zalo_message gm ON gm.id = gt.message_id WHERE "
+                + STUCK + " AND NOT " + HELD_ELSEWHERE).query(Long.class).single();
+    }
+
+    /** Người thật đã xem tin của khách này: đóng các tin kẹt nên chốt mở. Tin mới vừa tới vẫn được xử lý như thường. */
+    public int seen(long customerId) {
+        return jdbc.sql("UPDATE zalo_inbound_task gt SET state = 'DONE', updated_at = now() FROM zalo_message gm "
+                        + "WHERE gm.id = gt.message_id AND gm.customer_id = :c AND " + STUCK)
+                .param("c", customerId).update();
     }
 
     /**

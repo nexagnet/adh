@@ -104,11 +104,7 @@ public class ZaloMessageJournal {
             return;
         }
         try {
-            Optional<Long> customer = jdbc.sql(switch (kind) {
-                        case REPLY -> "SELECT customer_id FROM reply_draft WHERE id = :r";
-                        case WELCOME -> "SELECT customer_id FROM comeback WHERE id = :r";
-                        default -> "SELECT customer_id FROM invitation WHERE id = :r";
-                    }).param("r", refId).query(Long.class).optional();
+            Optional<Long> customer = jdbc.sql(ZaloInboundGate.customerOfRefSql(kind)).param("r", refId).query(Long.class).optional();
             if (customer.isEmpty()) {
                 log.warn("Không tìm thấy khách để ghi tin đã gửi vào lịch sử: loại tin {}", kind); // chỉ ghi loại tin, không ghi mã hay nội dung
                 return;

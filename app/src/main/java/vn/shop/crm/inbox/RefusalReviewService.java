@@ -71,6 +71,14 @@ public class RefusalReviewService {
         this.contacts = contacts;
     }
 
+    /** Người đã quyết việc của khách này: tin đã bỏ không còn giữ chốt "còn tin chưa xử lý" (ADR-0003 mục 5.1). */
+    private void closeFailedInbound(long customerId) {
+        jdbc.sql("""
+                        UPDATE zalo_inbound_task gt SET state = 'DONE', updated_at = now() FROM zalo_message gm
+                        WHERE gm.id = gt.message_id AND gm.customer_id = :c AND gt.state = 'FAILED'""")
+                .param("c", customerId).update();
+    }
+
     /** Lời mời đang chạy (đã gửi, chưa hủy, chưa vào nhóm) của người có mã Zalo này. Rỗng = không phải khách đang trong luồng mời. */
     public Optional<Target> targetFor(String uid) {
         return jdbc.sql("""
@@ -150,14 +158,16 @@ public class RefusalReviewService {
                         WHERE id = (SELECT invitation_id FROM refusal_review WHERE id = :id) AND status = 'CANCELLED' AND cancelled_reason = :h""")
                 .param("id", id).param("h", HOLD_REASON).update();
         close(id, "CONFIRMED");
+        closeFailedInbound(r.customerId());
     }
 
     /** Mẹ xem rồi: khách không từ chối, cho tiếp tục. Trả false nếu lời mời đã bị đổi ở chỗ khác (không khôi phục). */
     @Transactional
     public boolean release(long id) {
-        open(id, "HELD", "Việc này đã được xử lý.");
+        Row r = open(id, "HELD", "Việc này đã được xử lý.");
         boolean restored = restoreInvitation(id, HOLD_REASON);
         close(id, "RELEASED");
+        closeFailedInbound(r.customerId());
         return restored;
     }
 
