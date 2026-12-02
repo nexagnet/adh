@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import vn.shop.crm.zalo.ZaloInboundGate;
 import vn.shop.crm.common.AppSettings;
 import vn.shop.crm.zalo.ZaloAccountContext;
 import vn.shop.crm.common.ImportException;
@@ -114,8 +115,18 @@ public class ReplyService {
         }
     }
 
-    /** Người nhắn: khách, lời mời (nếu có) và mã Zalo. */
-    public record Subject(long customerId, Long invitationId, String uid) {
+    /**
+     * Người nhắn: khách, lời mời (nếu có) và mã Zalo. {@code messageId} là mã dòng tin đã lưu đang được xử lý (null khi không xử lý từ tin đã lưu);
+     * việc tạo ra ghi lại mã này để chạy lại không tạo thêm việc cho cùng một tin.
+     */
+    public record Subject(long customerId, Long invitationId, String uid, Long messageId) {
+        public Subject(long customerId, Long invitationId, String uid) {
+            this(customerId, invitationId, uid, null);
+        }
+
+        public Subject forMessage(long id) {
+            return new Subject(customerId, invitationId, uid, id);
+        }
     }
 
     public enum Result {
@@ -251,8 +262,8 @@ public class ReplyService {
             }
             if ("HANDOFF".equals(o.state)) {
                 // Người thật đã được báo: ghi thêm tin mới vào việc đó, không nhờ AI trả lời chen vào.
-                jdbc.sql("UPDATE reply_draft SET inbound_text = :t, updated_at = now() WHERE id = :id")
-                        .param("t", tail(join(o.inbound, text))).param("id", o.id).update();
+                jdbc.sql("UPDATE reply_draft SET inbound_text = :t, last_message_id = coalesce(:m, last_message_id), updated_at = now() WHERE id = :id")
+                        .param("t", tail(join(o.inbound, text))).param("m", s.messageId(), java.sql.Types.BIGINT).param("id", o.id).update();
                 return Result.HANDOFF;
             }
             // Tin chỉ là lời cảm ơn/biểu tượng: không đụng tới nháp hay hàng chờ đang có, chỉ thả tim.
@@ -439,8 +450,9 @@ public class ReplyService {
                         Instant at) {
         jdbc.sql("""
                         INSERT INTO reply_draft (account_id, customer_id, invitation_id, zalo_uid, state, reason, detail, scope_confidence, inbound_text, reply_text,
-                                                 context_fields, inbound_at)
-                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at)""")
+                                                 context_fields, inbound_at, last_message_id)
+                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at, :msg)""")
+                .param("msg", s.messageId(), java.sql.Types.BIGINT)
                 .param("acct", ZaloAccountContext.current())
                 .param("cx", fields, java.sql.Types.VARCHAR)
                 .param("c", s.customerId()).param("i", s.invitationId(), java.sql.Types.BIGINT).param("u", s.uid()).param("s", state)
@@ -500,7 +512,8 @@ public class ReplyService {
                         SELECT d.id, d.zalo_uid, d.reply_text FROM reply_draft d
                         WHERE d.state = 'READY' AND d.reply_text IS NOT NULL AND d.inbound_at > now() - make_interval(hours => :h)
                           AND d.account_id = :acct
-                        """ + " AND NOT " + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + " ORDER BY d.id LIMIT 1")
+                        """ + " AND NOT " + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id")
+                        + " ORDER BY d.id LIMIT 1")
                 .param("h", REPLY_WINDOW_HOURS).param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Ready(rs.getLong("id"), rs.getString("zalo_uid"), rs.getString("reply_text"))).optional();
     }
@@ -511,7 +524,7 @@ public class ReplyService {
                         UPDATE reply_draft d SET state = 'SENDING', updated_at = now()
                         WHERE d.id = :id AND d.account_id = :acct AND d.state = 'READY'
                           AND d.inbound_at > now() - make_interval(hours => :h) AND NOT
-                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id"))
+                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id"))
                 .param("id", id).param("acct", ZaloAccountContext.current()).param("h", REPLY_WINDOW_HOURS).update() == 1;
     }
 
@@ -521,7 +534,7 @@ public class ReplyService {
                         SELECT EXISTS (SELECT 1 FROM reply_draft d
                         WHERE d.id = :id AND d.account_id = :acct AND d.state = 'SENDING'
                           AND d.inbound_at > now() - make_interval(hours => :h) AND NOT
-                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ")")
+                        """ + BLOCKED_REPLY + contacts.onlyTestCustomerSql("d.customer_id") + ZaloInboundGate.clearSql("d.customer_id") + ")")
                 .param("id", id).param("acct", ZaloAccountContext.current()).param("h", REPLY_WINDOW_HOURS)
                 .query(Boolean.class).single();
     }

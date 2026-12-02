@@ -79,7 +79,9 @@ public class ZaloMessageService {
         GAP("Chưa đủ khoảng nghỉ sau tin trước"),
         BUSY("Đang có một tin khác được gửi"),
         NOT_READY("Cầu nối chưa nghe được hoặc chưa chắc đúng tài khoản phụ"),
-        FRIEND_PAUSED("Zalo báo danh sách lời mời kết bạn đã đầy, đang tạm dừng gửi lời mời kết bạn");
+        FRIEND_PAUSED("Zalo báo danh sách lời mời kết bạn đã đầy, đang tạm dừng gửi lời mời kết bạn"),
+        INBOUND_PENDING("Khách còn tin chưa xử lý"),
+        INBOUND_STALE("Chưa đọc được tin mới của khách");
 
         private final String label;
 
@@ -135,9 +137,12 @@ public class ZaloMessageService {
     private final Clock clock;
     private final boolean reconciliationEnabled;
     private final ReentrantLock lock = new ReentrantLock();
+    private final ZaloInboxFreshness freshness;
 
     public ZaloMessageService(JdbcClient jdbc, AppSettings settings, ZaloAutoSettings cfg, ZaloLink link, Clock clock,
-                              @org.springframework.beans.factory.annotation.Value("${app.zalo.reconcile.enabled:false}") boolean reconciliationEnabled) {
+                              @org.springframework.beans.factory.annotation.Value("${app.zalo.reconcile.enabled:false}") boolean reconciliationEnabled,
+                              ZaloInboxFreshness freshness) {
+        this.freshness = freshness;
         this.jdbc = jdbc;
         this.settings = settings;
         this.cfg = cfg;
@@ -520,6 +525,14 @@ public class ZaloMessageService {
                 return Optional.of(Block.FRIEND_PAUSED);
             }
         }
+        // Chưa đọc được tin mới (ADR-0003 mục 5.2): không biết khách vừa nói gì. Tin 1 không áp dụng.
+        if (blindTo(kind)) {
+            return Optional.of(Block.INBOUND_STALE);
+        }
+        // Khách còn tin chưa xử lý (ADR-0003 mục 5.1): có thể họ vừa từ chối hay phàn nàn, không gửi gì cho tới khi xử lý xong.
+        if (ZaloInboundGate.waiting(jdbc, kind, refId)) {
+            return Optional.of(Block.INBOUND_PENDING);
+        }
         Limits l = limits();
         Instant now = clock.instant();
         // Hạn mức ngày là số tin shop chủ động nhắn (Tin 1 và tin nhắc, D21: tin nhắc tính vào hạn mức). Tin 2 (link nhóm) và tin mẫu trả lời người đã nhắn mình không bị giới hạn riêng,
@@ -613,6 +626,10 @@ public class ZaloMessageService {
         return deliver(scope, Kind.ACCEPT_FRIEND, refId, null, null, () -> link.acceptFriendRequest(uid));
     }
 
+    private boolean blindTo(Kind kind) {
+        return kind != Kind.INVITE && freshness.stale();
+    }
+
     private Delivery deliver(String scope, Kind kind, Long refId, Integer scopeDaily, Integer scopeGap,
                              java.util.function.Supplier<Sent> call) {
         if (!lock.tryLock()) {
@@ -649,6 +666,15 @@ public class ZaloMessageService {
             if (cfg.tripped()) {
                 deleteUnsentAttempt(logId, kind, null);
                 return Delivery.blocked(Block.MODE_OFF);
+            }
+            // Kiểm lại sau khi hỏi cầu nối và giành chỗ: hỏi cầu nối có thể lâu, và tin mới của khách có thể vừa được ghi vào.
+            if (blindTo(kind)) {
+                deleteUnsentAttempt(logId, kind, null);
+                return Delivery.blocked(Block.INBOUND_STALE);
+            }
+            if (ZaloInboundGate.waiting(jdbc, kind, refId)) {
+                deleteUnsentAttempt(logId, kind, null);
+                return Delivery.blocked(Block.INBOUND_PENDING);
             }
             Sent s;
             try {

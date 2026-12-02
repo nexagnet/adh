@@ -42,6 +42,6 @@ class TestModeLiveTest extends AbstractPostgresTest {
         assertThat(link.sendByPhone(Kind.INVITE, "84911111111", "x").result()).isEqualTo(Result.OK);
         assertThat(link.addToGroup("U1", "1001").outcome()).isEqualTo(ZaloGateway.Outcome.OK);
         fake.pushInbound("U1", "alo");
-        assertThat(link.inbound(0)).hasSize(1);
+        assertThat(link.inbound(0).messages()).hasSize(1);
     }
 }
