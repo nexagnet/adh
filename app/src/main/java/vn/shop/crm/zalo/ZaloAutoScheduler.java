@@ -6,10 +6,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.util.ClassUtils;
 
 import java.util.List;
 
-/** Nhịp định kỳ của bộ nối. Chỉ tồn tại khi bật {@code app.zalo.auto.enabled}; nấc OFF thì mỗi nhịp không làm gì. */
+/**
+ * Nhịp định kỳ của bộ nối, tức làn GỬI (ADR-0003): nơi duy nhất cho việc tự động ghi lên Zalo. Đọc và hiểu tin khách chạy riêng ở
+ * {@link ZaloInboxLanes}. Chỉ tồn tại khi bật {@code app.zalo.auto.enabled}; nấc OFF thì mỗi nhịp không làm gì.
+ */
 @Component
 @ConditionalOnProperty(prefix = "app.zalo.auto", name = "enabled", havingValue = "true")
 public class ZaloAutoScheduler {
@@ -70,19 +74,42 @@ public class ZaloAutoScheduler {
         }
     }
 
+    /**
+     * Một nhịp của một tài khoản. Cuối nhịp ghi một dòng {@code DO_NHIP} thời gian từng phần (ADR-0003 mục 10 bước 1), kể cả khi một phần lỗi.
+     * Dòng đo chỉ có số tài khoản nội bộ, tên lớp và mili giây.
+     */
     private void tickOne(ZaloGateway.Status status) {
-        service.tick(status); // nghe kết bạn, thêm tối đa một người vào nhóm
+        long start = System.nanoTime();
+        StringBuilder parts = new StringBuilder();
         try {
-            sender.step(); // tự gửi tối đa một tin của chiến dịch thật (tắt thì không làm gì)
-        } catch (RuntimeException e) {
-            log.warn("Bộ nối Zalo gặp lỗi khi tự gửi tin: {}", e.getClass().getSimpleName());
-        }
-        hooks.orderedStream().forEach(h -> {
+            timed(parts, "nghe_them_nhom", () -> service.tick(status)); // nghe kết bạn, thêm tối đa một người vào nhóm
             try {
-                h.tick();
+                timed(parts, "tu_gui", sender::step); // tự gửi tối đa một tin của chiến dịch thật (tắt thì không làm gì)
             } catch (RuntimeException e) {
-                log.warn("Bước chạy thử gặp lỗi: {}", e.getClass().getSimpleName());
+                log.warn("Bộ nối Zalo gặp lỗi khi tự gửi tin: {}", e.getClass().getSimpleName());
             }
-        });
+            hooks.orderedStream().forEach(h -> {
+                try {
+                    timed(parts, ClassUtils.getUserClass(h).getSimpleName(), h::tick);
+                } catch (RuntimeException e) {
+                    log.warn("Bước chạy thử gặp lỗi: {}", e.getClass().getSimpleName());
+                }
+            });
+        } finally {
+            log.info("DO_NHIP account={} tong_ms={}{}", ZaloAccountContext.current(), millisSince(start), parts);
+        }
+    }
+
+    private static void timed(StringBuilder parts, String name, Runnable work) {
+        long start = System.nanoTime();
+        try {
+            work.run();
+        } finally {
+            parts.append(' ').append(name).append("_ms=").append(millisSince(start));
+        }
+    }
+
+    private static long millisSince(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 }

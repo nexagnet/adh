@@ -55,6 +55,7 @@ class FollowupTestModeTest extends AbstractPostgresTest {
     @Autowired FakeZaloGateway fake;
     @Autowired ZaloTestClock clock;
     @Autowired TestMode mode;
+    @Autowired ZaloInboxService inbox;
 
     long campaign;
 
@@ -103,14 +104,17 @@ class FollowupTestModeTest extends AbstractPostgresTest {
         cfg.setMode(ZaloMode.AUTO, true, "mẹ");
         messages.setEnabled(true, "mẹ");
         sender.approveCampaign(campaign, "mẹ");
+        inbox.pull();
     }
 
     @Test
     void tinNhacChiDenSoThuKhachThatDaNhanTin1VanKhongBaoGioDuocNhac() {
         assertThat(followups.step()).isEqualTo(Step.SENT);
         clock.advance(Duration.ofSeconds(150));
+        inbox.pull();
         assertThat(followups.step()).isEqualTo(Step.SENT);
         clock.advance(Duration.ofSeconds(150));
+        inbox.pull();
         assertThat(followups.step()).isEqualTo(Step.NOTHING); // hết số thử; khách thật vẫn đến hạn nhưng không được nhắc
         assertThat(fake.messages).hasSize(2);
         assertThat(fake.messages).allSatisfy(m -> assertThat(m.kind()).isEqualTo(Kind.FOLLOWUP2));

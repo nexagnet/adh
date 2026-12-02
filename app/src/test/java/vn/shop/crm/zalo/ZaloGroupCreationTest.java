@@ -110,6 +110,49 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         clock.advance(Duration.ofMinutes(minutes));
     }
 
+    // ---------- khách còn tin chưa xử lý (ADR-0003 mục 5.1) ----------
+
+    /** Khách n vừa nhắn một tin mà chưa xử lý xong. */
+    private void tinCho(int n) {
+        long message = jdbc.sql("""
+                        INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at)
+                        SELECT 1, customer_id, 'IN', 'KHACH', 'tin gia', now() FROM invitation WHERE id = :i RETURNING id""")
+                .param("i", inv(n)).query(Long.class).single();
+        jdbc.sql("""
+                        INSERT INTO zalo_inbound_task (message_id, account_id, invitation_id, route, uid_column, state)
+                        VALUES (:m, 1, :i, 'ACTIVE', 'TARGET', 'PENDING')""")
+                .param("m", message).param("i", inv(n)).update();
+    }
+
+    @Test
+    void khachConTinChoThiKhongDuocDemKhiDeXuatNhom() {
+        mode(ZaloGroupMode.CONFIRM);
+        friended(1, 2, 3);
+        tinCho(1);
+        tinCho(2);
+        assertThat(svc.step()).isNotEqualTo(Step.PROPOSED);
+        assertThat(proposals()).isZero();
+
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'DONE'").update();
+        later(15);
+        assertThat(svc.step()).isEqualTo(Step.PROPOSED);
+    }
+
+    @Test
+    void khachNhanTinSauKhiDuyetThiKhongVaoDanhSachTaoNhom() {
+        mode(ZaloGroupMode.CONFIRM);
+        friended(1, 2, 3, 4);
+        svc.step();
+        svc.approve(svc.recent(1).getFirst().id(), "mẹ");
+        tinCho(1);
+
+        assertThat(svc.step()).isEqualTo(Step.CREATED);
+
+        assertThat(fake.creates).singleElement()
+                .satisfies(c -> assertThat(c.members()).containsExactly("70000002", "70000003", "70000004"));
+        assertThat(invStatus(1)).isEqualTo("FRIENDED");
+    }
+
     // ---------- mặc định tắt ----------
 
     @Test
