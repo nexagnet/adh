@@ -76,10 +76,10 @@ class ZaloTwoBridgeSchedulerTest extends AbstractPostgresTest {
         }
 
         @Override
-        public List<Inbound> inbound(long afterSeq) {
-            List<Inbound> messages = super.inbound(afterSeq);
-            return inboundAt == null ? messages : messages.stream()
-                    .map(message -> new Inbound(message.seq(), message.uid(), message.text(), inboundAt)).toList();
+        public Pull inbound(long afterSeq) {
+            Pull pull = super.inbound(afterSeq);
+            return inboundAt == null ? pull : new Pull(pull.ok(), pull.messages().stream()
+                    .map(message -> new Inbound(message.seq(), message.uid(), message.text(), inboundAt)).toList());
         }
     }
 

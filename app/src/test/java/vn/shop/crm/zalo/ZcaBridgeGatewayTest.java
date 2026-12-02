@@ -612,7 +612,9 @@ class ZcaBridgeGatewayTest {
                  {"seq":13,"uid":"abc","text":"mã sai","at":"2026-11-22T03:00:03Z"},
                  {"seq":14,"uid":"7002","text":"   ","at":"2026-11-22T03:00:04Z"},
                  {"uid":"7003","text":"thiếu seq"}]}""");
-        var got = gateway.inbound(10);
+        var pull = gateway.inbound(10);
+        assertThat(pull.ok()).isTrue();
+        var got = pull.messages();
         assertThat(requests).containsExactly("GET /inbox?after=10");
         assertThat(keys).containsExactly("khoa-chung");
         assertThat(got).extracting(ZaloInboxReader.Inbound::seq).containsExactly(11L, 12L);
@@ -621,19 +623,22 @@ class ZcaBridgeGatewayTest {
 
     @Test
     void tinRiengTatHoacLoiThiRong() {
+        // tắt hay lỗi đều KHÔNG được coi là "không có tin mới": ok=false (ADR-0003 mục 5.2)
         reply.set("{\"enabled\":false,\"messages\":[{\"seq\":1,\"uid\":\"7001\",\"text\":\"x\"}]}");
-        assertThat(gateway.inbound(0)).isEmpty();
+        assertThat(gateway.inbound(0)).isEqualTo(ZaloInboxReader.Pull.failed());
         httpStatus = 500;
         reply.set("{\"error\":\"internal\"}");
-        assertThat(gateway.inbound(0)).isEmpty();
+        assertThat(gateway.inbound(0)).isEqualTo(ZaloInboxReader.Pull.failed());
         reply.set("không phải json");
         httpStatus = 200;
-        assertThat(gateway.inbound(0)).isEmpty();
+        assertThat(gateway.inbound(0)).isEqualTo(ZaloInboxReader.Pull.failed());
+        reply.set("{\"enabled\":true,\"messages\":[]}");
+        assertThat(gateway.inbound(0)).isEqualTo(ZaloInboxReader.Pull.of(java.util.List.of()));
     }
 
     @Test
     void tinRiengQuaDaiBiCatCon500() {
         reply.set("{\"enabled\":true,\"messages\":[{\"seq\":1,\"uid\":\"7001\",\"text\":\"" + "a".repeat(800) + "\"}]}");
-        assertThat(gateway.inbound(0).get(0).text()).hasSize(500);
+        assertThat(gateway.inbound(0).messages().get(0).text()).hasSize(500);
     }
 }
