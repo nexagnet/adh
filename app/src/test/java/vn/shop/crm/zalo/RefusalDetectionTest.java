@@ -280,7 +280,7 @@ class RefusalDetectionTest extends AbstractPostgresTest {
         scheduler.tick();
         List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_NHIP")).toList();
         assertThat(lines).hasSize(1);
-        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ keo_tin_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
+        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
                 .containsPattern(" ZaloInboxService_ms=\\d+");
     }
 

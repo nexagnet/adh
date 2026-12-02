@@ -100,16 +100,28 @@ public class RefusalReviewService {
 
     // ---------- trợ lý quyết ----------
 
+    /**
+     * Trạng thái lời mời NGAY LÚC ghi, để nút hoàn tác trả đúng chỗ: làn gửi chạy song song có thể đã đổi nó trong lúc AI còn đọc tin
+     * (ADR-0003). Lời mời không còn chạy thì giữ nguyên như lúc đọc.
+     */
+    private Target current(Target t) {
+        return jdbc.sql("SELECT status FROM invitation WHERE id = :id AND status IN ('SENT', 'CLICKED', 'FRIENDED')")
+                .param("id", t.invitationId()).query(String.class).optional()
+                .map(status -> new Target(t.invitationId(), t.customerId(), status)).orElse(t);
+    }
+
     /** AI chắc: ghi sổ từ chối, hủy Tin 2 và việc thêm nhóm (lời mời thành CANCELLED). Không lưu nội dung. */
     @Transactional
-    public void autoRecord(Target t, String label, double confidence) {
+    public void autoRecord(Target target, String label, double confidence) {
+        Target t = current(target);
         ContactService.AiOptOutUndo undo = contacts.suppressByAi(t.customerId(), "Trợ lý AI nhận ra khách từ chối trong tin riêng");
         insert(t, "AUTO_RECORDED", Reason.AI_CHAC, label, confidence, null, toJson(undo));
     }
 
     /** Không chắc / lỗi: tạm dừng mọi tin cho khách này, chờ mẹ. {@code excerpt} là văn bản đã che, sẽ được cắt còn 300 ký tự. */
     @Transactional
-    public void hold(Target t, Reason reason, String label, Double confidence, String excerpt) {
+    public void hold(Target target, Reason reason, String label, Double confidence, String excerpt) {
+        Target t = current(target);
         int n = jdbc.sql("""
                         UPDATE invitation SET status = 'CANCELLED', cancelled_reason = :r
                         WHERE id = :id AND status IN ('SENT', 'CLICKED', 'FRIENDED')""")

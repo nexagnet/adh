@@ -150,6 +150,8 @@ class ZaloTwoBridgeSchedulerTest extends AbstractPostgresTest {
 
     @Autowired BridgePair bridges;
     @Autowired ZaloAutoScheduler scheduler;
+    @Autowired ZaloInboxLanes lanes;
+    @Autowired ZaloInboxFreshness freshness;
     @Autowired ZaloAccountRegistry registry;
     @Autowired ZaloAutoSettings auto;
     @Autowired AppSettings settings;
@@ -168,8 +170,10 @@ class ZaloTwoBridgeSchedulerTest extends AbstractPostgresTest {
         bridges.reset();
         clock.set(LocalDateTime.of(2026, 11, 22, 10, 0));
         registry.setEnabled(2, true);
+        freshness.forget();
         for (long account : new long[]{1, 2}) {
             ZaloAccountContext.run(account, () -> {
+                freshness.pulled(clock.instant()); // làn đọc chạy riêng khỏi nhịp gửi: coi như vừa đọc xong
                 auto.setMode(ZaloMode.AUTO, true, "test");
                 settings.set("zalo.msg.enabled", "true", "test");
                 settings.set("zalo.msg.daily", account == 1 ? "5" : "10", "test");
@@ -315,6 +319,8 @@ class ZaloTwoBridgeSchedulerTest extends AbstractPostgresTest {
         bridges.first().pushInbound(sharedUid, "Trong nhóm giảm giá thế nào ạ?");
         bridges.second().pushInbound(sharedUid, SECOND_QUESTION);
 
+        lanes.readAll().forEach(java.util.concurrent.CompletableFuture::join);
+        lanes.understandAll();
         scheduler.tick();
         scheduler.tick();
 
