@@ -127,6 +127,28 @@ export class Bridge {
     this.readOnlyConnected = false;
     this.rxAttempts = 0;
     this.rxBusy = false;
+    // Chỉ là con số đếm từ lúc khởi động (không mã Zalo, không nội dung), để biết tin đến rơi ở đâu.
+    this.rxCounts = { nhan: 0, chua_moi: 0, nhom: 0, khong_chu: 0, sai_dang: 0, phien_cu: 0, loi: 0, tin_hieu: 0 };
+    this.rxReported = this.rxLine();
+  }
+
+  // ---------- đếm tin đến ----------
+
+  /** Sự kiện của đường nghe không phải tin chữ riêng: tin nhóm, tin không phải chữ, lỗi giải mã, tín hiệu "đã xem/đang gõ". */
+  countSignal(kind) {
+    if (Object.hasOwn(this.rxCounts, kind)) this.rxCounts[kind] += 1;
+  }
+
+  rxLine() {
+    return `đếm tin đến: ${Object.entries(this.rxCounts).map(([k, v]) => `${k}=${v}`).join(' ')}`;
+  }
+
+  /** Dòng nhật ký khi số đếm đổi so với lần báo trước; null khi không đổi. */
+  rxReport() {
+    const line = this.rxLine();
+    if (line === this.rxReported) return null;
+    this.rxReported = line;
+    return line;
   }
 
   // ---------- khởi động ----------
@@ -236,6 +258,7 @@ export class Bridge {
     };
     // Chỉ đăng ký nghe tin nhắn khi bật cờ riêng (tắt mặc định).
     if (this.config.inboxEnabled) handlers.onMessage = (uid, text, ref) => this.onMessage(lg, uid, text, ref);
+    handlers.onSignal = (kind) => this.countSignal(kind);
     this.adapter.listen(handlers);
     return true;
   }
@@ -301,10 +324,13 @@ export class Bridge {
    * không lưu, không ghi log. Nội dung chỉ nằm trong bộ nhớ tới khi Adh lấy đi.
    */
   onMessage(lg, uid, text, ref = null) {
-    if (lg !== this.activeListen || !this.config.inboxEnabled || !ZALO_ID.test(String(uid)) || typeof text !== 'string') return;
+    if (!this.config.inboxEnabled) return;
+    if (lg !== this.activeListen) { this.rxCounts.phien_cu += 1; return; }
+    if (!ZALO_ID.test(String(uid)) || typeof text !== 'string') { this.rxCounts.sai_dang += 1; return; }
     const body = text.trim();
-    if (body.length === 0) return;
-    if (!this.msgLedger.has('INVITE', String(uid)) && !this.msgLedger.has('LINK', String(uid))) return;
+    if (body.length === 0) { this.rxCounts.khong_chu += 1; return; }
+    if (!this.msgLedger.has('INVITE', String(uid)) && !this.msgLedger.has('LINK', String(uid))) { this.rxCounts.chua_moi += 1; return; }
+    this.rxCounts.nhan += 1;
     const seq = this.inbox.push({ uid: String(uid), text: body });
     const t = this.now();
     // Mã tin để (có thể) thả tim đúng tin này sau; chỉ trong bộ nhớ, bỏ khi quá hạn, không ghi log.
@@ -450,6 +476,7 @@ export class Bridge {
         },
         onFriendAdd: () => {},
         onMessage: (uid, text) => this.onMessage(lg, uid, text),
+        onSignal: (kind) => this.countSignal(kind),
         onDisconnected: (code) => this.onDisconnected(-1, code, lg), // -1 khác generation hiện tại: nối lại chỉ để nhận
       });
     } finally {

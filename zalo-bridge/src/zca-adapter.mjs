@@ -76,12 +76,17 @@ export class ZcaAdapter {
     if (h.onMessage) {
       // Chỉ tin nhắn RIÊNG (1-1) dạng văn bản của người khác. Không đọc tin nhóm, không đọc tệp/ảnh, không đọc lịch sử cũ.
       listener.on('message', (m) => {
-        if (m.type !== ThreadType.User || m.isSelf || typeof m.data?.content !== 'string') return;
+        if (m.type !== ThreadType.User || m.isSelf || typeof m.data?.content !== 'string') {
+          if (!m.isSelf) h.onSignal?.(m.type !== ThreadType.User ? 'nhom' : 'khong_chu');
+          return;
+        }
         h.onMessage(String(m.threadId), m.data.content, { msgId: m.data.msgId, cliMsgId: m.data.cliMsgId });
       });
     }
+    // Chỉ để biết đường nghe còn nhận được gói tin: đếm, không đọc nội dung.
+    for (const ev of ['typing', 'seen_messages', 'delivered_messages']) listener.on(ev, () => h.onSignal?.('tin_hieu'));
     listener.on('disconnected', (code) => h.onDisconnected(code));
-    listener.on('error', () => {}); // nội dung lỗi socket có thể chứa dữ liệu: bỏ qua; đứt thật sẽ có 'disconnected'
+    listener.on('error', () => h.onSignal?.('loi')); // nội dung lỗi socket có thể chứa dữ liệu: chỉ đếm; đứt thật sẽ có 'disconnected'
     listener.start({ retryOnClose: false }); // nối lại do lõi cầu nối làm, có backoff và giới hạn
   }
 
