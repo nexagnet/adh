@@ -47,11 +47,13 @@ public class NavMenu {
     private final vn.shop.crm.inbox.WarrantyService warranty;
     private final vn.shop.crm.zalo.ZaloHealthService zaloHealth;
     private final vn.shop.crm.advisor.ProposalService proposals;
+    private final vn.shop.crm.zalo.ZaloInboundStore inbound;
 
     public NavMenu(HandoffService handoffs, PrivacyService privacy, StatusMappingService statuses, ZaloAutoService zalo,
                    InviteService invites, vn.shop.crm.inbox.RefusalReviewService refusals, vn.shop.crm.inbox.ReplyService replies,
                    vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloHealthService zaloHealth,
-                   vn.shop.crm.advisor.ProposalService proposals) {
+                   vn.shop.crm.advisor.ProposalService proposals, vn.shop.crm.zalo.ZaloInboundStore inbound) {
+        this.inbound = inbound;
         this.proposals = proposals;
         this.warranty = warranty;
         this.zaloHealth = zaloHealth;
@@ -96,7 +98,7 @@ public class NavMenu {
 
     public List<Group> groups(String currentKey) {
         String key = highlightKey(currentKey == null ? "/" : currentKey);
-        long handoffOpen = handoffs.openCount() + refusals.heldCount() + replies.openCount() + warranty.openCount();
+        long handoffOpen = handoffs.openCount() + refusals.heldCount() + replies.openCount() + warranty.openCount() + inbound.stuckCount();
         long privacyOpen = privacy.openCount();
         long unmapped = statuses.unmapped().size();
         // Ba nhóm theo mức dùng (kế hoạch giao diện 24/11/2026): việc hằng ngày, chiến dịch, cài đặt; nhóm "Khác" gập.

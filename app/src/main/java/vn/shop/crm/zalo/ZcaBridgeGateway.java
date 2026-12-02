@@ -44,6 +44,9 @@ public class ZcaBridgeGateway implements ZaloLink {
     private final boolean requiresPin;
     private final Supplier<String> primaryTag;
     private final BooleanSupplier writesPaused;
+    /** Lần đọc tin gần nhất bị lỗi: làn đọc hỏi mỗi vài giây nên không in lại cảnh báo. */
+    private volatile boolean inboundFailing;
+    private volatile boolean statusFailing;
 
     public ZcaBridgeGateway(String bridgeUrl, String bridgeKey) {
         this(bridgeUrl, bridgeKey, () -> null, false);
@@ -79,6 +82,7 @@ public class ZcaBridgeGateway implements ZaloLink {
             if (expected != null && !expected.equals(actual)) {
                 return new Status(State.LOGIN_REQUIRED, "ACCOUNT_MISMATCH", false, null, null, null, null);
             }
+            statusFailing = false;
             return new Status(state(n.path("state").asString("")), safeTripReason(text(n, "tripReason")),
                     n.hasNonNull("accountOk") ? n.path("accountOk").asBoolean() : null,
                     instant(n, "lastEventAt"), instant(n, "sessionSince"), safeCode(text(n, "detail")), safeCode(text(n, "accountTag")),
@@ -86,7 +90,10 @@ public class ZcaBridgeGateway implements ZaloLink {
         } catch (Unreachable e) {
             return Status.of(State.UNREACHABLE);
         } catch (Exception e) {
-            log.warn("Cầu nối trả trạng thái lạ: {}", e.getClass().getSimpleName());
+            if (!statusFailing) { // làn đọc hỏi mỗi vài giây: cảnh báo một lần cho mỗi đợt lỗi
+                statusFailing = true;
+                log.warn("Cầu nối trả trạng thái lạ: {}", e.getClass().getSimpleName());
+            }
             return new Status(State.UNREACHABLE, null, null, null, null, "Câu trả lời lạ");
         }
     }
@@ -113,11 +120,11 @@ public class ZcaBridgeGateway implements ZaloLink {
     }
 
     @Override
-    public List<Inbound> inbound(long afterSeq) {
+    public Pull inbound(long afterSeq) {
         try {
             JsonNode n = call("GET", "/inbox?after=" + Math.max(0, afterSeq), null, 10);
             if (!n.path("enabled").asBoolean(false)) {
-                return List.of();
+                return Pull.failed(); // cầu nối đang tắt đọc tin: chưa biết khách có nhắn không
             }
             List<Inbound> out = new ArrayList<>();
             for (JsonNode e : n.path("messages")) {
@@ -131,10 +138,14 @@ public class ZcaBridgeGateway implements ZaloLink {
                 out.add(new Inbound(seq, uid, text.length() > 500 ? text.substring(0, 500) : text, at == null ? Instant.now() : at));
             }
             out.sort(java.util.Comparator.comparingLong(Inbound::seq));
-            return out;
+            inboundFailing = false;
+            return Pull.of(out);
         } catch (Exception e) {
-            log.warn("Không đọc được tin riêng từ cầu nối: {}", e.getClass().getSimpleName());
-            return List.of();
+            if (!inboundFailing) {
+                inboundFailing = true;
+                log.warn("Không đọc được tin riêng từ cầu nối: {}", e.getClass().getSimpleName());
+            }
+            return Pull.failed();
         }
     }
 
