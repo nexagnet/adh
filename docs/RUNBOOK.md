@@ -84,6 +84,12 @@ Chỉ áp dụng khi đã bật bộ nối (xem `docs/HUONG-DAN-THU-ZALO-TU-DONG
 4. Thấy "Đăng nhập xong" là được. Nếu bộ nối đang **dừng** (băng "Bộ nối Zalo đã DỪNG"), đọc nhật ký rồi mới bấm **Mở lại**; quét QR lại chỉ tự mở lại khi dừng do mất phiên hoặc do đăng xuất.
 Khi nghi ngờ: bấm **Dừng ngay** trên trang Zalo tài khoản phụ.
 
+### 8c. "Chưa đọc được tin mới của khách" (khi đã bật đọc tin riêng)
+Hệ thống đọc tin khách vài giây một lần, tách riêng khỏi việc gửi, nên một lần gửi chậm không làm tin khách nằm chờ (ADR-0003). Nếu một tài khoản quá **60 giây** không đọc được tin mới thì mọi việc hướng tới khách của tài khoản đó **hoãn lại, trừ Tin 1**. Hoãn không ngắt cầu dao, không tính hạn mức, đọc được lại thì tự chạy tiếp.
+- Hay gặp: cầu nối mất kết nối hoặc chưa đăng nhập; cầu nối tắt đọc tin (`BRIDGE_INBOX_ENABLED`); đã bật đọc tin ở máy chủ nhưng nấc đang Tắt; phải bật đọc tin ở **cả hai** cầu nối.
+- Chỉ còn Tin 1 được gửi mà không thấy lời mời kết bạn, trả lời hay thêm nhóm: kiểm các mục trên trước.
+- Nhật ký máy chủ: dòng `DO_NHIP` là thời gian một nhịp gửi, `DO_TRE_LUU` là độ trễ lưu tin khách. Hai dòng này không có số điện thoại hay nội dung tin.
+
 ---
 
 ## B. Cài đặt và bảo trì máy chủ (chủ cửa hàng)

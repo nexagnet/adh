@@ -71,6 +71,14 @@ public class RefusalReviewService {
         this.contacts = contacts;
     }
 
+    /** Người đã quyết việc của khách này: tin đã bỏ không còn giữ chốt "còn tin chưa xử lý" (ADR-0003 mục 5.1). */
+    private void closeFailedInbound(long customerId) {
+        jdbc.sql("""
+                        UPDATE zalo_inbound_task gt SET state = 'DONE', updated_at = now() FROM zalo_message gm
+                        WHERE gm.id = gt.message_id AND gm.customer_id = :c AND gt.state = 'FAILED'""")
+                .param("c", customerId).update();
+    }
+
     /** Lời mời đang chạy (đã gửi, chưa hủy, chưa vào nhóm) của người có mã Zalo này. Rỗng = không phải khách đang trong luồng mời. */
     public Optional<Target> targetFor(String uid) {
         return jdbc.sql("""
@@ -92,16 +100,28 @@ public class RefusalReviewService {
 
     // ---------- trợ lý quyết ----------
 
+    /**
+     * Trạng thái lời mời NGAY LÚC ghi, để nút hoàn tác trả đúng chỗ: làn gửi chạy song song có thể đã đổi nó trong lúc AI còn đọc tin
+     * (ADR-0003). Lời mời không còn chạy thì giữ nguyên như lúc đọc.
+     */
+    private Target current(Target t) {
+        return jdbc.sql("SELECT status FROM invitation WHERE id = :id AND status IN ('SENT', 'CLICKED', 'FRIENDED')")
+                .param("id", t.invitationId()).query(String.class).optional()
+                .map(status -> new Target(t.invitationId(), t.customerId(), status)).orElse(t);
+    }
+
     /** AI chắc: ghi sổ từ chối, hủy Tin 2 và việc thêm nhóm (lời mời thành CANCELLED). Không lưu nội dung. */
     @Transactional
-    public void autoRecord(Target t, String label, double confidence) {
+    public void autoRecord(Target target, String label, double confidence) {
+        Target t = current(target);
         ContactService.AiOptOutUndo undo = contacts.suppressByAi(t.customerId(), "Trợ lý AI nhận ra khách từ chối trong tin riêng");
         insert(t, "AUTO_RECORDED", Reason.AI_CHAC, label, confidence, null, toJson(undo));
     }
 
     /** Không chắc / lỗi: tạm dừng mọi tin cho khách này, chờ mẹ. {@code excerpt} là văn bản đã che, sẽ được cắt còn 300 ký tự. */
     @Transactional
-    public void hold(Target t, Reason reason, String label, Double confidence, String excerpt) {
+    public void hold(Target target, Reason reason, String label, Double confidence, String excerpt) {
+        Target t = current(target);
         int n = jdbc.sql("""
                         UPDATE invitation SET status = 'CANCELLED', cancelled_reason = :r
                         WHERE id = :id AND status IN ('SENT', 'CLICKED', 'FRIENDED')""")
@@ -150,14 +170,16 @@ public class RefusalReviewService {
                         WHERE id = (SELECT invitation_id FROM refusal_review WHERE id = :id) AND status = 'CANCELLED' AND cancelled_reason = :h""")
                 .param("id", id).param("h", HOLD_REASON).update();
         close(id, "CONFIRMED");
+        closeFailedInbound(r.customerId());
     }
 
     /** Mẹ xem rồi: khách không từ chối, cho tiếp tục. Trả false nếu lời mời đã bị đổi ở chỗ khác (không khôi phục). */
     @Transactional
     public boolean release(long id) {
-        open(id, "HELD", "Việc này đã được xử lý.");
+        Row r = open(id, "HELD", "Việc này đã được xử lý.");
         boolean restored = restoreInvitation(id, HOLD_REASON);
         close(id, "RELEASED");
+        closeFailedInbound(r.customerId());
         return restored;
     }
 

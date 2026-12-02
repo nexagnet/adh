@@ -58,6 +58,7 @@ class WarrantyTest extends AbstractPostgresTest {
     @Autowired InviteService invites;
     @Autowired RefusalReviewService reviews;
     @Autowired ComebackService comebacks;
+    @Autowired ZaloInboundStore inbound;
     @Autowired ZaloAutoSettings auto;
     @Autowired AppSettings settings;
     @Autowired AiUsage usage;
@@ -115,7 +116,7 @@ class WarrantyTest extends AbstractPostgresTest {
         replies = new ReplyService(jdbc, settings, new ReplyAssistant(gate, info), info, invites, contacts, profile);
         warranty = new WarrantyService(jdbc, settings, new WarrantyAssistant(gate), clock);
         svc = new ZaloInboxService(new ZaloInboxProperties(true, 0.8, 0.85), fake, fake, auto, settings, new RefusalClassifier(gate), reviews,
-                comebacks, replies, warranty);
+                comebacks, replies, inbound, warranty);
         label.set(aiLabel("KHIEU_NAI", 0.95));
         triage.set(aiTriage("LOI_SAN_PHAM", "CAO", "Khách báo pin sạc không vào điện, hơi nóng.", true, DRAFT));
         jdbc.sql("UPDATE invitation SET status = 'SENT', sent_at = now(), zalo_target_uid = '60000001' WHERE customer_id = :c")
@@ -215,6 +216,20 @@ class WarrantyTest extends AbstractPostgresTest {
         says("Vào nhóm có mất phí không");
         assertThat(count("SELECT count(*) FROM warranty_case")).isZero();
         assertThat(triageCalls()).isZero();
+    }
+
+    @Test
+    void xuLyLaiCungMotTinThiKhongGhiThemVaoViecBaoHanh() {
+        says("Pin sạc không vào điện");
+        label.set(aiLabel("KHAC", 0.9));
+        says("Mình gửi ảnh rồi nhé");
+        String before = one("inbound_text");
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'PENDING', next_attempt_at = now()").update();
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM warranty_case")).isEqualTo(1);
+        assertThat(count("SELECT message_count FROM warranty_case")).isEqualTo(2);
+        assertThat(one("inbound_text")).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
     }
 
     @Test

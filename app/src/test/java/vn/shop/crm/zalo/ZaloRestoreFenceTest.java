@@ -38,8 +38,13 @@ class ZaloRestoreFenceTest extends AbstractPostgresTest {
         ObjectProvider<ZaloTickHook> hooks = mock(ObjectProvider.class);
 
         new ZaloAutoScheduler(auto, sender, hooks, registry, new ZaloRestoreFence(true)).tick();
+        ZaloInboxService inbox = mock(ZaloInboxService.class);
+        ZaloInboxLanes lanes = new ZaloInboxLanes(inbox, registry, new ZaloRestoreFence(true), 0, 3000, 3000);
+        assertThat(lanes.readAll()).isEmpty();
+        lanes.understandAll();
+        lanes.stop();
 
-        verifyNoInteractions(auto, sender, hooks, registry);
+        verifyNoInteractions(auto, sender, hooks, registry, inbox);
     }
 
     @Test

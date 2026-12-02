@@ -270,7 +270,7 @@ public class ZaloInviteSender {
                           AND (k.hold_on_rain = false OR c.province IS NULL OR NOT (c.province = ANY(:rainy)))
                           AND (CASE WHEN EXISTS (SELECT 1 FROM zalo_test_number t WHERE t.phone = c.phone)
                                     THEN :test_numbers ELSE :ordinary_numbers END)
-                        ORDER BY i.campaign_id, i.id LIMIT :n""")
+                        """ + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.campaign_id, i.id LIMIT :n")
                 .param("open", open).param("rainy", rainy).param("n", SCAN)
                 .param("test_numbers", allocation.testNumbers()).param("ordinary_numbers", allocation.ordinaryNumbers())
                 .query((rs, n) -> new Invite(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"),
@@ -438,7 +438,7 @@ public class ZaloInviteSender {
                         WHERE i.tin1_blocked_at IS NOT NULL AND i.tin1_resent_at IS NULL AND i.friended_at IS NOT NULL
                           AND i.status IN ('SENT', 'CLICKED', 'FRIENDED') AND i.zalo_target_uid IS NOT NULL
                           AND i.inbound_at IS NULL AND i.joined_at IS NULL AND i.expires_at > :now AND (k.auto_send_approved_at IS NOT NULL OR (k.archived_at IS NOT NULL AND k.auto_stopped_at IS NULL))
-                        """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + " ORDER BY i.friended_at, i.id LIMIT :n")
+                        """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id") + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.friended_at, i.id LIMIT :n")
                 .param("now", OffsetDateTime.now(clock)).param("n", SCAN)
                 .query((rs, n) -> new Resend(new Invite(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"),
                         rs.getString("phone"), rs.getString("name"), rs.getString("province"), rs.getString("token"),
@@ -521,7 +521,7 @@ public class ZaloInviteSender {
                           AND i.zalo_uid IS NULL AND i.friended_at IS NULL AND i.joined_at IS NULL AND i.inbound_at IS NULL
                           AND i.expires_at > :now AND k.auto_send_approved_at IS NOT NULL
                         """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id")
-                        + " ORDER BY i.tin1_retry_requested_at, i.id LIMIT :n")
+                        + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.tin1_retry_requested_at, i.id LIMIT :n")
                 .param("ch", CHANNEL).param("now", OffsetDateTime.now(clock)).param("n", SCAN)
                 .query((rs, n) -> new Resend(new Invite(rs.getLong("id"), rs.getLong("campaign_id"), rs.getLong("customer_id"),
                         rs.getString("phone"), rs.getString("name"), rs.getString("province"), rs.getString("token"),
