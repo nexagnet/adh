@@ -20,6 +20,13 @@ Extension lấy file Excel **đơn hàng** và file **đối soát** từ cửa 
 
 Địa chỉ adh mặc định là `https://adh.43-134-105-89.sslip.io`. Đổi sang địa chỉ khác (ví dụ tên miền thật sau này) ở ô "Địa chỉ adh" rồi bấm Lưu; Chrome sẽ hỏi quyền cho đúng địa chỉ đó.
 
+## Chạy trong cửa sổ ẩn danh
+
+Extension dùng chung giữa cửa sổ thường và cửa sổ ẩn danh (`"incognito": "spanning"`), nhưng Chrome bắt **bạn tự bật quyền**: vào `chrome://extensions`, bấm **Chi tiết** ở "ADH: nhập đơn J&T", gạt **Cho phép ở chế độ ẩn danh**. Lưu ý:
+- Cửa sổ ẩn danh có kho cookie riêng và **mất hết khi đóng**: đăng nhập adh và J&T trong cửa sổ ẩn danh sẽ mất, nên mỗi lần mở lại phải đăng nhập (và có thể gặp OTP, captcha) lại. Tài khoản đã lưu trong extension thì vẫn còn (dùng chung).
+- Lịch hằng ngày cần Chrome đang mở; nó mở bảng điều khiển trong cửa sổ thường, không trong cửa sổ ẩn danh. Muốn tránh captcha, nên dùng một hồ sơ Chrome thường cho J&T thay vì ẩn danh.
+- Gmail: nếu bạn muốn lấy OTP từ Gmail trong cửa sổ ẩn danh thì Gmail phải đăng nhập trong chính cửa sổ đó; tab Gmail extension tự mở theo cửa sổ nơi bảng điều khiển đang chạy.
+
 ## Nhập đơn hàng
 
 1. Đăng nhập J&T (`khachhang.jtexpress.vn`) trong một tab Chrome.
