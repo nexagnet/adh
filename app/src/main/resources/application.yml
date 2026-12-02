@@ -141,6 +141,23 @@ app:
       # D19: tự tạo nhóm Zalo theo khu vực. Mã Zalo (chữ số) của mẹ để thêm làm phó nhóm: CHỈ đặt bằng biến môi trường trên máy chủ,
       # không ghi vào repo. Để trống = không thêm phó nhóm. Mặc định tắt: cần cả APP_ZALO_AUTO_ENABLED và nấc chọn ở trang Zalo.
       deputy-id: ${APP_ZALO_GROUP_DEPUTY_ID:}
+  jt:
+    # API J&T Open Platform (tạo đơn). MẶC ĐỊNH TẮT và mặc định gọi môi trường THỬ. Khóa chỉ qua biến môi trường trên máy chủ, không vào repo hay log.
+    enabled: ${APP_JT_ENABLED:false}
+    live: ${APP_JT_LIVE:false}
+    api-account: ${APP_JT_API_ACCOUNT:}
+    private-key: ${APP_JT_PRIVATE_KEY:}
+    customer-code: ${APP_JT_CUSTOMER_CODE:}
+    password: ${APP_JT_PASSWORD:}
+    # Người gửi (shop) in trên phiếu; mã tỉnh và xã theo danh mục hành chính hai cấp.
+    sender-name: ${APP_JT_SENDER_NAME:}
+    sender-phone: ${APP_JT_SENDER_PHONE:}
+    sender-province-code: ${APP_JT_SENDER_PROVINCE_CODE:}
+    sender-ward-code: ${APP_JT_SENDER_WARD_CODE:}
+    sender-address: ${APP_JT_SENDER_ADDRESS:}
+    pay-type: ${APP_JT_PAY_TYPE:PP_PM}
+    label-size: ${APP_JT_LABEL_SIZE:A6}
+
   alert:
     # Kênh báo ngoài (tùy chọn) khi tài khoản Zalo phụ có dấu hiệu bị hạn chế: địa chỉ https nhận văn bản thuần (POST). Để trống = không báo ra ngoài,
     # cảnh báo vẫn hiện trên trang quản trị. Chỉ đặt bằng biến môi trường (địa chỉ có thể chứa khóa), không ghi vào repo.
