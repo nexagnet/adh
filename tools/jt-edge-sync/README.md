@@ -1,5 +1,7 @@
 # Cập nhật đơn J&T vào adh bằng Edge
 
+> **Có thêm extension Chrome** (`tools/jt-chrome-ext`, xem [README](../jt-chrome-ext/README.md)): đăng nhập admin adh ngay trong extension, nó dùng tab J&T bạn đã đăng nhập để lấy file rồi nhập sau khi bạn xác nhận. Tool Node dưới đây vẫn dùng được như phương án phụ.
+
 Việc cần làm lặp lại: vào trang Đơn hàng của J&T, lọc theo **Thời gian tạo** đúng khoảng ngày adh gợi ý, bấm **Xuất**, rồi nhập file Excel vào adh (Nhập đơn, hãng J&T Express). Cả hai cách dưới đây đều **không đăng nhập J&T hay adh thay bạn**, không lưu mật khẩu hay cookie.
 
 ## Cách 1 (đã chạy thật ngày 22/11/2026): nhờ Claude làm trong Edge chính

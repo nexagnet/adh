@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADH: nhập đơn J&amp;T</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>ADH: nhập đơn J&amp;T</h1>
+    <p class="muted">Lấy file Excel từ cửa sổ J&amp;T bạn đã đăng nhập rồi nhập vào adh. Chỉ nhập khi bạn bấm xác nhận.</p>
+  </header>
+
+  <section class="card" id="adh-card">
+    <h2>1. Đăng nhập adh</h2>
+    <div class="row">
+      <label for="adh-url">Địa chỉ adh</label>
+      <input id="adh-url" type="url" placeholder="https://...">
+      <button id="adh-url-save" class="secondary">Lưu</button>
+    </div>
+    <p id="adh-status" class="status">Đang kiểm tra...</p>
+    <form id="login-form" hidden>
+      <div class="row"><label for="username">Tên đăng nhập</label><input id="username" autocomplete="username" required></div>
+      <div class="row"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div class="row"><button type="submit">Đăng nhập</button></div>
+      <p class="muted small">Mật khẩu chỉ gửi tới adh để đăng nhập, extension không lưu lại.</p>
+    </form>
+    <div id="logged-in" hidden><button id="logout" class="secondary">Đăng xuất adh</button></div>
+  </section>
+
+  <section id="work" hidden>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="orders" role="tab">Đơn hàng</button>
+      <button class="tab" data-tab="settlement" role="tab">Đối soát</button>
+    </nav>
+
+    <div id="tab-orders" class="card">
+      <h2>2. Nhập đơn hàng J&amp;T</h2>
+      <p class="muted">Mở sẵn trang J&amp;T (đã đăng nhập) trong Chrome. Extension chỉ gõ ngày, bấm Tra cứu và Xuất; không đăng nhập J&amp;T thay bạn.</p>
+      <div class="row">
+        <button id="orders-check" class="secondary">Kiểm tra adh và J&amp;T</button>
+      </div>
+      <p id="orders-advice" class="status"></p>
+      <details>
+        <summary>Tự chọn khoảng ngày (không theo gợi ý của adh)</summary>
+        <div class="row">
+          <label for="from">Từ ngày</label><input id="from" type="date">
+          <label for="to">Đến ngày</label><input id="to" type="date">
+        </div>
+      </details>
+      <div class="row">
+        <button id="orders-run">Lấy file từ J&amp;T và xem trước</button>
+        <button id="orders-cancel" class="secondary" hidden>Dừng</button>
+      </div>
+    </div>
+
+    <div id="tab-settlement" class="card" hidden>
+      <h2>2. Nhập file đối soát J&amp;T</h2>
+      <p class="muted">Bấm "Bắt đầu nhận file", rồi tự vào J&amp;T: Dòng tiền &gt; Lịch sử đối soát và bấm "Tải về" ở từng kỳ. Extension chỉ nhận các file đối soát, không bấm thay bạn trên J&amp;T.</p>
+      <p id="settle-advice" class="status"></p>
+      <div class="row">
+        <button id="settle-start">Bắt đầu nhận file</button>
+        <button id="settle-stop" class="secondary" hidden>Dừng nhận</button>
+        <button id="settle-upload" class="secondary" disabled>Tải lên và xem trước</button>
+      </div>
+      <ul id="settle-files" class="files"></ul>
+    </div>
+
+    <div id="preview" class="card" hidden>
+      <h2>3. Xem trước (chưa lưu gì)</h2>
+      <div id="preview-cards" class="cards"></div>
+      <div id="preview-notices"></div>
+      <div class="row">
+        <button id="confirm">Xác nhận nhập vào adh</button>
+        <button id="discard" class="secondary">Hủy</button>
+      </div>
+    </div>
+
+    <div id="result" class="card ok" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Nhật ký</h2>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+</main>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "adh-jt-chrome-ext",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extension Chrome nhập đơn J&T vào adh (chỉ để chạy test; extension không cần build)",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.5"
+  }
+}
