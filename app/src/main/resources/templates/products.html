@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Bảng giá')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Bảng giá</h1>
+            <p class="hint">Giá ở đây là nguồn duy nhất khi lập đơn bán. Giá tính bằng đồng, cân nặng bằng gam.</p>
+        </div>
+        <div class="actions"><a class="btn" href="#them-hang">Thêm mặt hàng</a></div>
+    </header>
+
+    <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
+    <div class="notice bad" th:if="${flashError}" th:text="${flashError}">Lỗi.</div>
+
+    <div class="table-wrap" th:if="${!products.isEmpty()}">
+        <table class="groups">
+            <tr><th>Mặt hàng</th><th>Giá bán</th><th>Giá trong nhóm</th><th>Cân nặng</th><th>Trạng thái</th><th>Thao tác</th></tr>
+            <th:block th:each="p : ${products}">
+            <tr>
+                <td><strong th:text="${p.label()}">Áo điều hòa</strong></td>
+                <td th:text="${p.priceText()} + ' đ'">250.000 đ</td>
+                <td><span th:if="${p.groupPrice != null}" th:text="${p.groupPriceText()} + ' đ'">225.000 đ</span>
+                    <span class="muted" th:unless="${p.groupPrice != null}">như giá bán</span></td>
+                <td th:text="${p.weightGram} + ' g'">400 g</td>
+                <td>
+                    <span class="badge ok" th:if="${p.active and p.inStock}">Đang bán</span>
+                    <span class="badge warn" th:if="${p.active and !p.inStock}">Hết hàng</span>
+                    <span class="badge" th:unless="${p.active}">Đã ngừng bán</span>
+                </td>
+                <td><details class="rowedit"><summary class="btn secondary sm">Sửa</summary></details></td>
+            </tr>
+            <tr class="editrow">
+                <td colspan="6">
+                    <div class="stack">
+                        <form class="inline" th:action="@{/products/{id}/update(id=${p.id})}" method="post">
+                            <input type="text" name="name" th:value="${p.name}" required maxlength="120" aria-label="Tên hàng">
+                            <input type="text" name="variant" th:value="${p.variant}" maxlength="60" placeholder="Loại, cỡ" aria-label="Loại hoặc cỡ">
+                            <input type="text" name="price" th:value="${p.priceText()}" required inputmode="numeric" class="w-120" aria-label="Giá bán">
+                            <input type="text" name="groupPrice" th:value="${p.groupPriceText()}" inputmode="numeric" class="w-120" placeholder="Giá nhóm" aria-label="Giá trong nhóm">
+                            <input type="number" name="weightGram" th:value="${p.weightGram}" required min="10" max="999000" class="w-100" aria-label="Cân nặng gam">
+                            <button type="submit" class="btn sm">Lưu</button>
+                        </form>
+                        <form class="inline" th:if="${p.active}" th:action="@{/products/{id}/stock(id=${p.id})}" method="post">
+                            <input type="hidden" name="inStock" th:value="${!p.inStock}">
+                            <button type="submit" class="btn secondary sm" th:text="${p.inStock} ? 'Ghi hết hàng' : 'Ghi còn hàng'">Ghi hết hàng</button>
+                        </form>
+                        <form class="inline" th:action="@{/products/{id}/active(id=${p.id})}" method="post">
+                            <input type="hidden" name="active" th:value="${!p.active}">
+                            <button type="submit" class="btn secondary sm" th:text="${p.active} ? 'Ngừng bán' : 'Bán lại'">Ngừng bán</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            </th:block>
+        </table>
+    </div>
+    <p class="muted" th:if="${products.isEmpty()}">Chưa có mặt hàng nào. Thêm hàng và giá trước khi lập đơn bán.</p>
+
+    <details class="more" th:if="${!changes.isEmpty()}">
+        <summary>Lịch sử thay đổi gần đây</summary>
+        <div class="table-wrap">
+            <table>
+                <tr><th>Mặt hàng</th><th>Thay đổi</th><th>Lúc</th><th>Người sửa</th><th></th></tr>
+                <tr th:each="c : ${changes}">
+                    <td th:text="${c.productLabel}">Áo điều hòa</td>
+                    <td><span class="sub-line" th:each="line : ${c.lines}" th:text="${line}">Giá bán 200.000 → 250.000 đ</span></td>
+                    <td th:text="${#temporals.format(c.at.atZoneSameInstant(T(java.time.ZoneId).of('Asia/Ho_Chi_Minh')), 'dd/MM HH:mm')}">02/12 10:00</td>
+                    <td th:text="${c.by}">admin</td>
+                    <td>
+                        <form class="inline" th:if="${c.undoable}" th:action="@{/products/changes/{id}/undo(id=${c.id})}" method="post">
+                            <button type="submit" class="btn secondary sm">Hoàn tác</button>
+                        </form>
+                        <span class="muted" th:if="${c.undone}">Đã hoàn tác</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </details>
+
+    <form id="them-hang" class="panel stack" th:action="@{/products}" method="post">
+        <h2>Thêm mặt hàng</h2>
+        <div class="formrow">
+            <label class="field grow2">Tên hàng <input type="text" name="name" required maxlength="120" placeholder="Áo điều hòa"></label>
+            <label class="field grow">Loại hoặc cỡ <input type="text" name="variant" maxlength="60" placeholder="Size L"></label>
+        </div>
+        <div class="formrow">
+            <label class="field">Giá bán (đồng) <input type="text" name="price" required inputmode="numeric" placeholder="250.000"></label>
+            <label class="field">Giá trong nhóm (để trống nếu như giá bán) <input type="text" name="groupPrice" inputmode="numeric" placeholder="225.000"></label>
+            <label class="field">Cân nặng (gam) <input type="number" name="weightGram" required min="10" max="999000" placeholder="400"></label>
+        </div>
+        <div class="actions"><button type="submit" class="btn">Thêm mặt hàng</button></div>
+    </form>
+</main>
+</body>
+</html>

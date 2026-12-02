@@ -116,6 +116,7 @@ public class NavMenu {
                         // Luôn hiện (D18): đây là trung tâm điều khiển tự gửi; khi bộ nối tắt, trang chỉ báo "đang tắt".
                         item("Zalo tài khoản phụ", "/zalo", "/zalo", zalo.attentionCount() + zaloHealth.openCriticalCount(), key),
                         item("Trợ lý AI trả lời khách", "/zalo/reply", "/zalo/reply", 0, key),
+                        item("Bảng giá", "/products", "/products", 0, key),
                         item("Lịch sử tin nhắn", "/zalo/chat", "/zalo/chat", 0, key),
                         item("Báo cáo sức khỏe", "/health-report", "/health-report", 0, key))),
                 new Group("Khác", List.of(
