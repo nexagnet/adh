@@ -46,20 +46,25 @@ public class ZaloMessageJournal {
         };
     }
 
-    /** Khách nhắn tới. {@code seq} là số thứ tự cầu nối cấp: đọc lại cùng một tin không ghi hai lần. */
-    public void in(long customerId, String text, Instant at, long seq) {
+    /**
+     * Khách nhắn tới. {@code seq} là số thứ tự cầu nối cấp: đọc lại cùng một tin không ghi hai lần.
+     *
+     * @return true chỉ khi vừa thêm một dòng MỚI (không trống, chưa ghi trước đó, không lỗi)
+     */
+    public boolean in(long customerId, String text, Instant at, long seq) {
         if (text == null || text.isBlank()) {
-            return;
+            return false;
         }
         try {
-            jdbc.sql("""
+            return jdbc.sql("""
                             INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at, bridge_seq)
                             VALUES (:acct, :c, 'IN', 'KHACH', :b, :at, :seq)
                             ON CONFLICT (account_id, bridge_seq) WHERE direction = 'IN' AND bridge_seq IS NOT NULL DO NOTHING""")
                     .param("acct", ZaloAccountContext.current()).param("c", customerId).param("b", clip(text))
-                    .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC)).param("seq", seq).update();
+                    .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC)).param("seq", seq).update() == 1;
         } catch (RuntimeException e) {
             log.warn("Không ghi được tin khách nhắn vào lịch sử: {}", e.getClass().getSimpleName());
+            return false;
         }
     }
 
