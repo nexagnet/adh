@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.geo.AdminUnits;
+import vn.shop.crm.jt.AutoOrderPolicy;
+import vn.shop.crm.jt.JtGateway;
+import vn.shop.crm.jt.JtOrderService;
 
 import java.security.Principal;
 import java.text.Collator;
@@ -28,14 +31,26 @@ public class OrderController {
     private final OrderService orders;
     private final ProductService products;
 
-    public OrderController(OrderService orders, ProductService products) {
+    private final JtOrderService jtOrders;
+    private final JtGateway jt;
+    private final AutoOrderPolicy auto;
+
+    public OrderController(OrderService orders, ProductService products, JtOrderService jtOrders, JtGateway jt, AutoOrderPolicy auto) {
         this.orders = orders;
         this.products = products;
+        this.jtOrders = jtOrders;
+        this.jt = jt;
+        this.auto = auto;
     }
 
     @GetMapping("/orders")
     public String list(@RequestParam(required = false) String status, Model model) {
         OrderStatus filter = parseStatus(status);
+        jtOrders.sweepStale();
+        jtState(model);
+        model.addAttribute("autoEnabled", auto.enabled());
+        model.addAttribute("autoStopReason", auto.stopReason());
+        model.addAttribute("caps", auto.caps());
         model.addAttribute("orders", orders.list(filter, 200));
         model.addAttribute("filter", filter);
         model.addAttribute("statuses", OrderStatus.values());
@@ -53,6 +68,9 @@ public class OrderController {
 
     @GetMapping("/orders/{id}")
     public String detail(@PathVariable long id, Model model) {
+        jtOrders.sweepStale();
+        jtState(model);
+        model.addAttribute("notFoundChecked", JtOrderService.CHECKED_NOT_FOUND);
         Order order = orders.find(id).orElseThrow(() -> new ImportException("Không tìm thấy đơn."));
         AdminUnits units = AdminUnits.standard();
         Collator vi = Collator.getInstance(Locale.of("vi"));
@@ -88,6 +106,11 @@ public class OrderController {
         orders.cancelDraft(id);
         redirect.addFlashAttribute("flash", "Đã hủy đơn nháp.");
         return "redirect:/orders";
+    }
+
+    private void jtState(Model model) {
+        model.addAttribute("jtEnabled", jt.enabled());
+        model.addAttribute("jtLive", jt.live());
     }
 
     /** Ô số lượng tên {@code qty_<mã hàng>}; ô trống hoặc 0 là không mua món đó. */

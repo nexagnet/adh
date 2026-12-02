@@ -15,6 +15,30 @@
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
     <div class="notice bad" th:if="${flashError}" th:text="${flashError}">Lỗi.</div>
 
+    <p class="notice" th:if="${jtEnabled and !jtLive}">API J&amp;T đang ở môi trường <strong>THỬ</strong>.</p>
+    <p class="notice bad" th:if="${jtEnabled and jtLive}">API J&amp;T đang ở môi trường <strong>CHÍNH THỨC</strong>.</p>
+
+    <div class="notice bad" th:if="${autoEnabled}">
+        <strong>Đang bật tự tạo đơn</strong>
+        <form class="inline" th:action="@{/orders/auto/stop}" method="post"><button type="submit" class="btn">Dừng tạo đơn tự động</button></form>
+    </div>
+    <details class="more">
+        <summary>Tự tạo đơn: <span th:text="${autoEnabled} ? 'đang bật' : 'đang tắt'">đang tắt</span></summary>
+        <p class="warn-text" th:if="${autoStopReason != ''}" th:text="${autoStopReason}">Tự dừng</p>
+        <p class="muted">Chưa có đường nào tự tạo đơn cho tới khi làm xong chốt đơn qua tin nhắn. Các trần dưới đây áp dụng khi đó.</p>
+        <form class="inline" th:action="@{/orders/auto/caps}" method="post">
+            <label class="inline-label">Món mỗi đơn <input type="number" name="maxItems" min="1" max="20" th:value="${caps.maxItems}" class="w-90"></label>
+            <label class="inline-label">Giá trị mỗi đơn (đ) <input type="text" name="maxValue" inputmode="numeric" th:value="${caps.maxValueText()}" class="w-120"></label>
+            <label class="inline-label">Mỗi khách mỗi ngày <input type="number" name="perCustomerDay" min="1" max="5" th:value="${caps.perCustomerDay}" class="w-90"></label>
+            <label class="inline-label">Tổng mỗi ngày <input type="number" name="perDay" min="0" max="200" th:value="${caps.perDay}" class="w-90"></label>
+            <button type="submit" class="btn secondary sm">Lưu trần</button>
+        </form>
+        <form class="inline" th:if="${!autoEnabled and jtEnabled}" th:action="@{/orders/auto/enable}" method="post">
+            <label class="check"><input type="checkbox" name="confirm" value="true" required> Tôi chấp nhận rủi ro đơn tạo sai</label>
+            <button type="submit" class="btn secondary sm">Bật tự tạo đơn</button>
+        </form>
+    </details>
+
     <nav class="tabs" aria-label="Lọc đơn theo trạng thái">
         <a th:href="@{/orders}" th:classappend="${filter == null} ? 'active'">Tất cả</a>
         <a th:each="s : ${statuses}" th:href="@{/orders(status=${s.name()})}" th:classappend="${filter == s} ? 'active'"

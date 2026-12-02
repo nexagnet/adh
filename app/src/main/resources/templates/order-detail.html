@@ -21,6 +21,57 @@
         <ul><li th:each="p : ${problems}" th:text="${p}">Chưa chọn xã.</li></ul>
     </div>
 
+    <div class="panel stack">
+        <h2>J&amp;T</h2>
+        <p class="muted" th:unless="${jtEnabled}">API J&amp;T đang tắt: tạo đơn trên trang J&amp;T như thường. Bật bằng cấu hình trên máy chủ.</p>
+        <p class="notice" th:if="${jtEnabled and !jtLive}">Đang ở môi trường <strong>THỬ</strong> của J&amp;T: không có hàng thật được lấy.</p>
+        <p class="notice bad" th:if="${jtEnabled and jtLive}">Môi trường <strong>CHÍNH THỨC</strong>: tạo đơn là có shipper đến lấy hàng thật.</p>
+        <p th:if="${order.billCode != null}">Mã vận đơn <strong th:text="${order.billCode}">800000000001</strong>
+            <span th:if="${order.jtFee != null}" th:text="' · phí ' + ${order.jtFee} + ' đ'">· phí 25000 đ</span></p>
+        <p class="warn-text" th:if="${order.jtError != null}" th:text="'J&T: ' + ${order.jtError}">lỗi</p>
+        <div class="table-wrap" th:if="${scans != null}">
+            <table><tr><th>Lúc</th><th>Trạng thái</th><th>Tỉnh</th></tr>
+                <tr th:each="sc : ${scans}"><td th:text="${sc.time}">10:00</td><td th:text="${sc.status}">Nhận hàng</td><td th:text="${sc.place}">Hà Nội</td></tr>
+                <tr th:if="${scans.isEmpty()}"><td colspan="3">Chưa có hành trình.</td></tr>
+            </table>
+        </div>
+        <p class="notice info" th:if="${quote != null}" th:text="'Cước J&T: ' + ${quote.price} + ' đ · phí thu hộ ' + ${quote.codFee} + ' · bảo hiểm ' + ${quote.insuranceFee}">cước</p>
+
+        <th:block th:if="${jtEnabled}">
+            <form class="inline" th:if="${order.status.editable() and problems.isEmpty()}" th:action="@{/orders/{id}/jt/create(id=${order.id})}" method="post">
+                <label class="check"><input type="checkbox" name="confirm" value="true" required> Tôi đã kiểm người nhận và món hàng</label>
+                <button type="submit" class="btn">Tạo đơn trên J&amp;T</button>
+            </form>
+            <form class="inline" th:if="${order.provinceCode != null and order.wardCode != null and !order.lines.isEmpty() and order.status.editable()}"
+                  th:action="@{/orders/{id}/jt/quote(id=${order.id})}" method="post">
+                <button type="submit" class="btn secondary sm">Xem cước</button>
+            </form>
+            <form class="inline" th:if="${order.status.name() == 'CHUA_RO'}" th:action="@{/orders/{id}/jt/check(id=${order.id})}" method="post">
+                <button type="submit" class="btn">Kiểm lại với J&amp;T</button>
+            </form>
+            <form class="inline" th:if="${order.status.name() == 'CHUA_RO' and order.reviewReason == notFoundChecked}"
+                  th:action="@{/orders/{id}/jt/create(id=${order.id})}" method="post">
+                <label class="check"><input type="checkbox" name="confirm" value="true" required> Tôi đã xem trên trang J&amp;T, chưa có đơn này</label>
+                <button type="submit" class="btn">Thử lại</button>
+            </form>
+            <th:block th:if="${order.status.name() == 'DA_TAO'}">
+                <a class="btn" th:href="@{/orders/{id}/jt/label(id=${order.id})}">In phiếu gửi (PDF)</a>
+                <form class="inline" th:action="@{/orders/{id}/jt/track(id=${order.id})}" method="post">
+                    <button type="submit" class="btn secondary sm">Tra hành trình</button>
+                </form>
+                <form class="inline" th:action="@{/orders/{id}/jt/cancel(id=${order.id})}" method="post">
+                    <input type="text" name="reason" required maxlength="100" placeholder="Lý do hủy" aria-label="Lý do hủy">
+                    <button type="submit" class="btn secondary sm" name="mode" value="cancel">Hủy trên J&amp;T</button>
+                    <button type="submit" class="btn secondary sm" name="mode" value="recreate">Hủy và tạo lại</button>
+                </form>
+            </th:block>
+        </th:block>
+        <form class="inline" th:if="${order.autoCreated and order.wrongAt == null}" th:action="@{/orders/{id}/wrong(id=${order.id})}" method="post">
+            <button type="submit" class="btn secondary sm">Đánh dấu đơn này sai</button>
+        </form>
+        <span class="badge warn" th:if="${order.wrongAt != null}">Đã đánh dấu sai</span>
+    </div>
+
     <div class="cards c4">
         <div class="card"><div class="big" th:text="${order.codText()} + ' đ'">250.000 đ</div><div class="label">Thu hộ COD</div></div>
         <div class="card"><div class="big" th:text="${order.itemCount()}">1</div><div class="label">Món hàng</div></div>

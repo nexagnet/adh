@@ -122,6 +122,29 @@ public class OrderService {
         jdbc.sql("UPDATE sales_order SET status = 'HUY', updated_at = now() WHERE id = :id").param("id", id).update();
     }
 
+    /** Chép một đơn sang đơn nháp mới với giá hiện tại (dùng khi "Hủy và tạo lại"). Món hết hàng bị bỏ và ghi lại để người xem. */
+    @Transactional
+    public long copyToDraft(long id, String user) {
+        Order o = find(id).orElseThrow(() -> new ImportException("Không tìm thấy đơn."));
+        List<Item> keep = new ArrayList<>();
+        List<String> dropped = new ArrayList<>();
+        for (Order.Line l : o.lines()) {
+            if (l.productId() != null && products.find(l.productId()).filter(p -> p.active() && p.inStock()).isPresent()) {
+                keep.add(new Item(l.productId(), l.quantity()));
+            } else {
+                dropped.add(l.name());
+            }
+        }
+        long copy = create(new NewOrder(o.source(), o.receiverPhone(), o.receiverName(), o.addressLine(), keep, o.note(),
+                o.accountId(), o.evidence(), user));
+        updateReceiver(copy, o.receiverName(), o.receiverPhone(), o.addressLine(), o.provinceCode(), o.wardCode(), o.note());
+        if (!dropped.isEmpty()) {
+            jdbc.sql("UPDATE sales_order SET review_reason = :r WHERE id = :id")
+                    .param("r", clip("Đã bỏ món hết hàng: " + String.join(", ", dropped), 300)).param("id", copy).update();
+        }
+        return copy;
+    }
+
     /** Những thứ còn thiếu hoặc sai để gửi được J&T. Rỗng nghĩa là gửi được. */
     public List<String> problems(Order o) {
         List<String> out = new ArrayList<>();

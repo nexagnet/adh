@@ -14,6 +14,7 @@ import vn.shop.crm.common.ImportException;
 public class ErrorAdvice {
 
     private static final String ZALO_PAGE = "/zalo";
+    private static final java.util.regex.Pattern ORDER_PATH = java.util.regex.Pattern.compile("/orders(?:/([0-9]{1,18})(?:/.*)?|/auto/.*)?");
 
     @ExceptionHandler(ImportException.class)
     public String importError(ImportException e, HttpServletRequest request, Model model, HttpServletResponse response) {
@@ -56,6 +57,14 @@ public class ErrorAdvice {
      */
     static String backPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
+        // đơn bán và bảng giá: báo lỗi ngay trên trang đang làm
+        var order = ORDER_PATH.matcher(uri);
+        if (order.matches()) {
+            return order.group(1) == null ? "/orders" : "/orders/" + order.group(1);
+        }
+        if (uri.equals("/products") || uri.startsWith("/products/")) {
+            return "/products";
+        }
         if (!uri.startsWith("/zalo/")) {
             return null;
         }
