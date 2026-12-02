@@ -271,6 +271,23 @@ class ReplyTest extends AbstractPostgresTest {
         assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
     }
 
+    /** Đường duy nhất NỐI chữ vào việc sẵn có của trợ lý: việc đã chuyển người thật. */
+    @Test
+    void xuLyLaiCungMotTinThiKhongNoiLapChuVaoViecDaChuyenNguoiThat() {
+        replies.setMode(Mode.DRAFT, false, "mẹ");
+        scope.set(aiScope("NGOAI", 0.95));
+        says("Bảo hành mấy tháng vậy shop");
+        says("Shop ơi trả lời giúp mình");
+        assertThat(one("state")).isEqualTo("HANDOFF");
+        String before = one("inbound_text");
+        assertThat(before).contains("Bảo hành").contains("trả lời giúp");
+        jdbc.sql("UPDATE zalo_inbound_task SET state = 'PENDING', next_attempt_at = now()").update();
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM reply_draft")).isEqualTo(1);
+        assertThat(one("inbound_text")).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM zalo_inbound_task WHERE state = 'DONE'")).isEqualTo(2);
+    }
+
     @Test
     void nacNhapLuuCauNhungKhongGuiGi() {
         replies.setMode(Mode.DRAFT, false, "mẹ");
