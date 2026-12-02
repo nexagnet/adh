@@ -109,4 +109,42 @@ export function base64ToBytes(b64) {
   return out;
 }
 
+/** Tìm kiếm Gmail mặc định cho thư OTP của J&T; sửa được trong bảng điều khiển. */
+export const DEFAULT_GMAIL_QUERY = '(jtexpress OR "J&T") newer_than:1d';
+export const DEFAULT_DAILY_TIME = '07:30';
+
+/** Lấy mã OTP (4 đến 8 chữ số) từ tiêu đề/đoạn trích thư; ưu tiên dãy số đứng gần chữ OTP/mã. Null nếu không có. */
+export function extractOtp(text) {
+  const t = String(text);
+  const near = /(?:otp|mã)[^\d]{0,40}(?<!\d)(\d{4,8})(?!\d)/i.exec(t);
+  if (near) return near[1];
+  const any = /(?<!\d)(\d{4,8})(?!\d)/.exec(t);
+  return any ? any[1] : null;
+}
+
+/**
+ * Chạy tự động có được tự xác nhận nhập không? Chỉ khi bản xem trước "sạch":
+ * có dòng hợp lệ, 0 dòng lỗi, không có trạng thái chưa rõ nghĩa, không chạm giới hạn 500 dòng của J&T.
+ * Không sạch thì để nguyên chờ người xem.
+ */
+export function autoCommitVerdict(preview) {
+  const card = (re) => preview.cards.find((c) => re.test(c.label))?.value ?? 0;
+  if (!preview.canCommit) return { ok: false, reason: 'adh không cho xác nhận bản xem trước này.' };
+  if (card(/hợp lệ/) === 0) return { ok: false, reason: 'Không có dòng hợp lệ nào.' };
+  if (card(/lỗi/i) > 0) return { ok: false, reason: `Có ${card(/lỗi/i)} dòng lỗi.` };
+  const bad = preview.notices.find((n) => /chưa rõ nghĩa|có đúng \d+ dòng|trùng mã vận đơn/i.test(n));
+  if (bad) return { ok: false, reason: bad.slice(0, 140) };
+  return { ok: true, reason: '' };
+}
+
+/** Lần chạy tiếp theo của lịch hằng ngày "HH:MM" tính từ now (timestamp ms). */
+export function nextRunAt(hhmm, now = Date.now()) {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm || '');
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error('Giờ phải dạng HH:MM (ví dụ 07:30).');
+  const d = new Date(now);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

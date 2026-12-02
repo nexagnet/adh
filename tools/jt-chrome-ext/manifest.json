@@ -4,12 +4,14 @@
   "version": "1.0.0",
   "description": "Lấy file Excel đơn hàng và đối soát từ cửa sổ J&T đã đăng nhập rồi nhập vào adh sau khi bạn xác nhận.",
   "minimum_chrome_version": "110",
-  "action": { "default_title": "ADH: nhập đơn J&T" },
+  "icons": { "128": "icons/icon128.png" },
+  "action": { "default_title": "ADH: nhập đơn J&T", "default_icon": { "128": "icons/icon128.png" } },
   "background": { "service_worker": "background.js" },
-  "permissions": ["scripting", "downloads", "storage", "tabs"],
+  "permissions": ["scripting", "downloads", "storage", "tabs", "alarms", "notifications"],
   "host_permissions": [
     "https://adh.43-134-105-89.sslip.io/*",
-    "https://khachhang.jtexpress.vn/*"
+    "https://khachhang.jtexpress.vn/*",
+    "https://mail.google.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
