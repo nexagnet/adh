@@ -1,6 +1,6 @@
 // Các hàm chạy TRONG tab J&T đã đăng nhập (chrome.scripting.executeScript, world MAIN).
 // Mỗi hàm phải tự đủ (không dùng biến ngoài) vì được chuyển sang trang J&T dưới dạng mã.
-// Extension chỉ: đọc trạng thái, gõ hai ô ngày, bấm "Tìm kiếm" và bấm "Xuất". Không đăng nhập, không sửa/hủy/in đơn.
+// Extension chỉ: đọc trạng thái, gõ hai ô ngày, bấm "Tra cứu" (trước là "Tìm kiếm") và bấm "Xuất". Không đăng nhập, không sửa/hủy/in đơn.
 
 /** Cài bộ bắt file: ghi lại các Blob mà trang J&T tạo ra khi tải file về (xuất đơn, tải đối soát). */
 export function jtInstall() {
@@ -85,9 +85,9 @@ export async function jtSetDates(from, to) {
   return true;
 }
 
-/** Bấm nút "Tìm kiếm". */
+/** Bấm nút tìm: J&T từng gọi là "Tìm kiếm", nay là "Tra cứu" (đã kiểm tra trên J&T thật 02/12/2026). */
 export function jtSearch() {
-  const btn = [...document.querySelectorAll('button')].find((b) => /Tìm kiếm/.test(b.innerText));
+  const btn = [...document.querySelectorAll('button')].find((b) => /Tìm kiếm|Tra cứu/.test(b.innerText));
   if (!btn) return false;
   btn.click();
   return true;

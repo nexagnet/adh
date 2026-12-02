@@ -158,7 +158,7 @@ async function readStable(tabId, from, to) {
     last = ok ? s : null;
     if (!warned && Date.now() > soft) {
       warned = true;
-      log(`Chưa tự đặt được ngày hoặc số đơn. Hãy chọn tay "Thời gian tạo" ${f} đến ${t} rồi bấm Tìm kiếm trong tab J&T. Đang chờ tối đa 3 phút.`);
+      log(`Chưa tự đặt được ngày hoặc số đơn. Hãy chọn tay "Thời gian tạo" ${f} đến ${t} rồi bấm Tra cứu trong tab J&T. Đang chờ tối đa 3 phút.`);
       await chrome.tabs.update(tabId, { active: true });
     }
     if (Date.now() > hard) throw new Error('Hết thời gian chờ J&T hiện kết quả tìm kiếm.');

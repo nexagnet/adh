@@ -4,7 +4,7 @@ Extension lấy file Excel **đơn hàng** và file **đối soát** từ cửa 
 
 **Nguyên tắc an toàn (giống tool Node `jt-edge-sync`):**
 - Extension **không đăng nhập J&T thay bạn**, không đọc hay lưu cookie hay mật khẩu J&T. Bạn tự đăng nhập J&T (kể cả OTP) trong một tab Chrome.
-- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tìm kiếm** và **Xuất**. Không sửa, hủy hay in đơn. Với đối soát, bạn tự bấm "Tải về", nó chỉ nhận file.
+- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tra cứu** và **Xuất**. Không sửa, hủy hay in đơn. Với đối soát, bạn tự bấm "Tải về", nó chỉ nhận file.
 - Mật khẩu adh chỉ gửi tới adh để đăng nhập và **không được lưu**. Chỉ lưu địa chỉ adh trong `chrome.storage.local`.
 - **Luôn có bước xem trước và bạn bấm "Xác nhận nhập vào adh"** thì mới lưu. Không có chế độ tự xác nhận.
 - Dữ liệu khách (file Excel) chỉ nằm trong bộ nhớ của tab bảng điều khiển rồi bị bỏ. Nếu Chrome lỡ lưu file J&T xuống thư mục Tải xuống thì extension xóa file đó.
@@ -25,7 +25,7 @@ Extension lấy file Excel **đơn hàng** và file **đối soát** từ cửa 
 2. Mở bảng điều khiển, đăng nhập admin adh.
 3. Tab **Đơn hàng**, bấm **Lấy file từ J&T và xem trước**. Extension đọc khoảng ngày adh gợi ý (hoặc khoảng bạn tự chọn), chia nhỏ nếu quá 31 ngày, gõ ngày, tìm kiếm, kiểm tra số đơn khớp nút **Xuất (N)**, bấm Xuất và tải các file lên adh.
    - Khoảng nào vượt 500 đơn thì tự chia đôi khoảng ngày.
-   - Nếu không tự gõ được ngày trên J&T, extension báo trong nhật ký và chờ tối đa 3 phút để bạn tự chọn "Thời gian tạo" và bấm Tìm kiếm.
+   - Nếu không tự gõ được ngày trên J&T, extension báo trong nhật ký và chờ tối đa 3 phút để bạn tự chọn "Thời gian tạo" và bấm Tra cứu.
 4. Đọc bảng xem trước (tổng dòng, hợp lệ, đơn mới, đã có, đổi trạng thái, lỗi, trạng thái chưa rõ nghĩa), rồi bấm **Xác nhận nhập vào adh** hoặc **Hủy**.
 
 Extension dừng và báo lỗi (không nhập thiếu) khi: J&T đưa về trang đăng nhập, bộ lọc không phải "Thời gian tạo", số đơn không khớp nút Xuất, adh chưa đoán được cột bắt buộc.
@@ -41,7 +41,8 @@ Chỉ nhận file có tên dạng `<mã khách>-yyyyMMdd-MMdd.xlsx`; file khác 
 ## Trạng thái kiểm chứng (đọc kỹ)
 
 - **Đã kiểm thử tự động** (`npm test`, 14 test): các hàm ngày tháng, chia khoảng, đọc số đơn; toàn bộ luồng với adh (đăng nhập có CSRF, tải lên, bước chọn cột, xem trước, xác nhận, đối soát, chặn form gửi đi máy chủ lạ) trên máy chủ giả mô phỏng HTML adh.
-- **Chưa chạy với J&T thật.** Các bộ chọn (`input.ccmvn-range-input`, `button.ccmvn-button--green`, "Hiển thị: N đơn hàng") lấy từ tool Node đã chạy thật ngày 22/11/2026. Hai điểm chưa kiểm chứng: (1) việc gõ ngày bằng sự kiện giả lập có được ô ngày của J&T nhận hay không (nếu không thì đã có đường dự phòng bạn tự chọn ngày); (2) J&T tạo file xuất bằng Blob trong trang (extension bắt được) hay bằng đường dẫn tải (extension tải lại bằng phiên J&T). Khi bạn chạy lần đầu, hãy đọc nhật ký và báo lại nếu có lỗi để chỉnh.
+- **Đã thử trên J&T thật ngày 02/12/2026** (trang đơn hàng, bằng chính mã chạy trong tab J&T): bộ chọn `input.ccmvn-range-input`, `button.ccmvn-button--green` và "Hiển thị: N đơn hàng" khớp; gõ ngày bằng sự kiện giả lập được ô ngày của J&T nhận (20/11 đến 25/11 ra 7 đơn, nút `Xuất (7)`); J&T tạo file xuất bằng Blob trong trang rồi bấm một liên kết có thuộc tính `download`, bộ bắt file bắt được đúng file (xlsx, 7 đơn). Phát hiện khi thử: nút tìm trên J&T nay tên là **"Tra cứu"** (không còn "Tìm kiếm"), đã sửa.
+- **Chưa thử trọn một vòng trong extension đã cài** (từ bảng điều khiển đến lúc nhập vào adh thật) và chưa thử tab Đối soát với J&T thật. Khi bạn chạy lần đầu, hãy đọc nhật ký và báo lại nếu có lỗi để chỉnh.
 
 ## Phát triển
 
