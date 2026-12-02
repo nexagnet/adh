@@ -93,12 +93,12 @@ Mỗi đơn lưu câu khách đã nói và dòng sổ đã dùng. Báo cáo cu�
 | A2 | Danh mục, bảng giá, sổ thay đổi có hoàn tác |
 | A3 | Đơn bán và các trạng thái, trang tạo đơn nhanh |
 | B1 | Máy khách J&T, môi trường thử |
-| B2 | Tạo, hủy và tạo lại, kiểm cứng, trần, nút dừng |
-| R1 | Đẩy tin thời gian thực, đọc nhóm |
+| B2 | Tạo, hủy và tạo lại, kiểm cứng, trần, nút dừng; kiểm đơn trùng trên toàn hệ thống (mục 13) |
+| R1 | Đẩy tin thời gian thực, đọc nhóm; mọi tin đọc gắn tài khoản Zalo (mục 13) |
 | R2 | Cập nhật sổ thông tin từ lời mẹ |
 | C1 | Chốt tin riêng, chạy bóng (không tạo đơn) |
 | C2 | Tự tạo đơn tin riêng |
-| D1 | Chốt trong nhóm |
+| D1 | Chốt trong nhóm; chỉ nhận chốt từ tài khoản "đọc đơn" của nhóm (mục 13) |
 | Cuối | Cập nhật `CLAUDE.md`, `NGHIEP-VU-HIEN-HANH.md` (chủ dự án đọc diff, gộp tay) |
 
 **Bật dần:** chạy bóng 1 đến 2 tuần, rồi tự tạo cho khách cũ giao địa chỉ cũ, rồi địa chỉ mới, cuối cùng đơn trong nhóm. R1, C1, C2, D1 đụng lõi Zalo: review kỹ nhất.
@@ -121,3 +121,22 @@ Mỗi đơn lưu câu khách đã nói và dòng sổ đã dùng. Báo cáo cu�
 ## 12. Chưa kiểm chứng
 
 Phí gọi API; trạng thái xác thực nhà phát triển; J&T có mở môi trường chính thức; J&T nhận đúng tên địa chỉ như danh mục (kiểm ở môi trường thử); cho hủy đến bước nào; cầu nối hiện chỉ đọc chữ, chưa đọc ảnh và tin thoại.
+
+## 13. Nhiều tài khoản phụ và nhóm có mẹ
+
+Bổ sung ngày 02/12/2026, chủ dự án duyệt. Nền: D23 trong `CLAUDE.md` (nhiều tài khoản phụ cố định), quyền nhóm dùng chung (`V65`, `V66`).
+
+1. **Mã Zalo của mẹ khác nhau theo từng tài khoản phụ.** Quyền chốt dùng mã mẹ đã xác nhận ở đúng tài khoản đó; tài khoản chưa xác nhận mẹ thì không tạo đơn tự động.
+2. **Một nhóm có thể có nhiều tài khoản phụ.** Mỗi nhóm có đúng một tài khoản "đọc đơn"; thêm khóa chống trùng theo khách và nội dung đơn.
+3. **Quyền chốt theo danh sách mẹ và chủ shop đã xác nhận,** không theo chức danh phó nhóm.
+4. **Một khách vừa nhắn riêng vừa nói trong nhóm không được thành hai đơn.**
+5. **Nhiều cầu nối** (cầu nối thứ hai ở máy khác): đẩy tin thời gian thực, số thứ tự, khoảng mất kết nối và việc lấy bù đều tách theo tài khoản.
+6. **Trần đơn tự tạo là trần chung mọi tài khoản;** hạn mức gửi và phanh 150 tin vẫn riêng từng tài khoản.
+7. **Một tài khoản bị Zalo cảnh báo** thì dừng gửi tất cả (D23) và dừng luôn việc tạo đơn tự động.
+8. **Bảng giá và sổ thông tin dùng chung** mọi tài khoản.
+9. **Tắt chế độ nhiều tài khoản thì hành vi y hệt một tài khoản.**
+
+**Giới hạn:** mẹ chốt bằng tin riêng từ Zalo của chính mẹ thì hệ thống không đọc được; chỉ đọc được tin tới tài khoản phụ và tin trong nhóm.
+
+**Tình trạng mã (đợt B2):** trần, nút dừng và công tắc tự tạo đã dùng chung mọi tài khoản; kiểm đơn giống hệt đã xét toàn hệ thống theo số điện thoại. Điểm 7 (tự dừng tạo đơn khi Zalo cảnh báo) **chưa làm**: phải làm trước khi có đường nào gọi tự tạo đơn (C2).
+
