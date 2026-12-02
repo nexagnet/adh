@@ -29,7 +29,7 @@ flowchart TD
 
 ### Nghiêm trọng 1: đọc tin đứng xếp hàng sau việc gửi
 
-- `@EnableScheduling` ở `send/SendConfig.java`; không thấy `spring.task.scheduling.pool.size` trong `application*.yml` hay `infra/*.yml`. Mặc định Spring Boot là **một luồng** cho mọi việc định kỳ.
+- `@EnableScheduling` ở `send/SendConfig.java`; không thấy `spring.task.scheduling.pool.size` trong `application*.yml` hay `infra/*.yml`. Mặc định Spring Boot là **một luồng** cho mọi việc định kỳ. Riêng hai bộ hẹn giờ đối chiếu kết bạn đã tự đẩy việc sang `applicationTaskExecutor`.
 - `zalo/ZaloAutoScheduler.java` (`tickOne`): kết bạn và nhóm, rồi gửi, rồi mới đến các móc, trong đó có đọc tin (`ZaloInboxService`).
 - Mức chờ tối đa của từng bước: thêm vào nhóm 45 giây, gửi 90 giây, tạo nhóm 120 giây, đọc lịch sử 120 giây, mỗi lượt AI 10 giây (trần 30).
 - Hậu quả: tin khách đến phải chờ tới vòng sau, cộng thời gian của mọi việc đứng trước.
@@ -41,7 +41,8 @@ flowchart TD
 |---|---|
 | Tắt AI thì không đọc, không ghi tin nào | `ZaloInboxService.running()` đòi `classifier.aiEnabled()` |
 | Tin sau chỉ được ghi khi tin trước đã qua xong AI và trả lời | vòng lặp trong `ZaloInboxService.poll()` |
-| Cầu nối chỉ giữ tin của người đã nhận Tin 1 hoặc Tin 2; người khác bị bỏ | `zalo-bridge/src/bridge.mjs` (`onMessage`) |
+| Cầu nối chỉ giữ tin của người đã nhận Tin 1 (hoặc tin link cũ; Tin 2 đã bỏ từ V47 nhưng mã vẫn kiểm sổ này); người khác bị bỏ | `zalo-bridge/src/bridge.mjs` (`onMessage`) |
+| Tin đến được lưu ở `zalo_message` (V75), nhưng chỉ khi đến lượt xử lý, và lỗi ghi bị bỏ qua | `zalo/ZaloMessageJournal.java` |
 | Không có tin do chính tài khoản gửi (mẹ trả lời trên điện thoại), không tin nhóm, không ảnh hay nhãn dán | `zalo-bridge/src/zca-adapter.mjs` (`selfListen: false`, lọc `ThreadType.User`) |
 | Bộ đệm cầu nối tối đa 300 tin, 24 giờ | `zalo-bridge/src/events.mjs` |
 | Trang chat không tự cập nhật, phải tải lại | `static/chat.js` chỉ cuộn xuống |
@@ -89,7 +90,7 @@ Một ứng dụng như cũ, chia thành ba làn không chờ nhau:
 flowchart LR
   B1["Cầu nối 1 - Tencent"] --> R
   B2["Cầu nối 2 - MatBao"] --> R
-  R["Làn ĐỌC, riêng từng tài khoản: lấy tin, lưu ngay"] --> DB[("Bảng tin đến")]
+  R["Làn ĐỌC, riêng từng tài khoản: lấy tin, lưu ngay"] --> DB[("zalo_message + trạng thái xử lý")]
   DB --> P["Làn HIỂU: AI phân loại, bảo hành, chốt đơn"]
   P --> Q[("Hàng chờ việc cần gửi")]
   Q --> W["Làn GỬI, một luồng: hạn mức, khoảng nghỉ, khung giờ, cầu dao"]
@@ -100,7 +101,7 @@ flowchart LR
 Quy tắc của ba làn:
 
 1. Làn đọc không biết gì về hạn mức và AI.
-2. Làn gửi là nơi duy nhất ghi lên Zalo. Giữ nguyên mọi hạn mức.
+2. Làn gửi là nơi duy nhất cho việc tự động ghi lên Zalo (hai nút người bấm trên web là ngoại lệ, xem ADR-0003 mục 6). Giữ nguyên mọi hạn mức.
 3. Làn hiểu không gọi Zalo, chỉ ghi việc vào hàng chờ (gồm cả thả tim, hiện đang gọi thẳng từ chỗ đọc tin).
 
 Máy chủ giữ nguyên: Tencent chạy ứng dụng, cơ sở dữ liệu và cầu nối 1; MatBao chỉ chạy cầu nối 2. Không chuyển ứng dụng sang MatBao vì máy đó còn chạy dự án khách.
@@ -110,16 +111,16 @@ Máy chủ giữ nguyên: Tencent chạy ứng dụng, cơ sở dữ liệu và 
 | Bước | Việc | Được gì | Đổi hành vi gửi? |
 |---|---|---|---|
 | 0 | Ghi nhật ký thời gian mỗi vòng và độ trễ từ lúc khách nhắn tới lúc Adh nhận | Có số thật để so | Không |
-| 1 | Tách làn đọc khỏi làn gửi (bộ hẹn giờ riêng) | Đọc không còn chờ gửi | Không đổi hạn mức; đổi thứ tự chạy |
-| 2 | Lưu tin đến ngay, AI xử lý sau từ cơ sở dữ liệu | Không mất tin khi AI tắt hay chậm | Không |
-| 3 | Adh giữ yêu cầu chờ tin (long-poll) tới cầu nối | Gần thời gian thực, dùng đúng đường hầm hiện có, không mở thêm chiều mạng | Không |
+| 1 | Lưu tin và trạng thái xử lý ngay, thêm chốt trước khi gửi (vẫn một luồng) | Không mất tin khi AI tắt hay chậm; chốt an toàn có trước | Chỉ chặt hơn |
+| 2 | Tách làn đọc và làn hiểu sang bộ hẹn giờ riêng | Đọc không còn chờ gửi | Không đổi hạn mức; đổi thứ tự chạy |
+| 3 | Chỉ khi chưa đạt mục tiêu độ trễ: Adh giữ yêu cầu chờ tin (long-poll) tới cầu nối | Gần thời gian thực, dùng đúng đường hầm hiện có, không mở thêm chiều mạng | Không |
 | 4 | Lỗi mạng của một tài khoản chỉ dừng tài khoản đó | Hai máy hết kéo nhau | **Có, cần duyệt** |
 | 5 | Chia gói `zalo` thành `gateway`, `read`, `send`, `group`; thêm test cấm phụ thuộc vòng | Dễ hiểu, dễ sửa | Không (chỉ chuyển tệp) |
 | 6 | Rút `CLAUDE.md` còn quy tắc đang hiệu lực, chuyển lịch sử sang `docs/` | Hết mâu thuẫn | Không (chủ dự án gộp tay) |
 
 Bước 1 đến 3 thay cho R1 trong kế hoạch chốt đơn. Làm xong rồi mới tới R2, C1, C2, D1.
 
-Rủi ro cần có test ở bước 1: khách vừa xin ngừng trong lúc làn gửi đang chuẩn bị nhắc. Làn gửi phải kiểm "khách này còn tin chưa xử lý" trước khi gửi.
+Rủi ro cần có test: khách vừa xin ngừng trong lúc làn gửi đang chuẩn bị nhắc. Chốt, làn hiểu khi hỏng và mục tiêu độ trễ ghi ở ADR-0003 mục 4, 5 và 7.
 
 ## 7. Cần chủ dự án quyết
 
