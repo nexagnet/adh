@@ -208,10 +208,11 @@ public final class SafeZaloLink implements ZaloLink {
 
     /** Ở chế độ thử chỉ tin của số thử đi tiếp: tin của khách thật bị bỏ ngay, nội dung không bao giờ tới AI. */
     @Override
-    public List<Inbound> inbound(long afterSeq) {
-        List<Inbound> all = inner.inbound(afterSeq);
+    public Pull inbound(long afterSeq) {
+        Pull pull = inner.inbound(afterSeq);
+        List<Inbound> all = pull.messages();
         if (mode.live() || all.isEmpty()) {
-            return all;
+            return pull;
         }
         List<Inbound> kept = new java.util.ArrayList<>();
         long highest = countedSeq;
@@ -225,7 +226,7 @@ public final class SafeZaloLink implements ZaloLink {
             }
         }
         countedSeq = highest;
-        return List.copyOf(kept);
+        return new Pull(pull.ok(), List.copyOf(kept));
     }
 
     // ---------- ZaloReactor ----------

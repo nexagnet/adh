@@ -304,10 +304,10 @@ class TestModeTest extends AbstractPostgresTest {
         fake.pushInbound("UNKNOWN", "alo");
         fake.pushInbound("UTEST", "vào nhóm có ưu đãi gì vậy");
         long before = mode.blockedCount();
-        assertThat(link.inbound(0)).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
+        assertThat(link.inbound(0).messages()).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
         assertThat(mode.blockedCount()).isEqualTo(before + 2);
         // hỏi lại ở nhịp sau: vẫn bỏ nhưng không đếm lại cùng những tin đó
-        assertThat(link.inbound(0)).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
+        assertThat(link.inbound(0).messages()).extracting(ZaloInboxReader.Inbound::uid).containsExactly("UTEST");
         assertThat(mode.blockedCount()).isEqualTo(before + 2);
     }
 

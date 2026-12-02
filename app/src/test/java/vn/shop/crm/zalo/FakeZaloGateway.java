@@ -92,9 +92,9 @@ public class FakeZaloGateway implements ZaloLink {
     }
 
     @Override
-    public List<Inbound> inbound(long afterSeq) {
+    public Pull inbound(long afterSeq) {
         inboxCalls++;
-        return inboxItems.stream().filter(m -> m.seq() > afterSeq).toList();
+        return Pull.of(inboxItems.stream().filter(m -> m.seq() > afterSeq).toList());
     }
 
     // ---------- tạo nhóm (D19) ----------

@@ -168,7 +168,7 @@ public class ZaloInboxService implements ZaloTickHook {
         }
         long cursor = cursor();
         int handled = 0;
-        for (ZaloInboxReader.Inbound m : reader.inbound(cursor)) {
+        for (ZaloInboxReader.Inbound m : reader.inbound(cursor).messages()) {
             if (m.seq() <= cursor) {
                 continue;
             }
@@ -199,16 +199,89 @@ public class ZaloInboxService implements ZaloTickHook {
         }).orElse(0L);
     }
 
-    void process(ZaloInboxReader.Inbound m) {
-        Optional<Target> target = reviews.targetFor(m.uid());
-        if (target.isEmpty()) {
-            if (!comeback(m) && !joined(m)) {
-                cfg.log(A_INBOX, null, null, "KHONG_PHAI_KHACH", null, "system");
+    /** Đường xử lý của một tin. {@code customerId} là null khi người nhắn không phải khách cần ghi sổ. */
+    private sealed interface Route {
+        Long customerId();
+
+        /** Đang có lời mời chạy: nhận diện từ chối. */
+        record Active(Target target) implements Route {
+            @Override
+            public Long customerId() {
+                return target.customerId();
             }
-            return;
         }
-        Target t = target.get();
-        remember(t.customerId(), m);
+
+        /** Khách từng từ chối tự nhắn lại. */
+        record Comeback(ComebackService.Candidate candidate) implements Route {
+            @Override
+            public Long customerId() {
+                return candidate.customerId();
+            }
+        }
+
+        /** Khách đã vào nhóm, trợ lý trả lời hoặc phần bảo hành đang bật. */
+        record Joined(ReplyService.Subject subject) implements Route {
+            @Override
+            public Long customerId() {
+                return subject.customerId();
+            }
+        }
+
+        /** Khách đã vào nhóm nhưng cả hai phần đều tắt: chỉ ghi sổ lịch sử, không gọi AI. */
+        record KeepOnly(Long customerId) implements Route {
+        }
+
+        record Unknown() implements Route {
+            @Override
+            public Long customerId() {
+                return null;
+            }
+        }
+    }
+
+    /** Định đường CHỈ ĐỌC cơ sở dữ liệu: không ghi gì, không gọi AI (ADR-0003: làn đọc không biết AI). */
+    private Route routeFor(String uid) {
+        Optional<Target> target = reviews.targetFor(uid);
+        if (target.isPresent()) {
+            return new Route.Active(target.get());
+        }
+        // Người không còn lời mời đang chạy: có thể là khách TỪNG TỪ CHỐI tự nhắn lại. Chỉ nhận khi phần khách quay lại không tắt, cả ở
+        // chiến dịch của khách đó, và cờ từ chối còn hiệu lực.
+        if (comebacks.mode() != ComebackService.Mode.OFF) {
+            Optional<ComebackService.Candidate> c = comebacks.candidateFor(uid);
+            if (c.isPresent() && comebacks.effective(c.get().invitationId()) != ComebackService.Mode.OFF) {
+                return new Route.Comeback(c.get());
+            }
+        }
+        // Khách ĐÃ vào nhóm (lời mời JOINED, không có cờ từ chối). Khách từng từ chối không bao giờ vào đường này.
+        Optional<ReplyService.Subject> s = replies.joinedSubject(uid);
+        if (s.isEmpty()) {
+            return new Route.Unknown();
+        }
+        return replies.mode() != ReplyService.Mode.OFF || warrantyOn()
+                ? new Route.Joined(s.get())
+                : new Route.KeepOnly(s.get().customerId());
+    }
+
+    void process(ZaloInboxReader.Inbound m) {
+        Route route = routeFor(m.uid());
+        if (route.customerId() != null) {
+            remember(route.customerId(), m); // lịch sử chat ghi cả khi trợ lý trả lời đang tắt
+        }
+        switch (route) {
+            case Route.Active a -> handleActive(a.target(), m);
+            case Route.Comeback c -> handleComeback(c.candidate(), m);
+            case Route.Joined j -> handleJoined(j.subject(), m);
+            case Route.KeepOnly k -> notACustomer();
+            case Route.Unknown u -> notACustomer();
+        }
+    }
+
+    private void notACustomer() {
+        cfg.log(A_INBOX, null, null, "KHONG_PHAI_KHACH", null, "system");
+    }
+
+    private void handleActive(Target t, ZaloInboxReader.Inbound m) {
         reviews.noteInbound(t.invitationId()); // khách đã lên tiếng: các tin nhắc của chiến dịch nhiều lần gửi dừng, dù AI gắn nhãn gì
         String text = RefusalClassifier.prepare(m.text());
         if (text.isBlank()) {
@@ -232,47 +305,23 @@ public class ZaloInboxService implements ZaloTickHook {
         }
     }
 
-    /**
-     * Người không còn lời mời đang chạy: có thể là khách TỪNG TỪ CHỐI tự nhắn lại. Chỉ xử lý khi phần khách quay lại không tắt và cờ từ chối còn
-     * hiệu lực; còn lại bỏ qua (không gọi AI). Hệ thống không trả lời ở đây; tin mẫu (nếu có) do {@code ZaloWelcomeSender} gửi sau.
-     */
-    private boolean comeback(ZaloInboxReader.Inbound m) {
-        if (comebacks.mode() == ComebackService.Mode.OFF) {
-            return false;
-        }
-        Optional<ComebackService.Candidate> c = comebacks.candidateFor(m.uid());
-        if (c.isEmpty() || comebacks.effective(c.get().invitationId()) == ComebackService.Mode.OFF) {
-            return false; // chiến dịch của khách này tắt phần khách quay lại: không gọi AI
-        }
-        remember(c.get().customerId(), m);
+    /** Khách từng từ chối nhắn lại. Hệ thống không trả lời ở đây; tin mẫu (nếu có) do {@code ZaloWelcomeSender} gửi sau. */
+    private void handleComeback(ComebackService.Candidate candidate, ZaloInboxReader.Inbound m) {
         String text = RefusalClassifier.prepare(m.text());
         if (text.isBlank()) {
-            return true;
+            return;
         }
         Verdict v = classifier.classify(text);
-        ComebackService.Result r = comebacks.handle(c.get(), v, text, cfg.effectiveMode().adds(), props.comebackThreshold());
-        cfg.log(A_INBOX, c.get().invitationId(), null, "QUAY_LAI_" + r.name(), null, "system");
-        return true;
+        ComebackService.Result r = comebacks.handle(candidate, v, text, cfg.effectiveMode().adds(), props.comebackThreshold());
+        cfg.log(A_INBOX, candidate.invitationId(), null, "QUAY_LAI_" + r.name(), null, "system");
     }
 
-    /**
-     * Khách ĐÃ vào nhóm (lời mời JOINED, không có cờ từ chối) nhắn riêng: chỉ khi trợ lý trả lời không TẮT hoặc phần bảo hành đang bật. AI gắn nhãn, rồi phần trả lời quyết
-     * (trả lời trong phạm vi hẹp hoặc chuyển người thật). Khách từng từ chối không bao giờ vào đường này. Mode TẮT thì không gọi AI.
-     */
-    private boolean joined(ZaloInboxReader.Inbound m) {
-        Optional<ReplyService.Subject> s = replies.joinedSubject(m.uid());
-        s.ifPresent(x -> remember(x.customerId(), m)); // lịch sử chat ghi cả khi trợ lý trả lời đang tắt
-        if (replies.mode() == ReplyService.Mode.OFF && !warrantyOn()) {
-            return false;
-        }
-        if (s.isEmpty()) {
-            return false;
-        }
+    /** Khách đã vào nhóm: AI gắn nhãn, rồi phần trả lời quyết (trả lời trong phạm vi hẹp hoặc chuyển người thật). */
+    private void handleJoined(ReplyService.Subject subject, ZaloInboxReader.Inbound m) {
         String text = RefusalClassifier.prepare(m.text());
         if (!text.isBlank()) {
-            answer(s.get(), classifier.classify(text), text, m);
+            answer(subject, classifier.classify(text), text, m);
         }
-        return true;
     }
 
     private boolean warrantyOn() {

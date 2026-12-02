@@ -113,11 +113,11 @@ public class ZcaBridgeGateway implements ZaloLink {
     }
 
     @Override
-    public List<Inbound> inbound(long afterSeq) {
+    public Pull inbound(long afterSeq) {
         try {
             JsonNode n = call("GET", "/inbox?after=" + Math.max(0, afterSeq), null, 10);
             if (!n.path("enabled").asBoolean(false)) {
-                return List.of();
+                return Pull.failed(); // cầu nối đang tắt đọc tin: chưa biết khách có nhắn không
             }
             List<Inbound> out = new ArrayList<>();
             for (JsonNode e : n.path("messages")) {
@@ -131,10 +131,10 @@ public class ZcaBridgeGateway implements ZaloLink {
                 out.add(new Inbound(seq, uid, text.length() > 500 ? text.substring(0, 500) : text, at == null ? Instant.now() : at));
             }
             out.sort(java.util.Comparator.comparingLong(Inbound::seq));
-            return out;
+            return Pull.of(out);
         } catch (Exception e) {
             log.warn("Không đọc được tin riêng từ cầu nối: {}", e.getClass().getSimpleName());
-            return List.of();
+            return Pull.failed();
         }
     }
 
