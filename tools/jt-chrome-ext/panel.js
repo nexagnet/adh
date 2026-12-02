@@ -513,15 +513,30 @@ async function gmailOpen(query) {
 }
 
 /** Mở Gmail ở trang tìm thư OTP của J&T và chụp danh sách thư hiện có (TRƯỚC khi J&T gửi OTP). */
+const GMAIL_NOT_SIGNED_IN = 'Gmail chưa đăng nhập trong Chrome này (Google đưa về trang đăng nhập). Hãy đăng nhập Gmail, đúng tài khoản nhận OTP của J&T và là tài khoản đầu tiên trong Chrome, rồi chạy lại.';
+
+async function gmailCheckSignedIn(tabId) {
+  const t = await chrome.tabs.get(tabId);
+  if (!/^https:\/\/mail\.google\.com\/mail\//.test(t.url || '')) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
+}
+
 async function gmailBegin(query) {
   const g = await gmailOpen(query);
-  let snapshot = [];
-  for (let i = 0; i < 20; i++) {
-    await sleep(1000);
-    snapshot = await run(g.tabId, gm.gmailSnapshot) ?? [];
-    if (snapshot.length) break;
+  try {
+    let snapshot = [];
+    for (let i = 0; i < 20; i++) {
+      await sleep(1000);
+      await gmailCheckSignedIn(g.tabId);
+      snapshot = await run(g.tabId, gm.gmailSnapshot) ?? [];
+      if (snapshot.length) break;
+    }
+    return { ...g, query, snapshot };
+  } catch (e) {
+    await chrome.tabs.remove(g.tabId).catch(() => {});
+    if (e instanceof NeedsHuman) throw e;
+    if (/Cannot access|permission/i.test(e.message)) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
+    throw e;
   }
-  return { ...g, query, snapshot };
 }
 
 /** Chờ thư OTP mới (tối đa 2 phút). Chỉ lấy dãy số OTP, không giữ hay ghi nội dung thư. */
@@ -533,6 +548,7 @@ async function gmailWaitOtp(g) {
     await chrome.tabs.reload(g.tabId);
     await waitTabComplete(g.tabId);
     await sleep(2500);
+    await gmailCheckSignedIn(g.tabId);
     const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
     for (const text of r?.fresh ?? []) {
       const code = extractOtp(text);
@@ -542,23 +558,50 @@ async function gmailWaitOtp(g) {
   return null;
 }
 
+/** J&T hiện captcha: báo người, đưa tab lên trước và CHỜ người tự trượt (tối đa 5 phút). Extension không giải captcha. */
+async function waitHumanCaptcha(tabId) {
+  const tab = await chrome.tabs.update(tabId, { active: true });
+  if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  log('J&T hiện captcha trượt ghép hình. Hãy tự trượt trong tab J&T; extension đang chờ tối đa 5 phút rồi tự chạy tiếp.');
+  notify('ADH: cần bạn trượt captcha J&T', 'Hãy trượt ghép hình trong tab J&T; extension sẽ tự chạy tiếp.');
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    checkCancel();
+    await sleep(2000);
+    const s = await run(tabId, jtl.jtDetect);
+    if (!s.hasCaptcha || s.state === 'orders') {
+      log('Captcha đã được bạn xử lý, chạy tiếp.');
+      await sleep(1500);
+      return;
+    }
+  }
+  throw new NeedsHuman('Chờ quá 5 phút mà captcha J&T chưa được trượt. Hãy trượt tay rồi chạy lại.');
+}
+
 /** Đưa tab J&T tới trạng thái đã đăng nhập. Gặp captcha hay cần người thì ném NeedsHuman (không né, không giải). */
 async function ensureJtLogin(tabId) {
   const cfg = await loadCfg();
-  let gmail = null; let loginTried = 0; let otpTried = 0; let loading = 0;
+  let gmail = null; let gmailFailed = null; let loginTried = 0; let otpTried = 0; let loading = 0;
   try {
     for (let step = 0; step < 60; step++) {
       checkCancel();
       const s = await run(tabId, jtl.jtDetect);
       if (s.state === 'orders') return;
       if (s.state === 'captcha' || (s.state === 'login' && s.hasCaptcha && loginTried > 0)) {
-        await chrome.tabs.update(tabId, { active: true });
-        throw new NeedsHuman('J&T hiện captcha (trượt ghép hình). Extension không tự giải: hãy trượt tay trong tab J&T, rồi chạy lại.');
+        await waitHumanCaptcha(tabId); // chờ bạn tự trượt; không né, không giải
+        continue;
       }
       if (s.state === 'login') {
         if (!cfg.jtUser || !cfg.jtPass) throw new NeedsHuman('J&T cần đăng nhập nhưng chưa lưu tài khoản J&T trong extension.');
-        if (loginTried >= 2) throw new NeedsHuman('Đăng nhập J&T chưa qua sau 2 lần (có thể sai mật khẩu đã lưu). Hãy kiểm tra tài khoản J&T đã lưu.');
-        if (!gmail) gmail = await gmailBegin(cfg.gmailQuery);
+        if (loginTried >= 3) throw new NeedsHuman('Đăng nhập J&T chưa qua sau 3 lần (có thể sai mật khẩu đã lưu). Hãy kiểm tra tài khoản J&T đã lưu.');
+        // Chụp danh sách thư Gmail TRƯỚC khi đăng nhập (để nhận ra thư OTP mới). Gmail lỗi thì chỉ cảnh báo:
+        // nhiều khi J&T không hỏi OTP (đã xác thực OTP trong ngày), chỉ dừng nếu J&T thật sự hỏi OTP.
+        if (!gmail && !gmailFailed) {
+          try { gmail = await gmailBegin(cfg.gmailQuery); } catch (e) {
+            gmailFailed = e;
+            log(`Chưa đọc được Gmail (${e.message}). Vẫn đăng nhập J&T; chỉ cần Gmail nếu J&T hỏi OTP.`);
+          }
+        }
         log('Đăng nhập J&T bằng tài khoản đã lưu...');
         const r = await run(tabId, jtl.jtFillLogin, [cfg.jtUser, cfg.jtPass]);
         if (!r.ok) throw new NeedsHuman(r.reason);
@@ -568,7 +611,10 @@ async function ensureJtLogin(tabId) {
       }
       if (s.state === 'otp') {
         if (otpTried >= 2) throw new NeedsHuman('Mã OTP chưa được J&T chấp nhận sau 2 lần. Hãy xem tab J&T.');
-        if (!gmail) gmail = await gmailBegin(cfg.gmailQuery);
+        if (!gmail) {
+          if (gmailFailed) throw gmailFailed;
+          gmail = await gmailBegin(cfg.gmailQuery);
+        }
         log('J&T yêu cầu OTP, đang đọc mã mới từ Gmail...');
         const code = await gmailWaitOtp(gmail);
         if (!code) throw new NeedsHuman('Không thấy thư OTP mới trong Gmail sau 2 phút. Kiểm tra ô "Tìm thư OTP" và Gmail đã đăng nhập.');
