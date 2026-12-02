@@ -37,7 +37,7 @@ class ZaloRestoreFenceTest extends AbstractPostgresTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<ZaloTickHook> hooks = mock(ObjectProvider.class);
 
-        new ZaloAutoScheduler(auto, sender, hooks, registry, new ZaloRestoreFence(true)).tick();
+        new ZaloAutoScheduler(auto, sender, hooks, registry, new ZaloRestoreFence(true), null).tick();
 
         verifyNoInteractions(auto, sender, hooks, registry);
     }

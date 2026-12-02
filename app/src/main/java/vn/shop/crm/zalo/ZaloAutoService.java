@@ -59,6 +59,7 @@ public class ZaloAutoService {
     private final ContactService contacts;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final ZaloInboxFreshness freshness;
     private final ReentrantLock addLock = new ReentrantLock();
     private final org.springframework.beans.factory.ObjectProvider<ZaloFriendTap> taps;
     private final ZaloMessageService messages;
@@ -73,7 +74,9 @@ public class ZaloAutoService {
     public ZaloAutoService(JdbcClient jdbc, ZaloGateway gateway, ZaloSession session, ZaloAutoSettings cfg,
                            InviteService invites, GroupService groups, ContactService contacts, TransactionTemplate tx,
                            Clock clock, org.springframework.beans.factory.ObjectProvider<ZaloFriendTap> taps,
-                           ZaloMessageService messages, TestMode testMode, ZaloGroupSettings groupSettings, ZaloSharedGroupGrants grants, ZaloGroupAddAttempts attempts) {
+                           ZaloMessageService messages, TestMode testMode, ZaloGroupSettings groupSettings, ZaloSharedGroupGrants grants, ZaloGroupAddAttempts attempts,
+                           ZaloInboxFreshness freshness) {
+        this.freshness = freshness;
         this.grants = grants;
         this.attempts = attempts;
         this.groupSettings = groupSettings;
@@ -545,6 +548,9 @@ public class ZaloAutoService {
         ZaloMode mode = cfg.effectiveMode();
         if (!mode.adds()) {
             return Step.NOT_ACTIVE;
+        }
+        if (freshness.stale()) {
+            return Step.UNREACHABLE; // chưa đọc được tin mới của khách (ADR-0003 mục 5.2): hoãn, không thêm ai
         }
         if (!addLock.tryLock()) {
             return Step.NOTHING;
