@@ -47,6 +47,7 @@ class ZaloInboxFreshnessTest extends AbstractPostgresTest {
     @Autowired ZaloMessageService messages;
     @Autowired ZaloAutoService zalo;
     @Autowired ZaloAutoScheduler scheduler;
+    @Autowired ZaloInboxLanes lanes;
     @Autowired ZaloGroupCreationService creation;
     @Autowired ZaloGroupSettings groupSettings;
     @Autowired ZaloInboxService inbox;
@@ -165,16 +166,56 @@ class ZaloInboxFreshnessTest extends AbstractPostgresTest {
     }
 
     @Test
-    void motNhipHenGioKeoTinTruocRoiMoiGui() {
+    void lanDocChayXongThiNhipGuiKeTiepGuiDuoc() {
         chiGiu(1);
         inbox.pull();
         assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.INVITE_SENT);
         seconds(125);
         freshness.forget(); // như vừa khởi động lại
 
+        scheduler.tick(); // nhịp gửi không tự kéo tin
+        assertThat(fake.friendRequests).isEmpty();
+
+        lanes.readAll().forEach(java.util.concurrent.CompletableFuture::join);
         scheduler.tick();
 
         assertThat(fake.friendRequests).hasSize(1);
+    }
+
+    @Test
+    void lenhGuiDangTreoThiTinKhachVanDuocDocVaLuu() throws Exception {
+        chiGiu(1);
+        inbox.pull();
+        assertThat(sender.step()).isEqualTo(ZaloInviteSender.Step.INVITE_SENT);
+        jdbc.sql("UPDATE invitation SET status = 'SENT', sent_at = now(), zalo_target_uid = '60000002' WHERE id = :i")
+                .param("i", inv(2)).update();
+        seconds(125);
+        inbox.pull();
+        var dangGui = new java.util.concurrent.CountDownLatch(1);
+        var thaRa = new java.util.concurrent.CountDownLatch(1);
+        fake.afterFriendRequest = () -> {
+            dangGui.countDown();
+            try {
+                thaRa.await(60, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        var gui = java.util.concurrent.CompletableFuture.supplyAsync(() -> sender.step());
+        try {
+            assertThat(dangGui.await(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            fake.pushInbound("60000002", "tin gia trong luc dang gui");
+
+            java.util.concurrent.CompletableFuture.allOf(lanes.readAll().toArray(java.util.concurrent.CompletableFuture[]::new))
+                    .get(15, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(count("SELECT count(*) FROM zalo_message WHERE direction = 'IN'")).isEqualTo(1);
+            assertThat(gui).isNotDone();
+        } finally {
+            thaRa.countDown();
+            gui.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            fake.afterFriendRequest = () -> {};
+        }
     }
 
     @Test

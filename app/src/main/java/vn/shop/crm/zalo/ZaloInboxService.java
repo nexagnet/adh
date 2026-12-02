@@ -56,14 +56,6 @@ public class ZaloInboxService implements ZaloTickHook {
     private final ZaloInboundStore store;
     /** Phần phân loại bảo hành và khiếu nại; null nghĩa là không có (các bài test dựng tay). */
     private final WarrantyService warranty;
-    /** Thả tim tin không cần đáp; null nghĩa là không có (các bài test dựng tay). */
-    private ZaloReactionSender reactions;
-
-    @Autowired(required = false)
-    void setReactions(ZaloReactionSender reactions) {
-        this.reactions = reactions;
-    }
-
     /** Sổ lịch sử tin nhắn để người thật xem lại; null nghĩa là không có (các bài test dựng tay). */
     private ZaloMessageJournal journal;
 
@@ -148,7 +140,7 @@ public class ZaloInboxService implements ZaloTickHook {
         } catch (RuntimeException e) {
             log.warn("Không dọn được lịch sử tin nhắn cũ: {}", e.getClass().getSimpleName());
         }
-        understand(); // việc KÉO tin đã chạy ở đầu nhịp (bộ hẹn giờ gọi pull)
+        // Nhịp của làn gửi chỉ dọn dữ liệu cũ: kéo và hiểu tin chạy ở hai làn riêng (ZaloInboxLanes).
     }
 
     /**
@@ -159,7 +151,7 @@ public class ZaloInboxService implements ZaloTickHook {
         return reason != null && reason.matches("^(STOP|SESSION_LOST|RESTRICTED|DUPLICATE_CONNECTION|KICKED|RECONNECT_FAILED|LEDGER_CORRUPT|CRASH_LOOP|INTERRUPTED|DUNG_TAY|DANG_XUAT)(:.*)?$");
     }
 
-    /** Kéo rồi hiểu ngay trong một lượt. Trả số tin đã nhận từ cầu nối. Bộ hẹn giờ gọi riêng hai phần. */
+    /** Kéo rồi hiểu ngay trong một lượt. Trả số tin đã nhận từ cầu nối. Khi chạy thật, {@link ZaloInboxLanes} gọi riêng hai phần. */
     public int poll() {
         int taken = pull();
         understand();
@@ -494,8 +486,8 @@ public class ZaloInboxService implements ZaloTickHook {
         }
         ReplyService.Result r = replies.handle(s, v, text, m.at());
         cfg.log(A_INBOX, s.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
-        if (r == ReplyService.Result.REACT && reactions != null) {
-            reactions.react(s.invitationId(), m.seq(), s.uid()); // tin không cần đáp: thả tim vào đúng tin này, không gửi chữ
+        if (r == ReplyService.Result.REACT) {
+            store.requestHeart(s.messageId()); // tin không cần đáp: làn gửi sẽ thả tim vào đúng tin này, không gửi chữ
         }
     }
 

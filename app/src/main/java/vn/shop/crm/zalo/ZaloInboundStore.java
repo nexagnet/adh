@@ -96,6 +96,9 @@ public class ZaloInboundStore {
     /**
      * Tin đến hạn sớm nhất của tài khoản đang làm việc. Mỗi khách xử lý đúng thứ tự đến: còn tin cũ hơn đang chờ (kể cả đang đợi thử lại) thì
      * tin sau chưa được lấy. Chế độ thử: chỉ khách thuộc số thử.
+     *
+     * <p>Làn gửi chạy song song: câu trả lời cho khách đó đang gửi dở thì tin mới CHỜ, nếu không phần trả lời thấy "đang gửi" sẽ bỏ qua tin.
+     * Giới hạn 5 phút để một lần gửi sập giữa chừng không giữ khách mãi.
      */
     Optional<Task> due() {
         String sql = """
@@ -108,6 +111,9 @@ public class ZaloInboundStore {
                   AND NOT EXISTS (SELECT 1 FROM zalo_inbound_task e JOIN zalo_message em ON em.id = e.message_id
                                   WHERE e.state = 'PENDING' AND e.account_id = t.account_id AND em.customer_id = m.customer_id
                                     AND e.message_id < t.message_id)
+                  AND NOT EXISTS (SELECT 1 FROM reply_draft d
+                                  WHERE d.account_id = t.account_id AND d.customer_id = m.customer_id AND d.state = 'SENDING'
+                                    AND d.updated_at > now() - interval '5 minutes')
                 """
                 + " AND " + ZaloAccountContext.sql("t.account_id") + testMode.onlyTestCustomerSql("m.customer_id")
                 + " ORDER BY t.message_id LIMIT 1";
@@ -115,6 +121,33 @@ public class ZaloInboundStore {
                 .query((rs, n) -> new Task(rs.getLong("message_id"), rs.getLong("invitation_id"), RouteKind.valueOf(rs.getString("route")),
                         rs.getInt("attempts"), rs.getLong("bridge_seq"), rs.getString("uid"), rs.getString("body"),
                         rs.getObject("at", OffsetDateTime.class).toInstant()))
+                .optional();
+    }
+
+    /** Một yêu cầu thả tim lấy ra cho làn gửi. {@code uid} là null khi lời mời không còn mã Zalo đó. */
+    record Heart(long invitationId, long seq, String uid, String invitationStatus) {
+    }
+
+    /** Làn hiểu để lại yêu cầu thả tim vào đúng tin này (ADR-0003 mục 6). */
+    void requestHeart(long messageId) {
+        jdbc.sql("UPDATE zalo_inbound_task SET heart = 'WAITING', updated_at = now() WHERE message_id = :m AND heart IS NULL")
+                .param("m", messageId).update();
+    }
+
+    /** Lấy MỘT yêu cầu thả tim cũ nhất của tài khoản đang làm việc, đánh dấu đã làm TRƯỚC khi gọi Zalo: không bao giờ làm lại. */
+    Optional<Heart> takeHeart() {
+        String sql = """
+                UPDATE zalo_inbound_task t SET heart = 'TRIED', updated_at = now()
+                FROM zalo_message m, invitation i
+                WHERE m.id = t.message_id AND i.id = t.invitation_id AND t.heart = 'WAITING'
+                  AND t.message_id = (SELECT min(message_id) FROM zalo_inbound_task WHERE heart = 'WAITING' AND """
+                + " " + ZaloAccountContext.sql() + """
+                )
+                RETURNING t.invitation_id, m.bridge_seq,
+                          CASE WHEN t.uid_column = 'TARGET' THEN i.zalo_target_uid ELSE i.zalo_uid END AS uid, i.status
+                """;
+        return jdbc.sql(sql)
+                .query((rs, n) -> new Heart(rs.getLong("invitation_id"), rs.getLong("bridge_seq"), rs.getString("uid"), rs.getString("status")))
                 .optional();
     }
 

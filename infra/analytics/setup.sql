@@ -592,6 +592,7 @@ INSERT INTO analytics_cls (tbl, col, kind) VALUES
     ('zalo_inbound_task', 'next_attempt_at', 'A'),
     ('zalo_inbound_task', 'created_at', 'A'),
     ('zalo_inbound_task', 'updated_at', 'A'),
+    ('zalo_inbound_task', 'heart', 'A'),
     ('zalo_message', 'id', 'A'),
     ('zalo_message', 'account_id', 'A'),
     ('zalo_message', 'customer_id', 'A'),
