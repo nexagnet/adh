@@ -19,8 +19,14 @@ import vn.shop.crm.inbox.RefusalReviewService;
 import vn.shop.crm.invite.InviteService;
 import vn.shop.crm.shipping.Carrier;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -54,6 +60,8 @@ class RefusalDetectionTest extends AbstractPostgresTest {
     @Autowired AiUsage usage;
     @Autowired FakeZaloGateway fake;
     @Autowired vn.shop.crm.customers.CustomerService customers;
+    @Autowired ZaloMessageJournal journal;
+    @Autowired ZaloAutoScheduler scheduler;
 
     final AtomicReference<String> aiAnswer = new AtomicReference<>();
     final List<String> aiPrompts = new ArrayList<>();
@@ -240,6 +248,33 @@ class RefusalDetectionTest extends AbstractPostgresTest {
                     .as("khách " + n).isTrue();
         }
         assertThat(jdbc.sql("SELECT inbound_at IS NOT NULL FROM invitation WHERE id = :id").param("id", inv(4)).query(Boolean.class).single()).isFalse();
+    }
+
+    /** ADR-0003 bước 1: đo thời gian từ lúc cầu nối nhận tới lúc lưu, một lần cho mỗi tin, không lộ nội dung, mã Zalo hay số điện thoại. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void doTreTuCauNoiToiLucLuuGhiMotLanVaKhongLoDuLieu(CapturedOutput output) {
+        svc.setJournal(journal);
+        svc.setClock(Clock.fixed(Instant.parse("2026-11-22T03:00:01.234Z"), ZoneOffset.UTC)); // tin giả đến lúc 03:00:00
+        fake.pushInbound(uid(1), "Cho mình hỏi áo size nào");
+        assertThat(svc.poll()).isEqualTo(1);
+        settings.set(ZaloInboxService.CURSOR, "0", "system"); // đọc lại đúng tin đó: sổ không ghi lần hai, không đo lần hai
+        assertThat(svc.poll()).isEqualTo(1);
+        List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_TRE_LUU")).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0)).endsWith("DO_TRE_LUU account=1 ms=1234");
+        assertThat(output.getAll()).doesNotContain("áo size").doesNotContain(uid(1)).doesNotContain("+84900000001");
+    }
+
+    /** Mỗi nhịp của một tài khoản ghi một dòng thời gian từng phần. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void moiNhipGhiThoiGianTungPhan(CapturedOutput output) {
+        scheduler.tick();
+        List<String> lines = output.getAll().lines().filter(l -> l.contains("DO_NHIP")).toList();
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0)).containsPattern("DO_NHIP account=1 tong_ms=\\d+ nghe_them_nhom_ms=\\d+ tu_gui_ms=\\d+")
+                .containsPattern(" ZaloInboxService_ms=\\d+");
     }
 
     @Test

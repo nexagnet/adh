@@ -16,6 +16,8 @@ import vn.shop.crm.inbox.WarrantyService;
 import vn.shop.crm.inbox.RefusalReviewService.Reason;
 import vn.shop.crm.inbox.RefusalReviewService.Target;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,10 +69,22 @@ public class ZaloInboxService implements ZaloTickHook {
         this.journal = journal;
     }
 
-    /** Ghi tin khách nhắn vào lịch sử (nội dung nguyên văn, chỉ khách đang có trong Adh); lỗi ghi sổ không làm hỏng việc nhận tin. */
+    /** Giờ dùng để đo độ trễ; bài test thay bằng đồng hồ cố định. */
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    /**
+     * Ghi tin khách nhắn vào lịch sử (nội dung nguyên văn, chỉ khách đang có trong Adh); lỗi ghi sổ không làm hỏng việc nhận tin.
+     * Lần ghi đầu của một tin thì đo thời gian từ lúc cầu nối nhận ({@code at}) tới lúc lưu (ADR-0003 mục 7). Dòng đo chỉ có số tài khoản
+     * nội bộ và mili giây; số âm nghĩa là đồng hồ hai máy lệch nhau.
+     */
     private void remember(long customerId, ZaloInboxReader.Inbound m) {
-        if (journal != null) {
-            journal.in(customerId, m.text(), m.at(), m.seq());
+        if (journal != null && journal.in(customerId, m.text(), m.at(), m.seq())) {
+            log.info("DO_TRE_LUU account={} ms={}", ZaloAccountContext.current(), Duration.between(m.at(), clock.instant()).toMillis());
         }
     }
 
