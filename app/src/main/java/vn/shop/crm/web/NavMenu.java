@@ -72,6 +72,9 @@ public class NavMenu {
         if (path.matches("/customers/\\d+")) {
             return "/customers";
         }
+        if (path.matches("/orders/\\d+")) {
+            return "/orders";
+        }
         if (path.startsWith("/advisor/")) {
             return "/advisor";
         }
@@ -106,7 +109,8 @@ public class NavMenu {
                         item("Tổng quan", "/", "/", 0, key),
                         item("Việc cần người thật xử lý", "/handoffs", "/handoffs", handoffOpen, key),
                         item("Khách hàng", "/customers", "/customers", 0, key),
-                        item("Nhập đơn", "/imports", "/imports", 0, key))),
+                        item("Nhập đơn", "/imports", "/imports", 0, key),
+                        item("Đơn bán", "/orders", "/orders", 0, key))),
                 new Group("Chiến dịch", List.of(
                         item("Danh sách mời", "/contacts", "/contacts", 0, key),
                         item("Chiến dịch mời", "/campaigns", "/campaigns", proposals.open().size(), key),

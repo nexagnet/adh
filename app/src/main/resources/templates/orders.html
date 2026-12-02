@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Đơn bán')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Đơn bán</h1>
+            <p class="hint">Lập đơn nhanh rồi kiểm trước khi gửi J&amp;T. Chỉ thu hộ tiền hàng (COD).</p>
+        </div>
+        <div class="actions"><a class="btn" href="#tao-don">Tạo đơn nhanh</a></div>
+    </header>
+
+    <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã lưu.</div>
+    <div class="notice bad" th:if="${flashError}" th:text="${flashError}">Lỗi.</div>
+
+    <nav class="tabs" aria-label="Lọc đơn theo trạng thái">
+        <a th:href="@{/orders}" th:classappend="${filter == null} ? 'active'">Tất cả</a>
+        <a th:each="s : ${statuses}" th:href="@{/orders(status=${s.name()})}" th:classappend="${filter == s} ? 'active'"
+           th:text="${s.label()}">Đơn nháp</a>
+    </nav>
+
+    <div class="table-wrap" th:if="${!orders.isEmpty()}">
+        <table>
+            <tr><th>Đơn</th><th>Người nhận</th><th>Hàng</th><th>Thu hộ</th><th>Trạng thái</th></tr>
+            <tr th:each="o : ${orders}">
+                <td><a th:href="@{/orders/{id}(id=${o.id})}" th:text="'Đơn ' + ${o.id}">Đơn 1</a>
+                    <span class="sub-line" th:if="${o.autoCreated}">Trợ lý AI tạo</span></td>
+                <td><span th:text="${o.receiverName}">Tên</span><span class="sub-line" th:text="${o.phoneText()}">0912 345 678</span></td>
+                <td th:text="${o.itemsText()}">1 × Áo</td>
+                <td th:text="${o.codText()} + ' đ'">250.000 đ</td>
+                <td><span class="badge" th:classappend="${o.status.name() == 'DA_TAO'} ? 'ok' : (${o.status.name() == 'CHUA_RO' or o.status.name() == 'LOI'} ? 'warn' : '')"
+                          th:text="${o.status.label()}">Đơn nháp</span>
+                    <span class="sub-line warn-text" th:if="${o.reviewReason != null}" th:text="${o.reviewReason}">cần xem</span></td>
+            </tr>
+        </table>
+    </div>
+    <p class="muted" th:if="${orders.isEmpty()}">Chưa có đơn nào.</p>
+
+    <form id="tao-don" class="panel stack" th:action="@{/orders}" method="post">
+        <h2>Tạo đơn nhanh</h2>
+        <p class="notice info" th:if="${products.isEmpty()}">Chưa có mặt hàng nào còn bán. Thêm ở <a th:href="@{/products}">Bảng giá</a>.</p>
+        <div class="formrow">
+            <label class="field">Số điện thoại <input type="tel" name="phone" required maxlength="20" inputmode="tel"></label>
+            <label class="field grow">Tên người nhận <input type="text" name="name" maxlength="40" placeholder="Để trống nếu khách cũ"></label>
+        </div>
+        <label class="field">Địa chỉ (số nhà hoặc thôn, xã phường, tỉnh)
+            <input type="text" name="address" maxlength="250" placeholder="Để trống nếu giao về địa chỉ lần trước"></label>
+        <label class="field" th:each="p : ${products}">
+            <span th:text="${p.label()} + ' · ' + ${p.priceText()} + ' đ · số lượng'">Áo · 250.000 đ · số lượng</span>
+            <input type="number" min="0" max="99" class="w-90" th:name="'qty_' + ${p.id}" placeholder="0">
+        </label>
+        <label class="field">Ghi chú cho J&amp;T <input type="text" name="note" maxlength="200"></label>
+        <div class="actions"><button type="submit" class="btn">Lưu đơn nháp</button></div>
+    </form>
+</main>
+</body>
+</html>

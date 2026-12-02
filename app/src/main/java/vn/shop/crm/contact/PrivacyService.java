@@ -193,11 +193,24 @@ public class PrivacyService {
                                 : rs.getObject("created_on", java.time.LocalDateTime.class).format(DATE),
                         nz(rs.getString("receiver_name")), nz(rs.getString("receiver_address"))))
                 .list();
+        // đơn bán do shop lập cũng là dữ liệu của khách
+        List<List<String>> all = new java.util.ArrayList<>(rows);
+        all.addAll(jdbc.sql("""
+                        SELECT jt_ref, bill_code, status, created_at, receiver_name, address_line
+                        FROM sales_order WHERE receiver_phone = :phone OR customer_id = :id ORDER BY id""")
+                .param("phone", phone).param("id", customerId)
+                .query((rs, i) -> List.of(
+                        PhoneNormalizer.toDisplay(phone), nz(customer[1]), nz(customer[2]), customer[3], customer[4],
+                        basis, note, "ĐƠN BÁN", nz(rs.getString("bill_code")), nz(rs.getString("jt_ref")),
+                        rs.getString("status"),
+                        rs.getObject("created_at", java.time.OffsetDateTime.class).format(DATE),
+                        nz(rs.getString("receiver_name")), nz(rs.getString("address_line"))))
+                .list());
         complete(customerId, phone, Kind.EXPORT, receivedOn, null);
         contacts.event(customerId, phone, "EXPORTED", "Xuất dữ liệu khách");
         return CsvOut.write(List.of("so_dien_thoai", "ten", "dia_chi", "phan_loai", "so_lan_mua_thanh_cong",
                 "co_so_lien_he", "ghi_chu", "hang", "ma_van_don", "ma_don_hang", "trang_thai", "ngay_tao",
-                "ten_nguoi_nhan_tren_van_don", "dia_chi_tren_van_don"), rows);
+                "ten_nguoi_nhan_tren_van_don", "dia_chi_tren_van_don"), all);
     }
 
     // ---------- ngừng liên hệ / xóa ----------
@@ -226,6 +239,9 @@ public class PrivacyService {
                             (SELECT tracking_no FROM shipment WHERE receiver_phone = :phone AND carrier = 'JT_EXPRESS')""")
                 .param("phone", phone).update();
         jdbc.sql("DELETE FROM shipment WHERE receiver_phone = :phone").param("phone", phone).update();
+        // đơn bán của số này (kể cả đơn lập tay chưa gắn khách) có tên, số, địa chỉ và câu khách nói
+        jdbc.sql("DELETE FROM sales_order WHERE receiver_phone = :phone OR customer_id = :id")
+                .param("phone", phone).param("id", customerId).update();
         jdbc.sql("DELETE FROM customer WHERE id = :id").param("id", customerId).update();
 
         contacts.event(customerId, phone, "ERASED", "Đã xóa khách và toàn bộ vận đơn của khách");
