@@ -41,7 +41,7 @@ Thứ tự gộp: PR-1 → PR-2 → PR-3 → PR-4 → PR-5 → PR-6 → đo lạ
 | 4 | Nhiều hàng chờ gửi chỉ xét 25 dòng đầu (`SCAN = 25`) | Chốt phải nằm trong câu truy vấn, nếu không khách bị chốt đứng đầu sẽ làm nghẽn người sau |
 | 5 | Đọc tin chạy **sau** các lệnh gửi trong cùng một vòng | Khi còn một luồng, phải đưa bước kéo tin lên đầu vòng, nếu không chốt 60 giây sẽ hoãn nhầm |
 | 6 | Quay lại ảnh cũ sau PR-3: con trỏ đã tăng, mã cũ không đọc bảng trạng thái | Tin đang chờ bị bỏ sót. Xem quy trình quay lui ở mục 8 |
-| 7 | PR #253 giữ V76, PR #254 giữ V77. Flyway mặc định không cho chạy lùi số | Gộp cái nào trước thì lấy số trước, cái sau đổi số **trước khi** gộp |
+| 7 | PR #253 từng giữ V76, PR #254 giữ V77. Flyway mặc định không cho chạy lùi số | Đã xử lý 02/12/2026: ba làn gộp trước nên giữ V76, V77; #253 đổi sang V78, #254 đổi sang V79. Gộp #253 trước #254 |
 | 8 | Lời mời kết bạn đã lọc `inbound_at IS NULL`. PR-5 làm `inbound_at` được ghi cả khi AI tắt | Khi AI tắt, khách đã nhắn sẽ **không bao giờ** được gửi lời mời kết bạn (hiện nay vẫn gửi). Chốt tạm thời chỉ còn ý nghĩa cho nhận kết bạn và thêm nhóm |
 | 9 | Mục tiêu 5 giây chỉ đo đến lúc **lưu**. Câu trả lời còn chờ AI, vòng gửi 30 giây và khoảng nghỉ trả lời 30 giây | Ba làn chưa làm khách được trả lời nhanh hơn nhiều. Trước bước chốt đơn cần đo thêm độ trễ trả lời |
 | 10 | Cầu nối đóng dấu giờ lúc **nó nhận** tin (`events.mjs`, `InboxBuffer.push`) | PR-1 đo được ngay không cần sửa cầu nối, nhưng không đo được đoạn từ lúc khách bấm gửi |
