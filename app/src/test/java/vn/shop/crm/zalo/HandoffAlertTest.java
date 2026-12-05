@@ -74,6 +74,12 @@ class HandoffAlertTest extends AbstractPostgresTest {
     }
 
     @Test
+    void chuaDatKenhThiBaoLaTat() {
+        assertThat(alert.on()).isTrue();
+        assertThat(new HandoffAlert(jdbc, settings, inbound, () -> null, clock).on()).isFalse();
+    }
+
+    @Test
     void khongCoViecThiKhongBao() {
         alert.tick();
         assertThat(sent).isEmpty();

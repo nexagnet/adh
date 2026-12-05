@@ -60,6 +60,11 @@ public class HandoffAlert {
         this.clock = clock;
     }
 
+    /** Đã đặt kênh nhận báo chưa, để trang "Việc cần người thật" nói đúng. */
+    public boolean on() {
+        return notifier.get() != null;
+    }
+
     @Scheduled(initialDelayString = "${app.alert.handoff-initial-delay-millis:60000}",
             fixedDelayString = "${app.alert.handoff-check-millis:60000}")
     public void tick() {

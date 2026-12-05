@@ -19,7 +19,8 @@
     </header>
 
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã nhận.</div>
-    <p class="notice info">Việc chỉ hiện ở trang này và trên Tổng quan. Hệ thống chưa gửi thông báo Zalo cho người xử lý.</p>
+    <p class="notice info" th:unless="${handoffAlertOn}">Việc chỉ hiện ở trang này và trên Tổng quan. Hệ thống chưa gửi thông báo Zalo cho người xử lý.</p>
+    <p class="notice info" th:if="${handoffAlertOn}">Có việc mới từ tin nhắn riêng thì hệ thống báo ra ứng dụng thông báo, từ 07:00 đến 22:00, chỉ ghi số việc. Việc từ nhóm Zalo không được báo.</p>
 
     <nav class="chips" aria-label="Đi nhanh tới nhóm việc"
          th:if="${!stuckInbound.isEmpty() or !heldRefusals.isEmpty() or !warrantyCases.isEmpty() or !replyHandoffs.isEmpty() or !comebackTasks.isEmpty() or !comebackLifted.isEmpty() or !autoRefusals.isEmpty()}">
