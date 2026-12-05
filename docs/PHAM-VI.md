@@ -46,7 +46,7 @@ Coi là xong khi:
 1. Mọi tin của khách đã được mời, kể cả ảnh hay nhãn dán, đều được trả lời, chuyển người thật hoặc ghi là không cần đáp.
 2. Có việc cần người thật thì mẹ nhận được báo trong 5 phút.
 3. 95% tin được lưu trong 5 giây, đo ít nhất 3 ngày.
-4. Một cầu nối hỏng không làm tài khoản kia đứng.
+4. Một cầu nối hỏng không làm tài khoản kia đứng (**đã đạt**: kiểm lại ngày 05/12, có test `offlineSecondBridgeDoesNotBlockNewCustomerOnFirstBridge`).
 5. Đã phục hồi thử thành công từ bản sao lưu nằm ngoài máy chủ.
 6. Tài liệu khớp với mã.
 
@@ -56,13 +56,13 @@ Coi là xong khi:
 | 1 | Biết thực trạng: quyền thêm khách vào nhóm dùng chung (ghi chú 28/11: hết hạn khoảng 21:29 ngày 04/12), dòng `đếm tin đến:` ở hai cầu nối (PR #264), độ trễ lưu tin (`ROADMAP-KIEN-TRUC-MUC-TIEU.md`, PR-1), công tắc đang bật | Cần đọc trên máy chủ |
 | 2a | Khách gửi ảnh, nhãn dán, ghi âm: tạo việc cho mẹ, không tải tệp về (nay cầu nối bỏ qua, chỉ đếm) | **Duyệt riêng:** `no-send.test.mjs` đang khóa bộ lọc này |
 | 2b | Báo cho mẹ khi có việc cần người thật, không kèm dữ liệu khách (theo mẫu `WebhookHealthNotifier`) | Mẹ cài ứng dụng nhận báo |
-| 3 | Một cầu nối không hỏi được thì tài khoản kia vẫn gửi; Zalo cảnh báo vẫn dừng như cũ | **Duyệt riêng:** đổi hành vi (ADR-0003 mục 11) |
+| 3 | **Bỏ, không cần làm.** Kế hoạch ghi nhầm: cầu nối không liên lạc được trả trạng thái `UNREACHABLE` và tài khoản kia vẫn gửi. Zalo cảnh báo vẫn dừng cả hai như cũ (luật an toàn D23) | Không |
 | 4 | Ca đánh dấu đã kết bạn bằng tay mà thiếu mã Zalo; ba điểm nhóm dùng chung trong `DIEM-REVIEW-CON-MO.md`; xác minh mẹ là phó nhóm và việc tự thêm ở cả hai tài khoản | Thao tác trên trang `/zalo` |
 | 2c | Trợ lý AI không chen vào khi mẹ đã trả lời | **Duyệt riêng:** phải đọc tin do chính tài khoản phụ gửi; thiết kế trước |
 | 5 | Sao lưu ra ngoài máy chủ, phục hồi thử, ghi cấu hình thật của máy vào `RUNBOOK.md` | Chủ dự án chọn nơi lưu và tự đặt khóa |
 | 6 | Thử AI với câu tiếng Việt giả, xem giao diện trên điện thoại, cập nhật tài liệu, hướng dẫn PDF có ảnh | Chủ dự án xem và xác nhận |
 
-Thứ tự: 0, 1, 2a, 2b, 3, 4, 2c, 5, 6; đợt 5 làm song song được. Mỗi việc một PR nhỏ có test, gộp sau 22:00, không nới hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
+Thứ tự: 0, 1, 2a, 2b, 4, 2c, 5, 6; đợt 5 làm song song được. Ngày 05/12 chủ dự án dặn "tự làm đến hết phạm vi repo", nên các mục "duyệt riêng" không phải hỏi lại; PR đụng `infra/`, `.github/` hay `CLAUDE.md` vẫn gộp tay. Mỗi việc một PR nhỏ có test, gộp sau 22:00, không nới hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
 
 Giả định của đợt 2: mẹ trả lời khách bằng điện thoại đăng nhập tài khoản phụ và nhận báo qua một ứng dụng thông báo miễn phí. Khác thì sửa đợt này trước khi làm.
 
