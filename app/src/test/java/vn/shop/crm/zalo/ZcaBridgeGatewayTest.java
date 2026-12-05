@@ -26,6 +26,7 @@ class ZcaBridgeGatewayTest {
     final List<String> bodies = new ArrayList<>();
     final AtomicReference<String> reply = new AtomicReference<>("{}");
     volatile int httpStatus = 200;
+    volatile int postStatus = 0; // khác 0: mã trả riêng cho yêu cầu POST
     volatile long delayMillis = 0;
 
     @BeforeEach
@@ -43,7 +44,7 @@ class ZcaBridgeGatewayTest {
             }
             byte[] out = reply.get().getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
-            ex.sendResponseHeaders(httpStatus, out.length);
+            ex.sendResponseHeaders(postStatus != 0 && "POST".equals(ex.getRequestMethod()) ? postStatus : httpStatus, out.length);
             ex.getResponseBody().write(out);
             ex.close();
         });
@@ -71,6 +72,23 @@ class ZcaBridgeGatewayTest {
         assertThat(gateway.friendsAmong(List.of("abc")).code()).isEqualTo("BAD_INPUT");
         assertThat(gateway.friendsAmong(List.of()).code()).isEqualTo("BAD_INPUT");
         assertThat(requests).hasSize(calls);
+    }
+
+    @Test
+    void cauNoiTuChoiTruocKhiGoiZaloThiYeuCauThamGiaNhomLaChuaPhat() {
+        String tag = "000000000002";
+        var guarded = new ZcaBridgeGateway("http://127.0.0.1:" + server.getAddress().getPort(), "khoa-chung",
+                () -> tag, true, () -> null, () -> false);
+        reply.set("{\"accountTag\":\"000000000002\",\"error\":\"account_unverified\"}");
+        for (int refused : new int[]{401, 404, 409}) {
+            postStatus = refused;
+            var r = guarded.joinGroupViaLink("123", "https://zalo.me/g/abc", tag);
+            assertThat(r.outcome()).isEqualTo(ZaloSession.JoinGroupOutcome.NOT_DISPATCHED);
+            assertThat(r.code()).isEqualTo("BRIDGE_REFUSED");
+        }
+        postStatus = 500; // có thể đã gọi Zalo: vẫn là chưa rõ
+        assertThat(guarded.joinGroupViaLink("123", "https://zalo.me/g/abc", tag).outcome())
+                .isEqualTo(ZaloSession.JoinGroupOutcome.UNKNOWN);
     }
 
     @Test
