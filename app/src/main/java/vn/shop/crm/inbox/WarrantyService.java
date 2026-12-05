@@ -94,6 +94,24 @@ public class WarrantyService {
 
     // ---------- nhận một tin đến ----------
 
+    /** Ghi thêm một dòng vào việc bảo hành ĐANG MỞ của người này. false khi phần bảo hành tắt hoặc không có việc mở. */
+    public boolean append(ReplyService.Subject s, String text, Instant at) {
+        if (!enabled()) {
+            return false;
+        }
+        Optional<Open> open = open(s.uid());
+        if (open.isEmpty()) {
+            return false;
+        }
+        jdbc.sql("""
+                        UPDATE warranty_case SET inbound_text = :t, message_count = message_count + 1, inbound_at = :at, updated_at = now(),
+                               last_message_id = coalesce(:m, last_message_id)
+                        WHERE id = :id AND state = 'OPEN'""")
+                .param("t", tail(join(open.get().inbound, text))).param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+                .param("m", s.messageId(), java.sql.Types.BIGINT).param("id", open.get().id).update();
+        return true;
+    }
+
     /**
      * Xử lý một tin riêng của khách đã được gắn nhãn. Trả true nếu phần bảo hành đã nhận tin này (tạo việc mới hoặc ghi tiếp vào việc đang mở), khi đó
      * bên gọi KHÔNG làm thêm gì với tin (không nhờ AI trả lời chen vào). Trả false (không làm gì) khi công tắc tắt, hoặc tin không phải phàn nàn và khách
@@ -110,16 +128,8 @@ public class WarrantyService {
         if (ok && v.label() == Label.TU_CHOI) {
             return false;
         }
-        Optional<Open> open = open(s.uid());
-        if (open.isPresent()) {
-            // đã có việc đang mở: ghi thêm chữ khách, không gọi AI nữa
-            jdbc.sql("""
-                            UPDATE warranty_case SET inbound_text = :t, message_count = message_count + 1, inbound_at = :at, updated_at = now(),
-                                   last_message_id = coalesce(:m, last_message_id)
-                            WHERE id = :id AND state = 'OPEN'""")
-                    .param("t", tail(join(open.get().inbound, text))).param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
-                    .param("m", s.messageId(), java.sql.Types.BIGINT).param("id", open.get().id).update();
-            return true;
+        if (append(s, text, at)) {
+            return true; // đã có việc đang mở: ghi thêm chữ khách, không gọi AI nữa
         }
         if (!ok || v.label() != Label.KHIEU_NAI) {
             return false;

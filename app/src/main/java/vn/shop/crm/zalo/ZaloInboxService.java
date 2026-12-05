@@ -414,6 +414,10 @@ public class ZaloInboxService implements ZaloTickHook {
         if (t.attempts() > 0 && t.route() == ZaloInboundStore.RouteKind.COMEBACK && !(route instanceof Route.Comeback)) {
             return; // chạy lại sau khi cờ đã được gỡ: không trả lời thêm cho đúng tin này
         }
+        if (ZaloInboxReader.Media.isPlaceholder(m.text())) {
+            handleMedia(route, m, t.messageId());
+            return;
+        }
         switch (route) {
             case Route.Active a -> handleActive(a.target(), m, t.messageId());
             case Route.Comeback c -> handleComeback(c.candidate(), m);
@@ -421,6 +425,36 @@ public class ZaloInboxService implements ZaloTickHook {
             case Route.KeepOnly k -> notACustomer();
             case Route.Unknown u -> notACustomer();
         }
+    }
+
+    /**
+     * Khách gửi thứ không phải chữ: không gọi AI, không coi là từ chối, chuyển người thật. Khách từng từ chối thì chỉ ghi nhật ký:
+     * không đoán được ý, giữ nguyên cờ "không nhắn nữa".
+     */
+    private void handleMedia(Route route, ZaloInboxReader.Inbound m, long messageId) {
+        switch (route) {
+            case Route.Active a -> {
+                reviews.noteInbound(a.target().invitationId());
+                passMedia(new ReplyService.Subject(a.target().customerId(), a.target().invitationId(), m.uid(), messageId), m);
+            }
+            case Route.Joined j -> passMedia(j.subject().forMessage(messageId), m);
+            case Route.Comeback c -> cfg.log(A_INBOX, c.candidate().invitationId(), null, "QUAY_LAI_KHONG_PHAI_CHU", null, "system");
+            case Route.KeepOnly k -> notACustomer();
+            case Route.Unknown u -> notACustomer();
+        }
+    }
+
+    private void passMedia(ReplyService.Subject s, ZaloInboxReader.Inbound m) {
+        if (store.alreadyApplied(s.customerId(), s.messageId())) {
+            return;
+        }
+        // Khách đang có việc bảo hành mở: ảnh thường là ảnh hàng lỗi, ghi vào đúng việc đó.
+        if (warranty != null && warranty.append(s, m.text(), m.at())) {
+            cfg.log(A_INBOX, s.invitationId(), null, "BAO_HANH_NHAN_VIEC", null, "system");
+            return;
+        }
+        ReplyService.Result r = replies.handoffUnread(s, m.text(), m.at());
+        cfg.log(A_INBOX, s.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
     }
 
     private void notACustomer() {

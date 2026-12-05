@@ -622,6 +622,18 @@ class ZcaBridgeGatewayTest {
     }
 
     @Test
+    void tinKhongPhaiChuThanhDongCoDinhVaLoaiLaBiBo() {
+        reply.set("""
+                {"enabled":true,"messages":[
+                 {"seq":1,"uid":"7001","text":"","media":"ANH","at":"2026-11-22T03:00:01Z"},
+                 {"seq":2,"uid":"7001","text":"chữ cầu nối gửi kèm bị bỏ","media":"NHAN_DAN","at":"2026-11-22T03:00:02Z"},
+                 {"seq":3,"uid":"7001","text":"","media":"LA_HOAC","at":"2026-11-22T03:00:03Z"}]}""");
+        var got = gateway.inbound(0).messages();
+        assertThat(got).extracting(ZaloInboxReader.Inbound::text).containsExactly("[Khách gửi ảnh]", "[Khách gửi nhãn dán]");
+        assertThat(got).allMatch(m -> ZaloInboxReader.Media.isPlaceholder(m.text()));
+    }
+
+    @Test
     void tinRiengTatHoacLoiThiRong() {
         // tắt hay lỗi đều KHÔNG được coi là "không có tin mới": ok=false (ADR-0003 mục 5.2)
         reply.set("{\"enabled\":false,\"messages\":[{\"seq\":1,\"uid\":\"7001\",\"text\":\"x\"}]}");

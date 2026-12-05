@@ -102,7 +102,8 @@ public class ReplyService {
         QUA_HAN("Quá 23 giờ chưa gửi được nên không trả lời tự động được nữa"),
         GUI_LOI("Gửi tin trả lời không được"),
         /** Tin có thể đã tới khách (sập hoặc hết giờ giữa chừng): không gửi lại, người thật xem Zalo trước khi trả lời. */
-        GUI_CHUA_RO("Chưa rõ tin trả lời đã tới khách chưa");
+        GUI_CHUA_RO("Chưa rõ tin trả lời đã tới khách chưa"),
+        KHACH_GUI_TEP("Khách gửi ảnh, nhãn dán hoặc thứ không phải chữ");
 
         private final String label;
 
@@ -262,9 +263,7 @@ public class ReplyService {
             }
             if ("HANDOFF".equals(o.state)) {
                 // Người thật đã được báo: ghi thêm tin mới vào việc đó, không nhờ AI trả lời chen vào.
-                jdbc.sql("UPDATE reply_draft SET inbound_text = :t, last_message_id = coalesce(:m, last_message_id), updated_at = now() WHERE id = :id")
-                        .param("t", tail(join(o.inbound, text))).param("m", s.messageId(), java.sql.Types.BIGINT).param("id", o.id).update();
-                return Result.HANDOFF;
+                return addToHandoff(o, s, text);
             }
             // Tin chỉ là lời cảm ơn/biểu tượng: không đụng tới nháp hay hàng chờ đang có, chỉ thả tim.
             if (reactActive() && v.outcome() == RefusalClassifier.Outcome.OK && (v.label() == Label.CAU_HOI || v.label() == Label.KHAC)) {
@@ -274,7 +273,7 @@ public class ReplyService {
                 }
             }
             // nháp hoặc hàng chờ chưa gửi: thay bằng việc mới, gộp chữ khách để không mất ý
-            jdbc.sql("UPDATE reply_draft SET state = 'SUPERSEDED', reply_text = NULL, updated_at = now() WHERE id = :id").param("id", o.id).update();
+            supersede(o);
             text = tail(join(o.inbound, text));
         }
         try {
@@ -283,6 +282,47 @@ public class ReplyService {
             log.warn("Trùng việc trả lời cho một khách: bỏ qua");
             return Result.NONE;
         }
+    }
+
+    /**
+     * Khách gửi thứ hệ thống không đọc được (ảnh, nhãn dán, ghi âm...): chuyển người thật, không gọi AI. Nháp hay câu đang chờ gửi
+     * cho tin trước được gộp vào cùng việc để người thật trả lời một lần, không để câu máy chen ngang.
+     *
+     * @param line dòng cố định mô tả loại tin
+     */
+    public Result handoffUnread(Subject s, String line, Instant at) {
+        if (mode() == Mode.OFF) {
+            return Result.NONE;
+        }
+        String text = line;
+        Optional<Open> open = open(s.uid());
+        if (open.isPresent()) {
+            Open o = open.get();
+            if ("SENDING".equals(o.state)) {
+                return Result.NONE;
+            }
+            if ("HANDOFF".equals(o.state)) {
+                return addToHandoff(o, s, line);
+            }
+            supersede(o);
+            text = tail(join(o.inbound, line));
+        }
+        try {
+            return handoff(s, Reason.KHACH_GUI_TEP, null, null, text, at);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Trùng việc trả lời cho một khách: bỏ qua");
+            return Result.NONE;
+        }
+    }
+
+    private Result addToHandoff(Open o, Subject s, String text) {
+        jdbc.sql("UPDATE reply_draft SET inbound_text = :t, last_message_id = coalesce(:m, last_message_id), updated_at = now() WHERE id = :id")
+                .param("t", tail(join(o.inbound, text))).param("m", s.messageId(), java.sql.Types.BIGINT).param("id", o.id).update();
+        return Result.HANDOFF;
+    }
+
+    private void supersede(Open o) {
+        jdbc.sql("UPDATE reply_draft SET state = 'SUPERSEDED', reply_text = NULL, updated_at = now() WHERE id = :id").param("id", o.id).update();
     }
 
     /**

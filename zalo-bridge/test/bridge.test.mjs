@@ -1144,6 +1144,31 @@ test('đếm tin đến: chỉ con số theo loại, không mã Zalo, không n�
   c.cleanup();
 });
 
+test('tin không phải chữ: chỉ giữ loại của người đã được mời, không nội dung; người lạ, loại lạ bỏ', async () => {
+  const c = setup({ env: { BRIDGE_INBOX_ENABLED: 'true' } });
+  await c.bridge.start();
+  await loginAndListen(c);
+  assert.equal((await c.bridge.sendMessage({ kind: 'INVITE', uid: '777', text: 'Chào anh' })).outcome, 'OK');
+  c.adapter.emitMedia('777', 'ANH');
+  c.adapter.emitMedia('555', 'NHAN_DAN'); // người lạ
+  c.adapter.emitMedia('777', null); // loại không nằm trong danh sách
+  c.adapter.emitMedia('777', 'toString');
+  c.adapter.emitMedia('abc', 'ANH');
+  const got = c.bridge.inboxMessages(0);
+  assert.equal(got.length, 1);
+  assert.deepEqual({ uid: got[0].uid, text: got[0].text, media: got[0].media }, { uid: '777', text: '', media: 'ANH' });
+  assert.equal(c.bridge.rxReport(), 'đếm tin đến: nhan=0 chua_moi=0 nhom=0 khong_chu=4 sai_dang=1 phien_cu=0 loi=0 tin_hieu=0');
+  c.cleanup();
+});
+
+test('tin không phải chữ: tắt đọc tin riêng thì không đăng ký nghe', async () => {
+  const c = setup();
+  await c.bridge.start();
+  await loginAndListen(c);
+  assert.equal(c.adapter.handlers.onNonText, undefined);
+  c.cleanup();
+});
+
 test('tin riêng: cắt 500 ký tự, xác nhận (after) thì bỏ tin cũ, quá hạn thì tự bỏ', async () => {
   const c = setup({ env: { BRIDGE_INBOX_ENABLED: '1' } });
   await c.bridge.start();

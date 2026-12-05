@@ -129,7 +129,8 @@ public class ZcaBridgeGateway implements ZaloLink {
             List<Inbound> out = new ArrayList<>();
             for (JsonNode e : n.path("messages")) {
                 String uid = e.path("uid").asString("");
-                String text = e.path("text").asString("");
+                String media = e.path("media").asString("");
+                String text = media.isEmpty() ? e.path("text").asString("") : ZaloInboxReader.Media.textFor(media);
                 long seq = e.path("seq").asLong(-1);
                 if (seq < 0 || !ZALO_ID.matcher(uid).matches() || text.isBlank()) {
                     continue; // tin hỏng: bỏ qua, không đoán

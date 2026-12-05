@@ -80,6 +80,18 @@ class ReplyPageTest extends AbstractPostgresTest {
     }
 
     @Test
+    void viecCoAnhThiDanMeMoZaloXem() throws Exception {
+        long c = customer();
+        jdbc.sql("""
+                INSERT INTO reply_draft (customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
+                VALUES (:c, '8002', 'HANDOFF', 'KHACH_GUI_TEP', '[Khách gửi ảnh]', now())""").param("c", c).update();
+        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Khách gửi ảnh, nhãn dán hoặc thứ không phải chữ")))
+                .andExpect(content().string(containsString("Hệ thống không mở ảnh, nhãn dán, ghi âm hay tệp")));
+    }
+
+    @Test
     void viecChuyenNguoiThatHienOTrangViecVaDuocXuLyXong() throws Exception {
         long c = customer();
         jdbc.sql("""

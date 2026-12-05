@@ -251,4 +251,64 @@ class ZaloInboundPipelineTest extends AbstractPostgresTest {
         assertThat(ZaloAccountContext.call(2, inbound::due)).isEmpty();
         assertThat(inbound.due()).hasValueSatisfying(t -> assertThat(t.uid()).isEqualTo(uid(1)));
     }
+
+    // ---------- tin không phải chữ (ảnh, nhãn dán...) ----------
+
+    private static final String STICKER = ZaloInboxReader.Media.NHAN_DAN.text();
+
+    private List<String> replyWork() {
+        return jdbc.sql("SELECT state || '|' || coalesce(reason, '') || '|' || inbound_text FROM reply_draft ORDER BY id").query(String.class).list();
+    }
+
+    private void choDraft(int n, String state, String text) {
+        jdbc.sql("""
+                        INSERT INTO reply_draft (account_id, customer_id, invitation_id, zalo_uid, state, inbound_text, reply_text, inbound_at)
+                        VALUES (:a, :c, :i, :u, :s, :t, 'câu chờ', now())""")
+                .param("a", ZaloAccountContext.current()).param("c", cust(n)).param("i", inv(n)).param("u", uid(n)).param("s", state)
+                .param("t", text).update();
+    }
+
+    @Test
+    void khachDuocMoiGuiNhanDanThiChuyenNguoiThatKhongGoiAiKhongHuyLoiMoi() {
+        replies.setMode(vn.shop.crm.inbox.ReplyService.Mode.DRAFT, false, "mẹ");
+        fake.pushInbound(uid(1), STICKER);
+        assertThat(svc.poll()).isEqualTo(1);
+        assertThat(aiPrompts).isEmpty();
+        assertThat(replyWork()).containsExactly("HANDOFF|KHACH_GUI_TEP|" + STICKER);
+        assertThat(status(1)).isEqualTo("SENT");
+        assertThat(suppressed(1)).isFalse();
+        assertThat(count("SELECT count(*) FROM invitation WHERE inbound_at IS NOT NULL")).isEqualTo(1); // tin nhắc dừng
+        assertThat(tasks()).containsExactly("DONE:1");
+
+        fake.pushInbound(uid(1), ZaloInboxReader.Media.ANH.text());
+        svc.poll();
+        assertThat(replyWork()).containsExactly("HANDOFF|KHACH_GUI_TEP|" + STICKER + " | [Khách gửi ảnh]");
+    }
+
+    @Test
+    void anhDenKhiConCauChoGuiThiGopThanhMotViecChoNguoiThat() {
+        replies.setMode(vn.shop.crm.inbox.ReplyService.Mode.DRAFT, false, "mẹ");
+        choDraft(1, "READY", "ưu đãi gì em");
+        fake.pushInbound(uid(1), STICKER);
+        svc.poll();
+        assertThat(replyWork()).containsExactly("SUPERSEDED||ưu đãi gì em", "HANDOFF|KHACH_GUI_TEP|ưu đãi gì em | " + STICKER);
+    }
+
+    @Test
+    void troLyTatThiNhanDanChiDuocLuuLichSu() {
+        fake.pushInbound(uid(1), STICKER);
+        svc.poll();
+        assertThat(aiPrompts).isEmpty();
+        assertThat(replyWork()).isEmpty();
+        assertThat(count("SELECT count(*) FROM zalo_message WHERE direction = 'IN'")).isEqualTo(1);
+        assertThat(status(1)).isEqualTo("SENT");
+    }
+
+    @Test
+    void nguoiLaGuiAnhKhongDuocLuu() {
+        fake.pushInbound("69999999", ZaloInboxReader.Media.ANH.text());
+        svc.poll();
+        assertThat(count("SELECT count(*) FROM zalo_message")).isZero();
+        assertThat(count("SELECT count(*) FROM reply_draft")).isZero();
+    }
 }
