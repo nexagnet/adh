@@ -289,9 +289,10 @@ export class ZcaAdapter {
   /** Chỉ ĐỌC: mã Zalo của mọi bạn hiện có. Chỉ dùng cho {@code Bridge.checkFriends}; không trả tên, số hay ảnh và không rời khỏi bộ nối. */
   /**
    * CHỈ ĐỌC: xin MỘT trang tin cũ của các cuộc trò chuyện riêng qua kết nối nghe đang sống (sự kiện old_messages), không đăng nhập thêm,
-   * không gửi tin. Chỉ trả về giờ, mã tin và cờ "tin do chính tài khoản này gửi"; KHÔNG trả nội dung hay mã người, nên không ai ngoài hệ thống bị lộ.
+   * không gửi tin. Chỉ trả về giờ, mã tin, cờ "tin do chính tài khoản này gửi" và cờ "thuộc đúng cuộc trò chuyện đang hỏi" (askedUid); KHÔNG trả
+   * nội dung hay mã người, nên không ai ngoài hệ thống bị lộ.
    */
-  async oldMessagesPage(lastMsgId, timeoutMs) {
+  async oldMessagesPage(lastMsgId, timeoutMs, askedUid = null) {
     const listener = this.api.listener;
     return new Promise((resolve, reject) => {
       let done = false;
@@ -304,7 +305,7 @@ export class ZcaAdapter {
       };
       const onOld = (messages, type) => {
         if (type !== ThreadType.User || !Array.isArray(messages)) return;
-        finish(resolve, messages.map((m) => ({ ts: Number(m?.data?.ts), msgId: String(m?.data?.msgId ?? ''), self: m?.isSelf === true })));
+        finish(resolve, messages.map((m) => ({ ts: Number(m?.data?.ts), msgId: String(m?.data?.msgId ?? ''), self: m?.isSelf === true, inThread: askedUid !== null && String(m?.threadId) === askedUid })));
       };
       const timer = setTimeout(() => finish(reject, Object.assign(new Error('quá thời gian'), { name: 'TimeoutError' })), timeoutMs);
       listener.on('old_messages', onOld);

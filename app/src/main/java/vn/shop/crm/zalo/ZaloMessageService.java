@@ -585,8 +585,9 @@ public class ZaloMessageService {
         return journaled(deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByUid(kind, uid, text)), kind, refId, text);
     }
 
-    Delivery sendReply(long draftId, String uid, String text, java.util.function.BooleanSupplier stillEligible) {
-        return journaled(deliver(SCOPE_REAL, Kind.REPLY, draftId, null, null, () -> link.sendReply(uid, text, stillEligible)), Kind.REPLY, draftId, text);
+    Delivery sendReply(long draftId, String uid, String text, java.util.function.BooleanSupplier stillEligible, boolean skipIfHumanSpoke) {
+        return journaled(deliver(SCOPE_REAL, Kind.REPLY, draftId, null, null,
+                () -> link.sendReply(uid, text, stillEligible, skipIfHumanSpoke)), Kind.REPLY, draftId, text);
     }
 
     /** Lời mời kết bạn cho người đã nhận Tin 1 (theo mã Zalo): cùng chốt chặn như tin, thêm trần lời mời mỗi ngày. */

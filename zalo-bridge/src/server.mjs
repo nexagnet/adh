@@ -151,7 +151,7 @@ export function createServer({ bridge, config, fake = null }) {
       }
       if (route === 'POST /messages') {
         const body = await readJson(req);
-        return send(200, await bridge.sendMessage({ kind: body.kind, phone: body.phone, uid: body.uid, text: body.text }));
+        return send(200, await bridge.sendMessage({ kind: body.kind, phone: body.phone, uid: body.uid, text: body.text, skipIfHumanSpoke: body.skipIfHumanSpoke === true }));
       }
       if (route === 'POST /reactions') {
         const body = await readJson(req);

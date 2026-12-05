@@ -74,8 +74,11 @@ public interface ZaloMessenger {
     /** Tin 2: gửi cho mã Zalo đã biết. */
     Sent sendByUid(Kind kind, String uid, String text);
 
-    /** Trả lời sau lần kiểm cuối cùng tại biên gửi. */
-    default Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible) {
+    /**
+     * Trả lời sau lần kiểm cuối cùng tại biên gửi. {@code skipIfHumanSpoke} nhờ cầu nối xem trước người thật (điện thoại) đã nhắn khách chưa: đã nhắn
+     * hoặc không chắc thì không gửi. Lớp chạm Zalo thật phải ghi đè, nếu không lời nhờ bị bỏ qua.
+     */
+    default Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible, boolean skipIfHumanSpoke) {
         return stillEligible.getAsBoolean() ? sendByUid(Kind.REPLY, uid, text) : replyNoLongerEligible();
     }
 

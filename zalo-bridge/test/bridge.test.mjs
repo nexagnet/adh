@@ -1994,3 +1994,60 @@ test('đối chiếu tin đã gửi: ngoài khung giờ không đọc và giữa
   assert.equal(c.adapter.historyReads.length, 1);
   c.cleanup();
 });
+
+// ---------- đợt 2c: trợ lý không chen vào khi người thật đã nhắn khách ----------
+
+async function replySetup() {
+  const c = setup({ env: { ...histEnv, BRIDGE_INBOX_ENABLED: 'true' } });
+  await c.bridge.start();
+  await loginAndListen(c);
+  c.bridge.msgLedger.markSent('INVITE', '77');
+  c.bridge.onMessage(c.bridge.activeListen, '77', 'cho bác vào nhóm');
+  return c;
+}
+const ask = (c) => c.bridge.sendMessage({ kind: 'REPLY', uid: '77', text: 'Dạ vâng ạ', skipIfHumanSpoke: true });
+const customerRow = (t) => ({ ts: t, msgId: '50', self: false, inThread: true });
+const olderRow = (t) => ({ ts: t - 40 * 60_000, msgId: '1', self: false, inThread: false });
+
+test('người thật đã nhắn khách trong 30 phút: không gửi câu trợ lý soạn, không tính vào sổ tin', async () => {
+  const c = await replySetup();
+  const t = c.clock.t;
+  c.adapter.historyPages = [[customerRow(t), { ts: t - 60_000, msgId: '49', self: true, inThread: true }, olderRow(t)]];
+  assert.deepEqual(await ask(c), { outcome: 'PERSON_ERROR', code: 'HUMAN_REPLIED' });
+  assert.equal((c.adapter.sent ?? []).length, 0);
+  assert.equal(c.bridge.msgLedger.last(), null);
+  assert.equal(c.bridge.status().state, 'LISTENING');
+  c.cleanup();
+});
+
+test('chỉ có tin tự gửi cho người khác: câu trợ lý vẫn được gửi', async () => {
+  const c = await replySetup();
+  const t = c.clock.t;
+  c.adapter.historyPages = [[customerRow(t), { ts: t - 60_000, msgId: '49', self: true, inThread: false }, olderRow(t)]];
+  assert.equal((await ask(c)).outcome, 'OK');
+  assert.equal(c.adapter.sent.length, 1);
+  c.cleanup();
+});
+
+test('không đọc được lịch sử, trang rỗng hoặc không thấy chính tin khách: không gửi', async () => {
+  for (const arrange of [
+    (c) => { c.adapter.historyError = new Error('mất mạng'); },
+    (c) => { c.adapter.historyPages = []; },
+    (c) => { c.adapter.historyPages = [[olderRow(c.clock.t)]]; },
+    (c) => { c.adapter.historyPages = [[customerRow(c.clock.t)], [{ ts: c.clock.t - 60_000, msgId: '40', self: false, inThread: false }]]; },
+  ]) {
+    const c = await replySetup();
+    arrange(c);
+    assert.deepEqual(await ask(c), { outcome: 'PERSON_ERROR', code: 'HUMAN_CHECK_FAILED' });
+    assert.equal((c.adapter.sent ?? []).length, 0);
+    assert.equal(c.bridge.status().state, 'LISTENING');
+    c.cleanup();
+  }
+});
+
+test('không bật kiểm thì không đọc lịch sử, gửi như trước', async () => {
+  const c = await replySetup();
+  assert.equal((await c.bridge.sendMessage({ kind: 'REPLY', uid: '77', text: 'Dạ vâng ạ' })).outcome, 'OK');
+  assert.equal(c.adapter.historyReads, undefined);
+  c.cleanup();
+});

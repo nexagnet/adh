@@ -33,6 +33,10 @@ function cleanDiag(raw) {
 }
 const REPLY_WINDOW_MS = 24 * 3600 * 1000; // WELCOME và REPLY chỉ trả lời người vừa nhắn trong khoảng này
 const MAX_REPLYABLE = 500;
+// Trợ lý không chen vào (đợt 2c): người thật đã nhắn khách này từ điện thoại trong khoảng này thì không gửi câu trợ lý soạn.
+const HUMAN_QUIET_MS = 30 * 60 * 1000;
+const HUMAN_SKEW_MS = 15 * 1000; // lệch giờ giữa máy này và Zalo, để tin do chính cầu nối vừa gửi không bị coi là tin người thật
+const HUMAN_CHECK_PAGES = 2; // cùng với thời gian chờ mỗi trang, giữ cả lượt gửi dưới thời gian chờ của app
 const MAX_FRIEND_TEXT = 150; // lời mời kết bạn của Zalo chỉ nhận câu ngắn
 const FRIEND_REQUEST_READ_GAP_MS = 3000;
 const MAX_PARTS = 4; // Tin 1 tối đa bấy nhiêu tin ngắn gửi liền (phần dư gộp vào phần cuối)
@@ -118,6 +122,7 @@ export class Bridge {
     this.friendSnapshot = null; // bản danh sách bạn đã đọc gần nhất (chỉ trong bộ nhớ, không ghi đĩa, không ghi log)
     this.friendReads = { day: null, n: 0 };
     this.historyScans = []; // giờ các lần đọc lịch sử tin đã gửi (chỉ trong bộ nhớ)
+    this.ownSent = new Map(); // mã Zalo -> giờ chính cầu nối vừa gửi cho người đó (chỉ trong bộ nhớ), để phân biệt với tin người thật gửi
     this.friendRequestReads = { day: null, n: 0, lastAt: null };
     this.login = { state: 'IDLE', qr: null };
     this.loginHandle = null;
@@ -682,9 +687,20 @@ export class Bridge {
       if (said !== undefined && t - said <= REPLY_WINDOW_MS) return { outcome: 'PERSON_ERROR', code: 'CUSTOMER_REPLIED' };
     }
     this.busy = true;
+    const answering = isReply ? this.replyable.get(uidIn) : undefined; // tin khách đang được trả lời
     try {
+      if (kind === 'REPLY' && m.skipIfHumanSpoke === true) {
+        // Đọc TRƯỚC khi ghi sổ và chạm đường gửi: không gửi thì không tính hạn mức. Không chắc thì không gửi (người thật xem).
+        const seen = await this.humanSpoke(uidIn, answering);
+        if (seen !== 'NO') {
+          this.log(seen === 'YES' ? 'trả lời: người thật đã nhắn khách, không gửi' : 'trả lời: chưa kiểm được người thật đã nhắn chưa, không gửi');
+          return { outcome: 'PERSON_ERROR', code: seen === 'YES' ? 'HUMAN_REPLIED' : 'HUMAN_CHECK_FAILED' };
+        }
+        if (this.state !== 'LISTENING') return { outcome: 'SYSTEM_ERROR', code: 'NOT_CONNECTED' };
+      }
       this.msgLedger.record(t); // ghi trước khi gọi, tính cả lần lỗi và lần không tìm thấy
-      if (isReply) this.replyable.delete(uidIn); // mỗi tin đến chỉ được trả lời một lần, kể cả khi lần gửi lỗi
+      // mỗi tin đến chỉ được trả lời một lần, kể cả khi lần gửi lỗi; tin MỚI đến trong lúc đang kiểm thì vẫn còn đường trả lời riêng
+      if (isReply && this.replyable.get(uidIn) === answering) this.replyable.delete(uidIn);
       this.stateFile.write({ inflight: true });
       let c;
       let uid = uidIn;
@@ -740,6 +756,7 @@ export class Bridge {
           c = { ...c, code: 'STRANGER_BLOCKED' };
         }
       }
+      if (uid) this.noteOwnSend(uid); // kể cả khi lỗi: tin có thể đã đi
       if (c.trip) {
         this.trip(c.trip); // lỗi ở phần sau của Tin 1 (phần đầu đã gửi)
       } else if (c.outcome !== 'OK' && c.outcome !== 'PERSON_ERROR') {
@@ -754,6 +771,52 @@ export class Bridge {
       return out;
     } finally {
       this.busy = false;
+    }
+  }
+
+  noteOwnSend(uid) {
+    this.ownSent.delete(String(uid));
+    this.ownSent.set(String(uid), this.now());
+    while (this.ownSent.size > MAX_REPLYABLE) this.ownSent.delete(this.ownSent.keys().next().value);
+  }
+
+  /** Một trang lịch sử tin riêng (chỉ đọc). Chỗ DUY NHẤT gọi bộ điều hợp để đọc lịch sử. */
+  async readHistoryPage(lastMsgId, askedUid, timeoutMs) {
+    const page = await withTimeout(this.adapter.oldMessagesPage(lastMsgId, timeoutMs, askedUid), timeoutMs + 2000);
+    return (page ?? []).filter((m) => Number.isFinite(m.ts) && m.ts > 0 && typeof m.msgId === 'string' && m.msgId.length > 0);
+  }
+
+  /**
+   * Người thật (điện thoại đăng nhập tài khoản phụ) có vừa nhắn khách này không. CHỈ ĐỌC lịch sử tin riêng; bộ điều hợp chỉ trả giờ, mã tin, cờ tự
+   * gửi và cờ "đúng người đang hỏi", không trả nội dung hay mã người khác. Không bật selfListen.
+   * 'NO' chỉ khi thấy chính tin khách vừa nhắn (lịch sử đọc được) và đã lật tới trước mốc mà không có tin tự gửi nào cho người này.
+   * @returns {Promise<'YES'|'NO'|'UNKNOWN'>}
+   */
+  async humanSpoke(uid, askedAt) {
+    if (askedAt === undefined) return 'UNKNOWN';
+    const since = Math.max(askedAt - HUMAN_QUIET_MS, (this.ownSent.get(uid) ?? 0) + HUMAN_SKEW_MS);
+    let lastMsgId = null;
+    let sawCustomer = false;
+    try {
+      for (let page = 0; page < HUMAN_CHECK_PAGES; page++) {
+        if (page > 0 && this.config.historyPageGapMs > 0) await new Promise((r) => setTimeout(r, Math.min(this.config.historyPageGapMs, 3000)));
+        const rows = await this.readHistoryPage(lastMsgId, uid, 6000);
+        if (rows.length === 0) break; // hết lịch sử
+        let oldest = rows[0];
+        for (const m of rows) {
+          if (m.ts < oldest.ts) oldest = m;
+          if (!m.inThread) continue;
+          if (m.self && m.ts > since) return 'YES';
+          if (!m.self && m.ts >= askedAt - 60 * 1000) sawCustomer = true;
+        }
+        if (oldest.ts <= since) return sawCustomer ? 'NO' : 'UNKNOWN';
+        if (oldest.msgId === lastMsgId) return 'UNKNOWN';
+        lastMsgId = oldest.msgId;
+        if (page === HUMAN_CHECK_PAGES - 1) return 'UNKNOWN'; // còn lịch sử chưa đọc tới mốc
+      }
+      return sawCustomer ? 'NO' : 'UNKNOWN';
+    } catch {
+      return 'UNKNOWN';
     }
   }
 
@@ -849,6 +912,7 @@ export class Bridge {
       this.stateFile.write({ inflight: true });
       let c;
       try {
+        this.noteOwnSend(uid);
         await withTimeout(this.adapter.sendFriendRequest(uid, text), this.config.addTimeoutMs);
         this.friendLedger.markSent('FRIEND', uid); // thư viện không ném lỗi nghĩa là Zalo đã nhận (thành công trả chuỗi rỗng)
         c = { outcome: 'OK' };
@@ -905,6 +969,7 @@ export class Bridge {
       this.stateFile.write({ inflight: true });
       let c;
       try {
+        this.noteOwnSend(uid);
         await withTimeout(this.adapter.acceptFriendRequest(uid), this.config.addTimeoutMs);
         this.acceptLedger.markSent('ACCEPT', uid);
         c = { outcome: 'OK' };
@@ -1402,10 +1467,9 @@ export class Bridge {
       while (pages < this.config.historyMaxPages) {
         if (pages > 0 && this.config.historyPageGapMs > 0) await new Promise((r) => setTimeout(r, this.config.historyPageGapMs));
         if (!alive()) return { ok: false, code: 'NOT_ACTIVE' };
-        const page = await withTimeout(this.adapter.oldMessagesPage(lastMsgId, 10000), 12000);
+        const rows = await this.readHistoryPage(lastMsgId, null, 10000);
         if (!alive()) return { ok: false, code: 'NOT_ACTIVE' };
         pages += 1;
-        const rows = (page ?? []).filter((m) => Number.isFinite(m.ts) && m.ts > 0 && typeof m.msgId === 'string' && m.msgId.length > 0);
         if (rows.length === 0) {
           complete = true; // hết lịch sử để đọc
           break;

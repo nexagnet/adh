@@ -75,6 +75,7 @@ public class ReplyController {
         model.addAttribute("ctxOn", replies.context().enabled());
         model.addAttribute("ctxSample", replies.context().sample());
         model.addAttribute("reactOn", replies.reactEnabled());
+        model.addAttribute("humanCheckOn", replies.humanCheck());
         model.addAttribute("warrantyOn", warranty.enabled());
         model.addAttribute("warrantyOpen", warranty.openCount());
     }
@@ -107,6 +108,14 @@ public class ReplyController {
         replies.setReactEnabled(enabled, by(user));
         redirect.addFlashAttribute("flash", enabled ? "Đã bật thả tim tin khách không cần đáp." : "Đã tắt thả tim; tin cảm ơn sẽ được trả lời ngắn như trước.");
         return "redirect:/zalo/reply?tab=bat-tat#tha-tim";
+    }
+
+    /** Công tắc "không chen vào khi người thật đã trả lời" (tắt mặc định). Chỉ làm trợ lý gửi ít đi, không mở thêm đường gửi. */
+    @PostMapping("/human-check")
+    public String humanCheck(@RequestParam(defaultValue = "false") boolean enabled, Principal user, RedirectAttributes redirect) {
+        replies.setHumanCheck(enabled, by(user));
+        redirect.addFlashAttribute("flash", enabled ? "Đã bật: trợ lý không gửi khi người thật vừa nhắn khách." : "Đã tắt việc kiểm người thật đã trả lời.");
+        return "redirect:/zalo/reply?tab=bat-tat#khong-chen";
     }
 
     @PostMapping("/info")

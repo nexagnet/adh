@@ -230,18 +230,33 @@ class ZcaBridgeGatewayTest {
                 () -> "000000000002", true, () -> null, halted::get);
         reply.set("{\"state\":\"LISTENING\",\"accountTag\":\"000000000002\",\"outcome\":\"OK\"}");
 
-        var blocked = guarded.sendReply("123", "Dạ vâng", requests::isEmpty);
+        var blocked = guarded.sendReply("123", "Dạ vâng", requests::isEmpty, false);
         assertThat(blocked).isEqualTo(ZaloMessenger.replyNoLongerEligible());
         assertThat(requests).containsExactly("GET /status");
         var stopped = guarded.sendReply("123", "Dạ vâng", () -> {
             halted.set(true);
             return true;
-        });
+        }, false);
         assertThat(stopped.notSent()).isTrue();
         assertThat(requests).containsExactly("GET /status", "GET /status");
         halted.set(false);
-        assertThat(guarded.sendReply("123", "Dạ vâng", () -> true).result()).isEqualTo(ZaloMessenger.Result.OK);
+        assertThat(guarded.sendReply("123", "Dạ vâng", () -> true, false).result()).isEqualTo(ZaloMessenger.Result.OK);
         assertThat(requests).endsWith("GET /status", "POST /messages");
+    }
+
+    @Test
+    void chiNhoCauNoiKiemNguoiThatKhiBatVaTuChoiLaChuaGui() {
+        reply.set("{\"outcome\":\"OK\"}");
+        gateway.sendReply("123", "Dạ vâng", () -> true, false);
+        assertThat(bodies.getLast()).doesNotContain("skipIfHumanSpoke");
+
+        for (String code : List.of("HUMAN_REPLIED", "HUMAN_CHECK_FAILED")) {
+            reply.set("{\"outcome\":\"PERSON_ERROR\",\"code\":\"" + code + "\"}");
+            var sent = gateway.sendReply("123", "Dạ vâng", () -> true, true);
+            assertThat(bodies.getLast()).contains("\"skipIfHumanSpoke\":true");
+            assertThat(sent.code()).isEqualTo(code);
+            assertThat(sent.notSent()).isTrue();
+        }
     }
 
     @Test
