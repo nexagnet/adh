@@ -115,6 +115,8 @@
             <div class="sub-line" th:text="|Mở Zalo của: ${r.accountLabel}|">Mở Zalo của: Tài khoản phụ 1</div>
             <p class="notice warn" th:if="${r.reason.name() == 'GUI_CHUA_RO'}">Hệ thống không biết câu trả lời của trợ lý đã tới khách chưa, và sẽ không gửi lại.
                 Mở Zalo xem khách đã nhận câu trả lời chưa rồi mới trả lời, để khỏi gửi trùng.</p>
+            <p class="notice" th:if="${r.inbound != null and #strings.contains(r.inbound, '[Khách gửi ')}">Hệ thống không mở ảnh, nhãn dán, ghi âm hay tệp.
+                Mở Zalo của tài khoản phụ để xem rồi trả lời khách.</p>
             <div class="what" th:if="${r.inbound != null}" th:text="'“' + ${r.inbound} + '”'">“Cho mình hỏi giá pin”</div>
             <div class="actions">
                 <form th:action="@{/handoffs/replies/{id}/done(id=${r.id})}" method="post">

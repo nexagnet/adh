@@ -18,6 +18,48 @@ public interface ZaloInboxReader {
     }
 
     /**
+     * Loại của tin KHÔNG phải chữ. Hệ thống không đọc nội dung, đường dẫn hay tệp: chỉ ghi một dòng cố định và chuyển người thật.
+     * Tên phải khớp {@code MEDIA_KINDS} ở cầu nối. Khách tự gõ đúng dòng này thì cũng chỉ là được chuyển người thật.
+     */
+    enum Media {
+        ANH("[Khách gửi ảnh]"),
+        NHAN_DAN("[Khách gửi nhãn dán]"),
+        GHI_AM("[Khách gửi ghi âm]"),
+        VIDEO("[Khách gửi video]"),
+        TEP("[Khách gửi tệp]"),
+        KHAC("[Khách gửi liên kết, danh thiếp, vị trí hoặc cuộc gọi]");
+
+        private final String text;
+
+        Media(String text) {
+            this.text = text;
+        }
+
+        String text() {
+            return text;
+        }
+
+        /** Dòng cố định cho một loại cầu nối báo; loại lạ trả chuỗi rỗng (bỏ qua, không đoán). */
+        static String textFor(String kind) {
+            for (Media m : values()) {
+                if (m.name().equals(kind)) {
+                    return m.text;
+                }
+            }
+            return "";
+        }
+
+        static boolean isPlaceholder(String text) {
+            for (Media m : values()) {
+                if (m.text.equals(text)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    /**
      * Kết quả một lần kéo.
      *
      * @param ok       cầu nối trả lời được và đang bật đọc tin; false thì KHÔNG được coi là "không có tin mới"

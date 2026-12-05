@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { InboxBuffer } from './events.mjs';
+import { InboxBuffer, MEDIA_KINDS } from './events.mjs';
 import { AddLedger, MessageLedger, ZALO_ID, inWindow, vnDayStart } from './guard.mjs';
 import { classifyError, classifyResult, isSessionDead } from './classify.mjs';
 
@@ -257,7 +257,10 @@ export class Bridge {
       onDisconnected: (code) => this.onDisconnected(gen, code, lg),
     };
     // Chỉ đăng ký nghe tin nhắn khi bật cờ riêng (tắt mặc định).
-    if (this.config.inboxEnabled) handlers.onMessage = (uid, text, ref) => this.onMessage(lg, uid, text, ref);
+    if (this.config.inboxEnabled) {
+      handlers.onMessage = (uid, text, ref) => this.onMessage(lg, uid, text, ref);
+      handlers.onNonText = (uid, kind) => this.onNonText(lg, uid, kind);
+    }
     handlers.onSignal = (kind) => this.countSignal(kind);
     this.adapter.listen(handlers);
     return true;
@@ -319,6 +322,24 @@ export class Bridge {
     this.log('sự kiện kết bạn');
   }
 
+  /** Người mà chính bộ nối đã gửi Tin 1 hoặc Tin 2. */
+  invited(uid) {
+    return this.msgLedger.has('INVITE', String(uid)) || this.msgLedger.has('LINK', String(uid));
+  }
+
+  /**
+   * Khách gửi thứ không phải chữ (ảnh, nhãn dán, ghi âm...). Chỉ giữ LOẠI, chỉ của người đã được mời, để Adh chuyển người thật.
+   * Không mở đường trả lời tự động hay thả tim cho tin này.
+   */
+  onNonText(lg, uid, kind) {
+    if (!this.config.inboxEnabled) return;
+    if (lg !== this.activeListen) { this.rxCounts.phien_cu += 1; return; }
+    if (!ZALO_ID.test(String(uid))) { this.rxCounts.sai_dang += 1; return; }
+    this.rxCounts.khong_chu += 1;
+    if (!MEDIA_KINDS.includes(kind) || !this.invited(uid)) return;
+    this.inbox.push({ uid: String(uid), text: '', media: kind });
+  }
+
   /**
    * Tin nhắn riêng (1-1) tới tài khoản. Chỉ giữ tin của người mà CHÍNH bộ nối đã gửi Tin 1 hoặc Tin 2 (sổ gửi tin); của người lạ bỏ ngay,
    * không lưu, không ghi log. Nội dung chỉ nằm trong bộ nhớ tới khi Adh lấy đi.
@@ -329,7 +350,7 @@ export class Bridge {
     if (!ZALO_ID.test(String(uid)) || typeof text !== 'string') { this.rxCounts.sai_dang += 1; return; }
     const body = text.trim();
     if (body.length === 0) { this.rxCounts.khong_chu += 1; return; }
-    if (!this.msgLedger.has('INVITE', String(uid)) && !this.msgLedger.has('LINK', String(uid))) { this.rxCounts.chua_moi += 1; return; }
+    if (!this.invited(uid)) { this.rxCounts.chua_moi += 1; return; }
     this.rxCounts.nhan += 1;
     const seq = this.inbox.push({ uid: String(uid), text: body });
     const t = this.now();
@@ -476,6 +497,7 @@ export class Bridge {
         },
         onFriendAdd: () => {},
         onMessage: (uid, text) => this.onMessage(lg, uid, text),
+        onNonText: (uid, kind) => this.onNonText(lg, uid, kind),
         onSignal: (kind) => this.countSignal(kind),
         onDisconnected: (code) => this.onDisconnected(-1, code, lg), // -1 khác generation hiện tại: nối lại chỉ để nhận
       });

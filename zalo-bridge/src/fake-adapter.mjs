@@ -210,6 +210,10 @@ export class FakeAdapter {
     this.handlers?.onMessage?.(String(uid), text, { msgId: String(5000 + this.msgCounter), cliMsgId: String(7000 + this.msgCounter) });
   }
 
+  emitMedia(uid, kind) {
+    this.handlers?.onNonText?.(String(uid), kind);
+  }
+
   emitSignal(kind) {
     this.handlers?.onSignal?.(kind);
   }

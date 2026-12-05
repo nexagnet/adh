@@ -44,6 +44,20 @@ function deputyDiag(group, uid) {
   return diag;
 }
 
+// Tin không phải chữ của khách: chỉ nhận các loại dưới đây (tin hệ thống của Zalo như thiệp, thông báo không nằm trong danh sách).
+const MEDIA_KIND_BY_TYPE = Object.freeze({
+  'chat.photo': 'ANH',
+  'chat.doodle': 'ANH',
+  'chat.gif': 'ANH',
+  'chat.sticker': 'NHAN_DAN',
+  'chat.voice': 'GHI_AM',
+  'chat.video.msg': 'VIDEO',
+  'share.file': 'TEP',
+  'chat.location.new': 'KHAC',
+  'chat.link': 'KHAC',
+  'chat.recommended': 'KHAC', // liên kết, danh thiếp; cuộc gọi nhỡ có thể cũng đi loại này (chưa kiểm chứng)
+});
+
 export class ZcaAdapter {
   constructor() {
     // checkUpdate: false để không gọi ra ngoài chỉ để kiểm phiên bản gói; logging: false để thư viện không in dữ liệu.
@@ -74,10 +88,16 @@ export class ZcaAdapter {
       h.onFriendAdd(String(uid));
     });
     if (h.onMessage) {
-      // Chỉ tin nhắn RIÊNG (1-1) dạng văn bản của người khác. Không đọc tin nhóm, không đọc tệp/ảnh, không đọc lịch sử cũ.
+      // Chỉ tin nhắn RIÊNG (1-1) của người khác. Không đọc tin nhóm, không đọc lịch sử cũ. Tin không phải chữ chỉ báo LOẠI:
+      // không đọc, không chuyển, không tải nội dung, đường dẫn hay tệp.
       listener.on('message', (m) => {
-        if (m.type !== ThreadType.User || m.isSelf || typeof m.data?.content !== 'string') {
-          if (!m.isSelf) h.onSignal?.(m.type !== ThreadType.User ? 'nhom' : 'khong_chu');
+        if (m.type !== ThreadType.User || m.isSelf) {
+          if (!m.isSelf) h.onSignal?.('nhom');
+          return;
+        }
+        if (typeof m.data?.content !== 'string') {
+          const type = m.data?.msgType;
+          h.onNonText?.(String(m.threadId), Object.hasOwn(MEDIA_KIND_BY_TYPE, type) ? MEDIA_KIND_BY_TYPE[type] : null);
           return;
         }
         h.onMessage(String(m.threadId), m.data.content, { msgId: m.data.msgId, cliMsgId: m.data.cliMsgId });

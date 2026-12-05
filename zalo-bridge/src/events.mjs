@@ -33,6 +33,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { encryptJson, decryptJson } from './session-store.mjs';
 
 export const INBOX_TEXT_MAX = 500;
+// Loại của tin KHÔNG phải chữ. Cầu nối chỉ giữ loại, không bao giờ giữ nội dung, đường dẫn hay tệp.
+export const MEDIA_KINDS = Object.freeze(['ANH', 'NHAN_DAN', 'GHI_AM', 'VIDEO', 'TEP', 'KHAC']);
 
 export class InboxBuffer {
   constructor({ max = 300, ttlMs = 24 * 3600 * 1000, now = () => Date.now(), file = null, key = null } = {}) {
@@ -66,10 +68,12 @@ export class InboxBuffer {
     }
   }
 
-  push({ uid, text }) {
+  push({ uid, text, media = null }) {
     const t = this.now();
     this.last = Math.max(this.last + 1, t);
-    this.items.push({ seq: this.last, uid, text: String(text).slice(0, INBOX_TEXT_MAX), at: new Date(t).toISOString() });
+    const item = { seq: this.last, uid, text: String(text).slice(0, INBOX_TEXT_MAX), at: new Date(t).toISOString() };
+    if (media) item.media = media;
+    this.items.push(item);
     if (this.items.length > this.max) this.items.splice(0, this.items.length - this.max);
     this.save();
     return this.last;

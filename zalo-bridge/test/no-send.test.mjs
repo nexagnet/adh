@@ -125,11 +125,16 @@ test('D19: createGroup, enableGroupLink, addGroupDeputy mỗi hàm đúng một 
   }
 });
 
-test('D19: tin nhắn đến chỉ được nghe ở bộ điều hợp thật, chỉ tin riêng văn bản của người khác, và chỉ khi có bộ xử lý (cờ bật)', () => {
+test('D19: tin nhắn đến chỉ được nghe ở bộ điều hợp thật, chỉ tin riêng của người khác, chữ hoặc chỉ loại tin, và chỉ khi có bộ xử lý (cờ bật)', () => {
   const adapter = code('zca-adapter.mjs');
   assert.equal((adapter.match(/listener\.on\('message'/g) ?? []).length, 1);
   assert.match(adapter, /if \(h\.onMessage\)/);
-  assert.match(adapter, /m\.type !== ThreadType\.User \|\| m\.isSelf \|\| typeof m\.data\?\.content !== 'string'/);
+  assert.match(adapter, /m\.type !== ThreadType\.User \|\| m\.isSelf/);
+  // Tin không phải chữ: chỉ chuyển mã người gửi và LOẠI theo danh sách cố định; không đụng nội dung, đường dẫn, tệp.
+  assert.match(adapter, /typeof m\.data\?\.content !== 'string'/);
+  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null\)/);
+  assert.equal((adapter.match(/data\??\.content\b/g) ?? []).length, 2);
+  assert.ok(!/content\??\.(href|thumb|params|title)|downloadAttachment/.test(adapter));
   for (const f of files.filter((x) => x !== 'zca-adapter.mjs')) {
     assert.ok(!/listener\.on\('message'/.test(code(f)), `${f} không được nghe tin nhắn`);
   }
