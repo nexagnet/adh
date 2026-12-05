@@ -131,7 +131,7 @@ Dùng một chiến dịch gửi cho số thử (khách giả hoặc nhóm B), c
 
 1. Mở chiến dịch: ô **"Lịch và nhịp riêng của chiến dịch"**. Đặt khung giờ hẹp hơn, hạn mức ngày thấp hơn, nghỉ dài hơn: lưu được. Thử đặt **rộng hơn** giới hạn chung (ví dụ khung giờ 06:00 đến 22:00, hạn mức 60): hệ thống **phải từ chối** bằng thông báo tiếng Việt. Đặt "Bắt đầu từ ngày" là ngày mai: trang báo "ĐANG CHỜ" và chưa gửi gì.
 2. Ô **"Số lần gửi mời"**: chọn 2 lần, bấm "Dùng mẫu Tin 1 cho nhiều lần" (mẫu bỏ câu "sẽ không nhắn lại"), nhập tin nhắc lần 2, cách lần trước **3 ngày** (sàn cứng, nhỏ hơn bị từ chối). Tin nhắc có đường dẫn, số điện thoại, chữ ép ("cuối cùng", "chỉ còn") hoặc trùng tin trước phải bị từ chối.
-3. Duyệt tự gửi; khách giả nhận Tin 1. Thử bốn tình huống (cách thử đầy đủ ở `docs/BAN-GIAO.md` mục 0.8): (a) để yên đủ 3 ngày thật: nhận tin nhắc có câu xin ngừng do hệ thống tự thêm; (b) kết bạn trước hạn: không nhận; (c) nhắn riêng bất kỳ câu nào trước hạn: không nhận; (d) nhắn "dừng": AI ghi từ chối và không nhận. Trang chiến dịch hiện "Đã gửi: Tin 1, lần 2, lần 3". Tin nhắc **tính vào hạn mức ngày** cùng Tin 1.
+3. Duyệt tự gửi; khách giả nhận Tin 1. Thử bốn tình huống: (a) để yên đủ 3 ngày thật: nhận tin nhắc có câu xin ngừng do hệ thống tự thêm; (b) kết bạn trước hạn: không nhận; (c) nhắn riêng bất kỳ câu nào trước hạn: không nhận; (d) nhắn "dừng": AI ghi từ chối và không nhận. Trang chiến dịch hiện "Đã gửi: Tin 1, lần 2, lần 3". Tin nhắc **tính vào hạn mức ngày** cùng Tin 1.
 4. Chỉ khi đúng cả bốn tình huống mới đặt chiến dịch thật gửi nhiều lần. Tin nhắc chỉ chạy khi Adh chạy ổn định (tin riêng của khách chỉ được cầu nối giữ 6 giờ).
 
 ### Giai đoạn F: bảo hành và khiếu nại
