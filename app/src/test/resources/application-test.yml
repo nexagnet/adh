@@ -3,6 +3,10 @@ app:
     username: admin
     password: test-password-only
 
+  alert:
+    # Việc kiểm "có việc mới để báo" không tự chạy trong test (HandoffAlertTest gọi tay), để khỏi chen vào kênh báo giả của test khác.
+    handoff-initial-delay-millis: 3600000
+
   zalo:
     auto:
       # Lời mời kết bạn tắt mặc định trong test cũ (chúng đếm từng tin theo thứ tự); FriendRequestSendTest tự bật.

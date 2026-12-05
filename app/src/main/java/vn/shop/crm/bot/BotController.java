@@ -39,11 +39,14 @@ public class BotController {
     private final vn.shop.crm.inbox.WarrantyService warranty;
 
     private final vn.shop.crm.zalo.ZaloInboundStore inbound;
+    private final vn.shop.crm.zalo.HandoffAlert handoffAlert;
 
     public BotController(JdbcClient jdbc, AppSettings settings, FaqService faqs, BotEngine engine,
                          HandoffService handoffs, vn.shop.crm.inbox.RefusalReviewService refusals,
                          vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ReplyService replies,
-                         vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloInboundStore inbound) {
+                         vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloInboundStore inbound,
+                         vn.shop.crm.zalo.HandoffAlert handoffAlert) {
+        this.handoffAlert = handoffAlert;
         this.inbound = inbound;
         this.warranty = warranty;
         this.refusals = refusals;
@@ -165,6 +168,7 @@ public class BotController {
         model.addAttribute("replyHandoffs", done ? List.of() : replies.handoffs());
         model.addAttribute("warrantyCases", done ? List.of() : warranty.open());
         model.addAttribute("stuckInbound", done ? List.of() : inbound.stuck());
+        model.addAttribute("handoffAlertOn", handoffAlert.on());
         return "handoffs";
     }
 
