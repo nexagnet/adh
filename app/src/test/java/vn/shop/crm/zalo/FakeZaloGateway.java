@@ -192,6 +192,15 @@ public class FakeZaloGateway implements ZaloLink {
         messageResults.addAll(List.of(r));
     }
 
+    /** Lời nhờ "không chen vào" của lần gửi tin trả lời gần nhất. */
+    public boolean lastSkipIfHumanSpoke;
+
+    @Override
+    public Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible, boolean skipIfHumanSpoke) {
+        lastSkipIfHumanSpoke = skipIfHumanSpoke;
+        return ZaloLink.super.sendReply(uid, text, stillEligible, skipIfHumanSpoke);
+    }
+
     @Override
     public Sent sendByPhone(Kind kind, String phoneDigits, String text) {
         messages.add(new Msg(kind, phoneDigits, null, text));

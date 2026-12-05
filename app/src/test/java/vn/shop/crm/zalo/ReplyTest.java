@@ -513,6 +513,39 @@ class ReplyTest extends AbstractPostgresTest {
     }
 
     @Test
+    void batKiemNguoiThatThiCauNoiTuChoiThanhViecChoNguoiThatVaKhongTuGuiLai() {
+        autoOn();
+        assertThat(replies.humanCheck()).isFalse(); // tắt sẵn
+        replies.setHumanCheck(true, "mẹ");
+        try {
+            says("Vào nhóm có mất phí không");
+            freshInbound();
+            fake.willReturnMessage(Sent.of(Result.PERSON_ERROR, "HUMAN_REPLIED", true));
+            assertThat(sender.step()).isTrue();
+            assertThat(fake.lastSkipIfHumanSpoke).isTrue();
+            assertThat(one("state")).isEqualTo("HANDOFF");
+            assertThat(one("reason")).isEqualTo("NGUOI_THAT_DA_NHAN");
+            assertThat(count("SELECT count(*) FROM zalo_msg_log")).isZero(); // chưa chạm Zalo: không tính hạn mức
+            clock.advance(java.time.Duration.ofMinutes(10));
+            assertThat(sender.step()).isFalse();
+        } finally {
+            replies.setHumanCheck(false, "mẹ");
+        }
+    }
+
+    @Test
+    void khongKiemDuocNguoiThatThiCungKhongGui() {
+        autoOn();
+        says("Vào nhóm có mất phí không");
+        freshInbound();
+        fake.willReturnMessage(Sent.of(Result.PERSON_ERROR, "HUMAN_CHECK_FAILED", true));
+        assertThat(sender.step()).isTrue();
+        assertThat(fake.lastSkipIfHumanSpoke).isFalse();
+        assertThat(one("state")).isEqualTo("HANDOFF");
+        assertThat(one("reason")).isEqualTo("CHUA_KIEM_NGUOI_THAT");
+    }
+
+    @Test
     void khongRoTinDaToiKhachThiGhiChuaRoVaKhongTuGuiLai() {
         autoOn();
         says("Vào nhóm có mất phí không");

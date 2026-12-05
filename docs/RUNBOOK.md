@@ -91,6 +91,12 @@ Hệ thống đọc tin khách vài giây một lần, tách riêng khỏi việ
 - Nhật ký máy chủ: dòng `DO_NHIP` là thời gian một nhịp gửi, `DO_TRE_LUU` là độ trễ lưu tin khách. Hai dòng này không có số điện thoại hay nội dung tin.
 - Nhật ký cầu nối: dòng `đếm tin đến:` (mỗi phút, chỉ khi số đổi, đếm từ lúc khởi động) cho biết tin rơi ở đâu: `nhan` đã giữ; `chua_moi` người chưa được chính tài khoản này mời nên bỏ; `nhom` tin nhóm (không đọc); `khong_chu` ảnh, nhãn dán và loại tin không phải chữ; `loi` gói tin đọc không được; `tin_hieu` đã xem/đang gõ (đường nghe còn sống). Không thấy dòng nào sau khi vừa nhắn thử là đường nghe không nhận được gì. **Hệ thống không đọc và không báo cuộc gọi nhỡ.**
 
+### 8d. Trợ lý AI không chen vào khi người thật đã trả lời
+- Sẵn có: khách đang có việc chờ người thật (chưa bấm xong) thì tin mới được ghi thêm vào việc đó, trợ lý không trả lời.
+- Công tắc ở `/zalo/reply`, tab Bật tắt, mục "Không chen vào" (**tắt sẵn, chưa thử với Zalo thật**): trước khi gửi, cầu nối đọc vài tin gần nhất của tài khoản phụ (chỉ giờ, ai gửi, đúng cuộc trò chuyện; không lấy nội dung). Người thật nhắn khách đó trong 30 phút qua thì không gửi, việc ghi "Người thật vừa nhắn khách này". Không đọc được thì cũng không gửi, ghi "Chưa kiểm được người thật đã trả lời chưa".
+- Trước khi bật: cả hai cầu nối phải ở bản mới (bản cũ bỏ qua lời nhờ và vẫn gửi). Thử bằng số thử: nhắn từ số thử rồi xem trợ lý còn trả lời được; sau đó trả lời tay từ điện thoại, nhắn tiếp và xem trợ lý có im không. Nếu câu nào cũng ra "Chưa kiểm được" thì tắt lại.
+- Giới hạn: người thật trả lời sau lúc cầu nối vừa kiểm (vài giây) thì vẫn có thể trùng. Cầu nối khởi động lại thì có thể nhầm tin hệ thống gửi trước đó là tin người thật (kết quả là không gửi).
+
 ---
 
 ## B. Cài đặt và bảo trì máy chủ (chủ cửa hàng)

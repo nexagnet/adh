@@ -316,7 +316,7 @@ public class ZcaBridgeGateway implements ZaloLink {
     /** Mã không gửi được vì chính cầu nối từ chối TRƯỚC khi chạm Zalo (xem bridge.mjs): chắc chắn chưa có tin nào đi. */
     private static final java.util.Set<String> NOT_SENT_CODES = java.util.Set.of("BUSY", "NOT_CONNECTED", "NOT_ACTIVE", "WINDOW",
             "MSG_LIMIT", "FRIEND_LIMIT", "LOGIN_REQUIRED", "BAD_INPUT", "BAD_PHONE", "BAD_ID", "NOT_REPLYABLE",
-            "NO_INVITE", "NO_PREVIOUS", "CUSTOMER_REPLIED", "FRIEND_REQUESTED", "NOT_REQUESTED", ZaloMessageService.FRIEND_LIST_FULL);
+            "HUMAN_REPLIED", "HUMAN_CHECK_FAILED", "NO_INVITE", "NO_PREVIOUS", "CUSTOMER_REPLIED", "FRIEND_REQUESTED", "NOT_REQUESTED", ZaloMessageService.FRIEND_LIST_FULL);
 
     @Override
     public Sent sendByPhone(Kind kind, String phoneDigits, String text) {
@@ -338,11 +338,15 @@ public class ZcaBridgeGateway implements ZaloLink {
     }
 
     @Override
-    public Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible) {
+    public Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible, boolean skipIfHumanSpoke) {
         if (uid == null || !ZALO_ID.matcher(uid).matches()) {
             return Sent.of(Result.PERSON_ERROR, "BAD_ID", true);
         }
-        return message("/messages", java.util.Map.of("kind", Kind.REPLY.name(), "uid", uid, "text", String.valueOf(text)), stillEligible);
+        var body = new java.util.LinkedHashMap<String, Object>(java.util.Map.of("kind", Kind.REPLY.name(), "uid", uid, "text", String.valueOf(text)));
+        if (skipIfHumanSpoke) {
+            body.put("skipIfHumanSpoke", true);
+        }
+        return message("/messages", body, stillEligible);
     }
 
     /** Lời mời kết bạn: chỉ theo mã Zalo của người đã nhận Tin 1 (cầu nối kiểm lại), câu tối đa 150 ký tự. */
@@ -397,11 +401,11 @@ public class ZcaBridgeGateway implements ZaloLink {
         return message("/messages", body);
     }
 
-    private Sent message(String path, java.util.Map<String, String> body) {
+    private Sent message(String path, java.util.Map<String, ?> body) {
         return message(path, body, () -> true);
     }
 
-    private Sent message(String path, java.util.Map<String, String> body, java.util.function.BooleanSupplier stillEligible) {
+    private Sent message(String path, java.util.Map<String, ?> body, java.util.function.BooleanSupplier stillEligible) {
         try {
             JsonNode n = call("POST", path, JSON.writeValueAsString(body), 90, stillEligible);
             Result result;

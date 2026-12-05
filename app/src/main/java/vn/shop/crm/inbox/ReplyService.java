@@ -44,6 +44,11 @@ public class ReplyService {
     public static final String DRAFT_TRIED_KEY = "reply.draft_tried_at";
     /** AI phải chắc chừng này là tin NẰM TRONG phạm vi mới được soạn trả lời. */
     public static final double SCOPE_MIN = 0.8;
+    /**
+     * Công tắc "không chen vào": trước khi gửi, cầu nối đọc lịch sử tin riêng xem người thật có vừa nhắn khách từ điện thoại không. Mặc định TẮT
+     * (chưa thử với Zalo thật; bật rồi mà không đọc được lịch sử thì mọi câu thành việc cho người thật).
+     */
+    public static final String HUMAN_CHECK_KEY = "reply.human_check";
     /** Công tắc thả tim tin khách mà AI xác định không cần đáp (cảm ơn, biểu tượng cảm xúc). Mặc định BẬT; chỉ có tác dụng ở nấc TỰ ĐỘNG. */
     public static final String REACT_KEY = "reply.react.enabled";
     /** AI phải chắc chừng này là tin không cần đáp mới thả tim; dưới mức đó vẫn trả lời ngắn như trước. */
@@ -97,6 +102,8 @@ public class ReplyService {
         KHACH_TU_CHOI("Khách có vẻ không muốn nhận tin nữa"),
         KHONG_DU_THONG_TIN("Bảng thông tin cửa hàng chưa đủ để trả lời câu này"),
         CAU_BI_CHAN("Câu AI soạn không qua kiểm tra nên không gửi"),
+        NGUOI_THAT_DA_NHAN("Người thật vừa nhắn khách này nên trợ lý không gửi"),
+        CHUA_KIEM_NGUOI_THAT("Chưa kiểm được người thật đã trả lời chưa nên trợ lý không gửi"),
         AI_LOI("Chưa nhờ được AI đọc tin này"),
         AI_SAI_KHUON("AI trả lời không đúng khuôn"),
         QUA_HAN("Quá 23 giờ chưa gửi được nên không trả lời tự động được nữa"),
@@ -194,6 +201,14 @@ public class ReplyService {
     /** Chỉ thả tim ở nấc TỰ ĐỘNG (các nấc khác không nhắn gì tới khách). */
     private boolean reactActive() {
         return reactEnabled() && mode() == Mode.AUTO;
+    }
+
+    public boolean humanCheck() {
+        return settings.get(HUMAN_CHECK_KEY).map(v -> "true".equalsIgnoreCase(v.strip())).orElse(false);
+    }
+
+    public void setHumanCheck(boolean on, String by) {
+        settings.set(HUMAN_CHECK_KEY, Boolean.toString(on), by);
     }
 
     public boolean draftTried() {
@@ -562,10 +577,15 @@ public class ReplyService {
      * rõ "chưa rõ" để người thật xem Zalo trước khi trả lời, tránh trả lời trùng. Hệ thống không bao giờ tự gửi lại.
      */
     public void failed(long id, String code, boolean maybeSent) {
+        Reason reason = maybeSent ? Reason.GUI_CHUA_RO : switch (String.valueOf(code)) {
+            case "HUMAN_REPLIED" -> Reason.NGUOI_THAT_DA_NHAN;
+            case "HUMAN_CHECK_FAILED" -> Reason.CHUA_KIEM_NGUOI_THAT;
+            default -> Reason.GUI_LOI;
+        };
         jdbc.sql("""
                         UPDATE reply_draft SET state = 'HANDOFF', reason = :r, detail = :d, updated_at = now()
                         WHERE id = :id AND state = 'SENDING' AND account_id = :acct""")
-                .param("r", (maybeSent ? Reason.GUI_CHUA_RO : Reason.GUI_LOI).name()).param("d", code, java.sql.Types.VARCHAR)
+                .param("r", reason.name()).param("d", code, java.sql.Types.VARCHAR)
                 .param("id", id).param("acct", ZaloAccountContext.current()).update();
     }
 

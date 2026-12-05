@@ -16,7 +16,7 @@ import java.util.Optional;
  *
  * <p>Chốt chặn: đi qua đúng {@link ZaloMessageService} như mọi tin (công tắc, nấc, khung giờ, khoảng nghỉ dùng chung, cầu dao); cầu nối chỉ cho trả lời
  * người vừa nhắn trong 24 giờ và MỖI tin đến chỉ được trả lời một lần; chỉ theo mã Zalo, không bao giờ nhắn người chưa nhắn trước; mỗi nhịp tối đa một tin;
- * khóa trước khi gọi nên không gửi trùng; lỗi không rõ đã gửi chưa thì chuyển người thật và KHÔNG tự gửi lại. Tin trả lời không tính vào hạn mức khách mỗi
+ * khi bật kiểm người thật thì cầu nối không gửi nếu người thật vừa nhắn khách (hoặc không kiểm được) và việc chuyển người thật; khóa trước khi gọi nên không gửi trùng; lỗi không rõ đã gửi chưa thì chuyển người thật và KHÔNG tự gửi lại. Tin trả lời không tính vào hạn mức khách mỗi
  * ngày (hạn mức đó chỉ đếm khách được nhắn chủ động) nhưng cầu nối có phanh khẩn cấp đếm mọi tin.
  */
 @Service
@@ -61,7 +61,7 @@ public class ZaloReplySender implements ZaloTickHook {
         ReplyService.Ready r = next.get();
         Delivery d;
         try {
-            d = messages.sendReply(r.id(), r.uid(), r.text(), () -> replies.confirmedForSend(r.id()));
+            d = messages.sendReply(r.id(), r.uid(), r.text(), () -> replies.confirmedForSend(r.id()), replies.humanCheck());
         } catch (RuntimeException e) {
             log.warn("Gửi tin trả lời báo lỗi: {}", e.getClass().getSimpleName());
             replies.failed(r.id(), "LOI_HE_THONG", true); // không biết đã gửi chưa: không tự gửi lại, ghi "chưa rõ"

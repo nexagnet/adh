@@ -114,6 +114,19 @@
         </form>
     </section>
 
+    <section class="panel stack" id="khong-chen" data-sub="Không chen vào" th:if="${tab == 'bat-tat'}">
+        <h2>Không chen vào khi người thật đã trả lời</h2>
+        <p class="hint">Bật thì trước khi gửi, hệ thống xem vài tin gần nhất của tài khoản phụ. Nếu người thật đã nhắn khách đó từ điện thoại trong 30 phút
+            qua, trợ lý <strong>không gửi</strong> và chuyển việc cho người thật. Chỉ xem giờ và ai gửi, không lấy nội dung.</p>
+        <p class="hint"><strong>Tắt sẵn, chưa thử với Zalo thật.</strong> Nếu không xem được, trợ lý cũng không gửi, nên hãy thử bằng số thử trước.
+            Chỉ bật khi cả hai cầu nối đã cập nhật bản mới. Việc đang chờ người thật thì trợ lý vốn đã không trả lời.</p>
+        <form class="stack" th:action="@{/zalo/reply/human-check(account=${account})}" method="post">
+            <label class="field"><input type="radio" name="enabled" value="true" th:checked="${humanCheckOn}"> <span>Bật</span></label>
+            <label class="field"><input type="radio" name="enabled" value="false" th:checked="${!humanCheckOn}"> <span>Tắt</span></label>
+            <div><button type="submit" class="btn">Lưu</button></div>
+        </form>
+    </section>
+
     <section class="panel stack" id="bang-thong-tin" data-sub="Bảng thông tin" th:if="${tab == 'thong-tin'}">
         <h2>Bảng thông tin cửa hàng</h2>
         <p class="hint">Đây là <strong>nguồn duy nhất</strong> AI được dùng để trả lời. Con số nào AI nói ra phải có trong bảng này (ví dụ "10%"), nếu không câu bị chặn.

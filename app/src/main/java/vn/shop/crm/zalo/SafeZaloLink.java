@@ -116,12 +116,12 @@ public final class SafeZaloLink implements ZaloLink {
     }
 
     @Override
-    public Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible) {
+    public Sent sendReply(String uid, String text, java.util.function.BooleanSupplier stillEligible, boolean skipIfHumanSpoke) {
         if (!mode.uidAllowed(uid)) {
             mode.noteBlocked("GUI_TIN_" + Kind.REPLY);
             return Sent.of(Result.UNREACHABLE, CODE, true);
         }
-        return inner.sendReply(uid, text, stillEligible);
+        return inner.sendReply(uid, text, stillEligible, skipIfHumanSpoke);
     }
 
     @Override

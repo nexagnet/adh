@@ -64,7 +64,7 @@ class ZaloRestoreFenceTest extends AbstractPostgresTest {
             assertThat(restored.addSharedGroupMember(sharedTarget).code()).isEqualTo("RESTORE_FENCED");
             assertThat(restored.sendByPhone(ZaloMessenger.Kind.INVITE, "fake-phone", "test").notSent()).isTrue();
             assertThat(restored.sendByUid(ZaloMessenger.Kind.FOLLOWUP2, uid, "test").notSent()).isTrue();
-            assertThat(restored.sendReply(uid, "test", () -> true).notSent()).isTrue();
+            assertThat(restored.sendReply(uid, "test", () -> true, false).notSent()).isTrue();
             assertThat(restored.sendFriendRequest(uid, "test").notSent()).isTrue();
             assertThat(restored.acceptFriendRequest(uid).notSent()).isTrue();
             assertThat(restored.undoFriendRequest(uid).notSent()).isTrue();

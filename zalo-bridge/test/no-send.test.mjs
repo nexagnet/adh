@@ -193,7 +193,9 @@ test('requestOldMessages (đối chiếu tin đã gửi, chỉ đọc) chỉ có
   }
   const b = code('bridge.mjs');
   assert.equal((b.match(/adapter\.oldMessagesPage\(/g) ?? []).length, 1);
+  // đúng hai việc dùng nó, đều chỉ đọc: đối chiếu tin đã gửi và kiểm người thật đã nhắn khách chưa trước khi trợ lý gửi
+  assert.equal((b.match(/this\.readHistoryPage\(/g) ?? []).length, 2);
   assert.ok(!/selfListen:\s*true/.test(code('zca-adapter.mjs')), 'không bật selfListen toàn cục');
   const adapter = code('zca-adapter.mjs');
-  assert.match(adapter, /messages\.map\(\(m\) => \(\{ ts: Number\(m\?\.data\?\.ts\), msgId: String\(m\?\.data\?\.msgId \?\? ''\), self: m\?\.isSelf === true \}\)\)/);
+  assert.match(adapter, /messages\.map\(\(m\) => \(\{ ts: Number\(m\?\.data\?\.ts\), msgId: String\(m\?\.data\?\.msgId \?\? ''\), self: m\?\.isSelf === true, inThread: askedUid !== null && String\(m\?\.threadId\) === askedUid \}\)\)/);
 });
