@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # THỬ khôi phục: nạp bản sao lưu mới nhất vào một cơ sở dữ liệu tạm (crm_restore_test), kiểm tra, rồi xóa nó.
 # Không đụng tới dữ liệu đang chạy. Nên chạy định kỳ (ví dụ mỗi tháng): bản sao lưu chưa từng khôi phục thử thì chưa đáng tin.
+# Dùng: ./restore-test.sh [tệp bản sao lưu]. Không đưa tệp thì lấy bản mới nhất trong BACKUP_DIR. Đưa tệp để thử một bản TẢI VỀ từ ngoài máy chủ
+# (đặt BACKUP_DIR trên dòng lệnh không có tác dụng khi .env cũng đặt BACKUP_DIR).
 # Biến môi trường: BACKUP_DIR, PSQL_CMD (lệnh psql, KHÔNG gồm tên cơ sở dữ liệu), AGE_IDENTITY (khóa riêng nếu có mã hóa).
 set -euo pipefail
 
@@ -16,10 +18,15 @@ for _f in "${_cf[@]}"; do compose_f="$compose_f -f $HERE/$_f"; done
 PSQL_CMD="${PSQL_CMD:-${DOCKER_SUDO:-}docker compose$compose_f --env-file $HERE/.env exec -T postgres psql -U crm}"
 SCRATCH="crm_restore_test"
 
-latest="$(find "$BACKUP_DIR" -maxdepth 1 -name 'adh-*.sql.gz*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
-if [ -z "$latest" ]; then
-    echo "LỖI: không tìm thấy bản sao lưu nào trong $BACKUP_DIR" >&2
-    exit 1
+if [ $# -gt 0 ]; then
+    latest="$1"
+    [ -f "$latest" ] || { echo "LỖI: không thấy tệp $latest" >&2; exit 1; }
+else
+    latest="$(find "$BACKUP_DIR" -maxdepth 1 -name 'adh-*.sql.gz*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+    if [ -z "$latest" ]; then
+        echo "LỖI: không tìm thấy bản sao lưu nào trong $BACKUP_DIR" >&2
+        exit 1
+    fi
 fi
 echo "Thử khôi phục từ: $latest"
 
