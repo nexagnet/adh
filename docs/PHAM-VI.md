@@ -57,12 +57,12 @@ Coi là xong khi:
 | 2a | Khách gửi ảnh, nhãn dán, ghi âm: tạo việc cho mẹ, không tải tệp về (nay cầu nối bỏ qua, chỉ đếm) | **Duyệt riêng:** `no-send.test.mjs` đang khóa bộ lọc này |
 | 2b | Báo cho mẹ khi có việc cần người thật, không kèm dữ liệu khách (theo mẫu `WebhookHealthNotifier`) | Mẹ cài ứng dụng nhận báo |
 | 3 | **Bỏ, không cần làm.** Kế hoạch ghi nhầm: cầu nối không liên lạc được trả trạng thái `UNREACHABLE` và tài khoản kia vẫn gửi. Zalo cảnh báo vẫn dừng cả hai như cũ (luật an toàn D23) | Không |
-| 4 | Ca đánh dấu đã kết bạn bằng tay mà thiếu mã Zalo; ba điểm nhóm dùng chung trong `DIEM-REVIEW-CON-MO.md`; xác minh mẹ là phó nhóm và việc tự thêm ở cả hai tài khoản | Thao tác trên trang `/zalo` |
+| 4 | Ba điểm nhóm dùng chung trong `DIEM-REVIEW-CON-MO.md`; xác minh mẹ là phó nhóm và việc tự thêm ở cả hai tài khoản | Thao tác trên trang `/zalo` |
 | 2c | Trợ lý AI không chen vào khi mẹ đã trả lời | **Duyệt riêng:** phải đọc tin do chính tài khoản phụ gửi; thiết kế trước |
 | 5 | Sao lưu ra ngoài máy chủ, phục hồi thử, ghi cấu hình thật của máy vào `RUNBOOK.md` | Chủ dự án chọn nơi lưu và tự đặt khóa |
 | 6 | Thử AI với câu tiếng Việt giả, xem giao diện trên điện thoại, cập nhật tài liệu, hướng dẫn PDF có ảnh | Chủ dự án xem và xác nhận |
 
-Thứ tự: 0, 1, 2a, 2b, 4, 2c, 5, 6; đợt 5 làm song song được. Ngày 05/12 chủ dự án dặn "tự làm đến hết phạm vi repo", nên các mục "duyệt riêng" không phải hỏi lại; PR đụng `infra/`, `.github/` hay `CLAUDE.md` vẫn gộp tay. Mỗi việc một PR nhỏ có test, gộp sau 22:00, không nới hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
+Thứ tự: 0, 1, 2a, 2b, 4, 2c, 5, 6; đợt 5 làm song song được. Ngày 05/12 chủ dự án dặn "tự làm đến hết phạm vi repo, không cần hỏi tôi những câu hỏi nhỏ". Câu đó cho phép viết mã và mở PR, nhưng **không thay cho mục "Duyệt riêng"**: đợt 2a và 2c mở rộng việc đọc tin Zalo, chỉ gộp sau khi chủ dự án đồng ý ở từng PR. PR đụng `infra/`, `.github/` hay `CLAUDE.md` vẫn gộp tay. Mỗi việc một PR nhỏ có test, gộp sau 22:00, không nới hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
 
 Giả định của đợt 2: mẹ trả lời khách bằng điện thoại đăng nhập tài khoản phụ và nhận báo qua một ứng dụng thông báo miễn phí. Khác thì sửa đợt này trước khi làm.
 
