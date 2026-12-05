@@ -45,7 +45,7 @@ BRIDGE_MODE=fake BRIDGE_KEY=khoa-chung-thu-nghiem-1 SESSION_KEY=$(openssl rand -
 | `BRIDGE_MODE` | `zca` (mặc định) hoặc `fake` |
 | `BRIDGE_DATA_DIR` | Thư mục dữ liệu (mặc định `/data`) |
 | `APP_ZALO_AUTO_MAX_DAILY` | Trần cứng của Adh (mặc định 100); cầu nối dùng gấp đôi |
-| `BRIDGE_MSG_DAILY` | Trần cứng số tin mỗi ngày (mặc định 60; Adh có trần riêng thấp hơn, mặc định 25) |
+| `BRIDGE_MSG_DAILY` | Phanh khẩn cấp: trần số lượt gửi mỗi ngày của cầu nối này, đếm mọi loại (mặc định 150, đặt được 1 đến 1500). Adh có trần riêng theo số khách được nhắn |
 | `BRIDGE_MSG_GAP_SEC` | Khoảng nghỉ tối thiểu giữa hai tin, **cố định** (mặc định 90, tối thiểu 30; Adh buộc ≥ 100) |
 | `BRIDGE_PERSON_ERROR_CODES` | Mã lỗi Zalo đã biết là lỗi riêng người, cách nhau dấu phẩy |
 | `BRIDGE_PORT`, `BRIDGE_HOST` | Mặc định 3100, 0.0.0.0 (trong mạng Docker, không công bố cổng) |

@@ -53,7 +53,7 @@ Khách mua (TikTok) ─► hãng giao hàng (Viettel Post / J&T)
 5. Chiến dịch: ai, khi nào, bao nhiêu khách một ngày, mấy lần nhắn
         │   (AI có thể đề xuất chiến dịch; bạn duyệt)
         ▼
-6. Tin 1 tự gửi (08:00–22:00, nghỉ cố định, tối đa 50 khách/ngày)
+6. Tin 1 tự gửi (08:00–22:00, nghỉ cố định, theo hạn mức khách mỗi ngày ở mục hạn mức)
         │
         ├─ khách im lặng ........ không nhắn lại (hoặc nhắc tối đa 2 lần nếu chiến dịch bật)
         ├─ khách nhắn "đừng nhắn nữa" → AI ghi sổ từ chối, không bao giờ nhắn lại
@@ -157,14 +157,14 @@ Tin không kèm link: khách chỉ cần đồng ý kết bạn. Tin này là ti
 | Chốt | Giá trị |
 |---|---|
 | Giờ gửi | chỉ **08:00 đến 22:00** |
-| Hạn mức | tính theo **số khách được nhắn chủ động** (Tin 1 và tin nhắc): mặc định **10 khách/ngày**, chỉnh được tới **trần cứng 50 khách/ngày** (bạn chốt 23/11: "50 khách, không giới hạn số tin") |
+| Hạn mức | tính theo **số khách được nhắn chủ động** (Tin 1 và tin nhắc): mặc định **10 khách/ngày**, chỉnh được tới trần cứng của máy chủ cho mỗi tài khoản (mặc định trong mã **50**; máy chủ đang đặt **500**, bạn xác nhận cố ý ngày 05/12/2026); tổng mọi tài khoản tối đa **200 khách/ngày** |
 | Không tính vào hạn mức | Tin 2, tin mẫu trả lời khách đã nhắn mình, câu AI trả lời. Nhưng chúng **vẫn** theo giờ gửi, khoảng nghỉ và cầu dao |
 | Khoảng nghỉ | **cố định** giữa hai tin: mặc định 120 giây, tối thiểu 100 giây. **Không ngẫu nhiên** |
 | Mỗi khách | đúng **một Tin 1** trong đời. Hệ thống đánh dấu "đã gửi" **trước** khi gọi Zalo để hai nhịp chồng nhau không gửi trùng |
 | Lỗi không rõ | đánh dấu thất bại, **không tự gửi lại** |
 | Kiểm lại trước khi gửi | khách còn đủ điều kiện (chưa từ chối, chưa bị chặn, chưa bị xóa) |
 | Cầu dao | tự ngắt khi Zalo cảnh báo, mất phiên đăng nhập, lỗi lạ, 3 lỗi riêng từng người liên tiếp, hoặc 5 lần "không tìm thấy" liên tiếp. Ngắt rồi giữ nguyên tới khi người bấm "Mở lại" |
-| Phanh khẩn cấp ở bộ nối | đếm **mọi** tin, mặc định 150 mỗi ngày, vượt thì tự dừng |
+| Phanh khẩn cấp ở bộ nối | đếm **mọi** lượt gửi, mặc định 150 mỗi ngày (ngày 05/12: cầu nối 1 đặt 1500, cầu nối 2 đặt 150), chạm phanh thì tài khoản đó tự dừng |
 
 Muốn tự gửi chạy cần **ba thứ cùng lúc**: biến môi trường tự gửi bật, dịch vụ cầu nối Zalo đang chạy, và công tắc/nấc trên trang `/zalo`; thêm chiến dịch đã duyệt. Chế độ thử (mục 11) chặn khách thật ở trên cả những thứ này.
 
@@ -357,9 +357,9 @@ Trang `/performance`. Mỗi chiến dịch một dòng phễu: **đã mời → 
 | Việc | Giá trị |
 |---|---|
 | Khung giờ gửi tin | 08:00 đến 22:00 |
-| Khách nhắn chủ động mỗi ngày | mặc định 10, trần cứng **50** |
+| Khách nhắn chủ động mỗi ngày | mỗi tài khoản: mặc định 10, trần máy chủ đang đặt **500** (mặc định trong mã 50); tổng mọi tài khoản tối đa **200** |
 | Nghỉ giữa hai tin | cố định 120 giây (tối thiểu 100) |
-| Phanh khẩn cấp ở bộ nối | 150 tin/ngày (mọi loại tin) |
+| Phanh khẩn cấp ở bộ nối | mặc định 150 lượt gửi/ngày (mọi loại); cầu nối 1 đặt 1500, cầu nối 2 đặt 150 |
 | Lỗi liên tiếp làm cầu dao ngắt | 3 lỗi riêng từng người, 5 lần "không tìm thấy", hoặc Zalo cảnh báo |
 | Số lần mời một khách | mặc định 1, tối đa 3 |
 | Khoảng cách giữa các lần mời | tối thiểu 3 ngày (3 đến 30) |
@@ -394,7 +394,7 @@ Trang `/performance`. Mỗi chiến dịch một dòng phễu: **đã mời → 
 Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, còn mã đang chạy (`main`) là bằng chứng cuối cùng. Các chỗ lệch mình đã gặp:
 
 1. **"Mỗi khách đúng một tin"** (CLAUDE.md mục 2, 3) và **mời 1 đến 3 lần** (D21). Hiểu đúng: Tin 1 chỉ **một lần cho một khách**; chiến dịch bật nhiều lần thì thêm tối đa 2 tin nhắc, **mặc định vẫn 1 lần**. Các chỗ ghi "một tin" nên đọc là "mặc định một tin".
-2. **Hạn mức ngày:** tài liệu cũ ghi "mặc định 10, trần 25" hoặc "đếm theo tin". Mã hiện tại: mặc định **10 khách**, trần **50 khách**, chỉ Tin 1 và tin nhắc tính. Trần 25 từng bị cài nhầm trong file compose (và không có tác dụng vì tên biến không khớp); đã sửa ở nhánh chính nhưng **thư mục cấu hình trên máy chủ có thể còn bản cũ** (cron chỉ kéo ảnh). Phải kiểm trước khi thử.
+2. **Hạn mức ngày:** tài liệu cũ ghi "mặc định 10, trần 25" hoặc "đếm theo tin". Mã hiện tại: mặc định **10 khách**, trần mặc định **50 khách** (máy chủ đang đặt 500, xem mục hạn mức), chỉ Tin 1 và tin nhắc tính. Trần 25 từng bị cài nhầm trong file compose (và không có tác dụng vì tên biến không khớp); đã sửa ở nhánh chính nhưng **thư mục cấu hình trên máy chủ có thể còn bản cũ** (cron chỉ kéo ảnh). Phải kiểm trước khi thử.
 3. **Tin nhắc có tính vào hạn mức ngày, còn Tin 2 và tin trả lời thì không.** Dễ nhầm vì cùng gọi là "tin". Đúng là: chỉ Tin 1 và tin nhắc.
 4. **Mẹ là "phó nhóm"** (quyết định 23/11) khác **"mẹ là trưởng nhóm"** của quyết định D2 cũ. Hiện: tài khoản cửa hàng là chủ nhóm (vì nó tạo nhóm), mẹ là phó nhóm. Đề xuất cũ "mã Zalo của mẹ qua biến môi trường" vẫn dùng được làm dự phòng, nhưng cách chính là chọn mẹ bằng số điện thoại trên `/zalo`.
 5. **Khách mới đồng bộ hằng ngày có được nhắn không?** Quy tắc bạn nói là "có". Mã hiện làm qua **"tự nhận khách mới"** (bật riêng, một chiến dịch mỗi lúc, chỉ khách mới từ lúc bật, khách có sẵn không bao giờ tự duyệt). Bản nghiệp vụ cũ (`NGHIEP-VU-GIAI-DOAN-1.md`) ghi việc này là "chưa có mã" và nêu cách khác ("chiến dịch đang áp dụng" duyệt trước theo quy tắc): đã được thay bằng cách tự nhận này.
@@ -413,7 +413,7 @@ Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, còn mã đang c
 
 ### 10.1 Việc bạn tự làm (theo thứ tự nên làm)
 
-1. **Chuẩn bị máy chủ:** đặt tên shop thật (`APP_SHOP_NAME`); kiểm file cấu hình trên máy chủ có dòng chế độ thử và trần 50 khách; kiểm các cờ AI và đọc tin riêng; **không tạo lại container bộ nối trước khi đọc log**.
+1. **Chuẩn bị máy chủ:** đặt tên shop thật (`APP_SHOP_NAME`); kiểm file cấu hình trên máy chủ có dòng chế độ thử và trần khách mỗi ngày đúng như chủ dự án muốn; kiểm các cờ AI và đọc tin riêng; **không tạo lại container bộ nối trước khi đọc log**.
 2. **Thử AI không cần Zalo:** điền Bảng thông tin cửa hàng, thử khoảng 30 câu ở "Thử một câu", đọc nháp.
 3. **Chạy thử** một chiến dịch thật chỉ gồm các số thử (kết bạn tự động), đọc nhật ký bộ nối, điền `ZALO_PERSON_ERROR_CODES` bằng mã lỗi thật, cập nhật các mục "chưa kiểm chứng". Dừng ngay nếu cầu dao nhảy hay Zalo cảnh báo; đừng bấm "Mở lại" liên tục.
 4. **Khách giả** (Nhóm B, từ 5 số): từ chối rồi quay lại; vào nhóm rồi hỏi ưu đãi; ngoài phạm vi; xin gặp người thật; im lặng; thử **tự tạo nhóm với ít nhất 2 khách cùng tỉnh** (đây là lần **thử tay 1 nhóm thật** còn nợ); thử **tự nhận khách mới**; rồi mới chuyển nấc AI sang Tự động.
