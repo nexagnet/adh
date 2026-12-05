@@ -169,15 +169,43 @@ Cơ sở dữ liệu được nâng cấp tự động (Flyway) khi ứng dụng
 ```
 17 3 * * * /đường/dẫn/adh/infra/backup.sh >> /var/log/adh-backup.log 2>&1
 ```
-- **Mã hóa (khuyến nghị):** cài `age`, tạo khóa (`age-keygen`), đặt khóa **công khai** vào `BACKUP_AGE_RECIPIENT`, cất khóa **riêng** ở nơi khác máy chủ. Mất khóa riêng là mất bản sao lưu.
-- **Chép ra ngoài máy chủ (khuyến nghị):** đặt `BACKUP_REMOTE_CMD`, ví dụ `rclone copy --no-traverse` hoặc một lệnh `scp`. Bản sao lưu chỉ nằm trên cùng máy chủ thì mất máy là mất hết.
 - File sao lưu chứa số điện thoại và địa chỉ khách thật: không đưa lên git, không chia sẻ.
+- Bản sao lưu chỉ nằm trên cùng máy chủ thì mất máy là mất hết.
+
+#### Chép ra ngoài máy chủ (tính đến 05/12/2026: **chưa bật**)
+Chủ cửa hàng làm, vì cần tài khoản lưu trữ và khóa của chính mình. Chọn nơi lưu của riêng mình (ví dụ Google Drive); không dùng máy chủ chung với dự án khác. Làm bằng đúng người dùng đang chạy cron sao lưu (`crontab -l`).
+1. **Mã hóa trước, bắt buộc khi đưa ra ngoài:** trên máy tính cá nhân tạo khóa `age-keygen -o adh-khoa-rieng.txt`. Cất tệp này ở **hai nơi ngoài máy chủ** (mất là mất mọi bản sao lưu). Trên máy chủ cài `age` rồi đặt dòng khóa công khai (`age1...`) vào `BACKUP_AGE_RECIPIENT` trong `infra/.env`.
+2. **Nơi lưu:** `rclone config` trên máy chủ, tạo một kết nối, ví dụ tên `kho-adh`.
+3. **Script chép** `~/adh-chep-ra-ngoai.sh`, rồi `chmod 700`:
+   ```bash
+   #!/usr/bin/env bash
+   exec rclone copy "$1" kho-adh:adh-sao-luu/
+   ```
+4. Đặt `BACKUP_REMOTE_CMD=` đường dẫn đầy đủ của script. **Đừng viết cả lệnh có dấu cách vào `.env`**: `backup.sh` nạp tệp này bằng shell, dòng như `BACKUP_REMOTE_CMD=rclone copy ...` không có dấu nháy làm sao lưu dừng ngay, không tạo bản nào.
+5. Chạy thử bằng đúng lệnh trong cron, rồi `rclone ls kho-adh:adh-sao-luu/` phải thấy tệp `.sql.gz.age`.
+6. Rclone không tự xóa bản cũ ở nơi lưu: thỉnh thoảng dọn, ví dụ `rclone delete --min-age 60d kho-adh:adh-sao-luu/`.
 
 ### 5. Thử khôi phục (làm định kỳ, ít nhất mỗi tháng)
 ```bash
 ./restore-test.sh            # nếu mã hóa: AGE_IDENTITY=/đường/dẫn/khóa-riêng ./restore-test.sh
 ```
+**Thử bản lấy từ ngoài máy chủ** (mới chứng minh được là cứu được khi mất máy): tải một tệp về thư mục tạm rồi đưa đường dẫn cho script. Cần bản `restore-test.sh` nhận tham số; nếu `./restore-test.sh /khong/co` không báo "không thấy tệp" thì máy chủ còn bản cũ, cập nhật tệp trước. Chép khóa riêng lên chỉ trong lúc thử rồi xóa.
+```bash
+mkdir -m 700 /tmp/adh-thu && rclone copy kho-adh:adh-sao-luu/TEN-TEP /tmp/adh-thu/
+AGE_IDENTITY=/tmp/adh-thu/adh-khoa-rieng.txt DOCKER_SUDO="sudo " ./restore-test.sh /tmp/adh-thu/TEN-TEP
+rm -r /tmp/adh-thu
+```
 Script nạp bản sao lưu mới nhất vào một cơ sở dữ liệu tạm `crm_restore_test`, kiểm tra các bảng cốt lõi, rồi xóa nó. Không đụng dữ liệu đang chạy. Kết thúc bằng dòng `THỬ KHÔI PHỤC THÀNH CÔNG`. Chưa từng khôi phục thử thì bản sao lưu chưa đáng tin.
+
+### 5-bis. Cấu hình thật của máy chủ chính (đọc ngày 05/12/2026, chỉ đọc)
+Đây là số đo tại một thời điểm; kiểm lại trước khi dựa vào.
+- Máy: RAM 1,9 GB (trống khoảng 1 GB lúc đo), đĩa 40 GB dùng 38%. Bộ nhớ tráo đổi: zram 512 MB (zstd, ưu tiên 100) và tệp 2 GB; `vm.swappiness=10`.
+- Giới hạn container: app 512 MB, postgres 256 MB, cầu nối 160 MB; đều `restart=unless-stopped`.
+- Java: `-Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=64m -Xss512k -XX:-UsePerfData -XX:+ExitOnOutOfMemoryError`.
+- Postgres: `shared_buffers=32MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=20`.
+- Cron của người dùng triển khai: sao lưu 03:17 (`COMPOSE_FILE=docker-compose.shared.yml DOCKER_SUDO="sudo "`), `auto-deploy.sh` mỗi 10 phút, hai việc của phần phân tích.
+- Sao lưu: có bản hằng ngày ở `/var/backups/adh/`; **chưa mã hóa, chưa chép ra ngoài**. `rclone` đã cài nhưng chưa có kết nối nào; `age` chưa cài. `APP_ALERT_WEBHOOK_URL` đang trống.
+- Thư mục `~/adh` đứng ở commit cũ (PR #41) và tệp compose khác `main`: **thay đổi ở `infra/` không tự lên máy chủ**. `backup.sh` và `restore-test.sh` trùng với `main` lúc đo.
 
 ### 5a. Dừng cấp chỗ, lùi ảnh và khôi phục PostgreSQL
 
