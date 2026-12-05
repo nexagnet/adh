@@ -62,6 +62,10 @@ public class ZaloSharedGroupJoin {
         verifyOwner(target);
         String resolvedCode = ZaloAccountContext.call(account,
                 () -> bridge.resolveGroupInviteLink(target.canonicalLink(), target.actorTag()));
+        if (resolvedCode == null) {
+            // Dùng tạm mã nhóm của chủ; nếu tài khoản này thấy nhóm bằng mã khác thì lượt tham gia sẽ không xác nhận được. Không ghi link vào log.
+            log.warn("Chưa tra được mã nhóm qua link bằng tài khoản {} cho nhóm ADH {}: dùng mã nhóm của chủ", account, group);
+        }
         String actorCode = resolvedCode == null ? target.ownerGroupId() : resolvedCode;
         if (!actorCode.matches("[0-9]{1,32}")) {
             throw new ImportException("Mã nhóm do phiên tham gia trả về không hợp lệ.");

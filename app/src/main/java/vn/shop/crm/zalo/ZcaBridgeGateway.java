@@ -810,6 +810,10 @@ public class ZcaBridgeGateway implements ZaloLink {
         } catch (TimedOut e) {
             return JoinGroupResult.of(JoinGroupOutcome.UNKNOWN, "TIMEOUT");
         } catch (Exception e) {
+            // Sai khóa, sai tài khoản hay cầu nối cũ chưa có đường này: cầu nối từ chối TRƯỚC khi gọi Zalo, được phép yêu cầu lại.
+            if (e instanceof IOException && e.getMessage() != null && e.getMessage().matches("HTTP (401|404|409)")) {
+                return JoinGroupResult.of(JoinGroupOutcome.NOT_DISPATCHED, "BRIDGE_REFUSED");
+            }
             log.warn("Lỗi yêu cầu tham gia nhóm qua cầu nối: {}", e.getClass().getSimpleName());
             return JoinGroupResult.of(JoinGroupOutcome.UNKNOWN, "JOIN_RESULT_UNKNOWN");
         }
