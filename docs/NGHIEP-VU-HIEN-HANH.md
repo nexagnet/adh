@@ -164,7 +164,7 @@ Tin không kèm link: khách chỉ cần đồng ý kết bạn. Tin này là ti
 | Lỗi không rõ | đánh dấu thất bại, **không tự gửi lại** |
 | Kiểm lại trước khi gửi | khách còn đủ điều kiện (chưa từ chối, chưa bị chặn, chưa bị xóa) |
 | Cầu dao | tự ngắt khi Zalo cảnh báo, mất phiên đăng nhập, lỗi lạ, 3 lỗi riêng từng người liên tiếp, hoặc 5 lần "không tìm thấy" liên tiếp. Ngắt rồi giữ nguyên tới khi người bấm "Mở lại" |
-| Phanh khẩn cấp ở bộ nối | đếm **mọi** lượt gửi, mặc định 150 mỗi ngày (ngày 05/12: cầu nối 1 đặt 1500, cầu nối 2 đặt 150), chạm phanh thì tài khoản đó tự dừng |
+| Phanh khẩn cấp ở bộ nối | đếm **mọi** lượt gửi, mặc định 150 mỗi ngày (từ 05/12/2026 cả hai cầu nối đặt 1500), chạm phanh thì tài khoản đó tự dừng |
 
 Muốn tự gửi chạy cần **ba thứ cùng lúc**: biến môi trường tự gửi bật, dịch vụ cầu nối Zalo đang chạy, và công tắc/nấc trên trang `/zalo`; thêm chiến dịch đã duyệt. Chế độ thử (mục 11) chặn khách thật ở trên cả những thứ này.
 
@@ -359,7 +359,7 @@ Trang `/performance`. Mỗi chiến dịch một dòng phễu: **đã mời → 
 | Khung giờ gửi tin | 08:00 đến 22:00 |
 | Khách nhắn chủ động mỗi ngày | mỗi tài khoản: mặc định 10, trần máy chủ đang đặt **500** (mặc định trong mã 50); tổng mọi tài khoản tối đa **200** |
 | Nghỉ giữa hai tin | cố định 120 giây (tối thiểu 100) |
-| Phanh khẩn cấp ở bộ nối | mặc định 150 lượt gửi/ngày (mọi loại); cầu nối 1 đặt 1500, cầu nối 2 đặt 150 |
+| Phanh khẩn cấp ở bộ nối | mặc định 150 lượt gửi/ngày (mọi loại); cả hai cầu nối đặt 1500 |
 | Lỗi liên tiếp làm cầu dao ngắt | 3 lỗi riêng từng người, 5 lần "không tìm thấy", hoặc Zalo cảnh báo |
 | Số lần mời một khách | mặc định 1, tối đa 3 |
 | Khoảng cách giữa các lần mời | tối thiểu 3 ngày (3 đến 30) |

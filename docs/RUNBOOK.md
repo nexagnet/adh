@@ -206,7 +206,7 @@ Script nạp bản sao lưu mới nhất vào một cơ sở dữ liệu tạm `
 - Cron của người dùng triển khai: sao lưu 03:17 (`COMPOSE_FILE=docker-compose.shared.yml DOCKER_SUDO="sudo "`), `auto-deploy.sh` mỗi 10 phút, hai việc của phần phân tích.
 - Sao lưu: có bản hằng ngày ở `/var/backups/adh/`; **chưa mã hóa, chưa chép ra ngoài**. `rclone` đã cài nhưng chưa có kết nối nào; `age` chưa cài. `APP_ALERT_WEBHOOK_URL` đang trống.
 - Thư mục `~/adh` đứng ở commit cũ (PR #41) và tệp compose khác `main`: **thay đổi ở `infra/` không tự lên máy chủ**. `backup.sh` và `restore-test.sh` trùng với `main` lúc đo.
-- Hạn mức Tin 1: `APP_ZALO_AUTO_MSG_MAX_DAILY=500` (**cố ý**, chủ dự án xác nhận 05/12/2026; mặc định là 50), trang Zalo đặt 500 cho cả hai tài khoản; tổng mọi tài khoản bị mã chặn ở 200/ngày. Phanh cầu nối `BRIDGE_MSG_DAILY`: cầu nối 1 là 1500, cầu nối 2 là 150 (mặc định). Cầu nối 2 chạm 150 lượt gửi trong ngày thì dừng cầu dao tài khoản đó và phải mở lại bằng tay.
+- Hạn mức Tin 1: `APP_ZALO_AUTO_MSG_MAX_DAILY=500` (**cố ý**, chủ dự án xác nhận 05/12/2026; mặc định là 50), trang Zalo đặt 500 cho cả hai tài khoản; tổng mọi tài khoản bị mã chặn ở 200/ngày. Phanh cầu nối `BRIDGE_MSG_DAILY`: **1500 ở cả hai cầu nối** (mặc định 150). Cầu nối 2 được chủ dự án cho nâng từ 150 ngày 05/12/2026 bằng một dòng trong `.env` của thư mục cầu nối trên máy thứ hai (bản `.env` cũ giữ cạnh đó). Chạm phanh thì dừng cầu dao tài khoản đó và phải mở lại bằng tay.
 
 ### 5a. Dừng cấp chỗ, lùi ảnh và khôi phục PostgreSQL
 
