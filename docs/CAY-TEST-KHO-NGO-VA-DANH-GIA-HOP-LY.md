@@ -2,7 +2,7 @@
 
 Ngày 24/11/2026. Yêu cầu của chủ dự án: viết thêm một cây test mới, càng nhiều nhánh càng tốt, ưu tiên các tình huống khó ngờ nhất (bất thường, hai quy tắc đụng nhau, nhiều điều kiện cùng lúc), và **đánh giá tính hợp lý** của hành vi (có hợp với mục tiêu kinh doanh và an toàn không), không chỉ kiểm đúng sai theo đặc tả.
 
-Tài liệu này thay phần đề xuất cũ ở `docs/CAY-TEST-VA-DE-XUAT-THUAT-TOAN-TAO-NHOM.md` (bản cũ vẫn giữ làm lịch sử; chỗ "sức chứa 30" của nó đã bị quyết định ngày 24/11 thay thế, xem mục 1).
+Tài liệu này thay bản đề xuất thuật toán tạo nhóm trước đó (đã gỡ khỏi repo; chỗ "sức chứa 30" của nó đã bị quyết định ngày 24/11 thay thế, xem mục 1).
 
 Mỗi nhánh dưới đây là một test tự động chạy trong CI. Cột "Mức" là đánh giá của người viết: **hợp lý** (làm đúng điều ta muốn, không cần đổi), **chấp nhận được** (hợp lý theo quy tắc nhưng có đánh đổi, ghi rõ), **chưa hợp lý** (có lựa chọn tốt hơn, ghi đề xuất). Không nhánh nào "sai theo đặc tả"; những lỗi sai thật đã tìm ra ở lượt trước đã sửa ở các PR #104 đến #109 (mục 5).
 

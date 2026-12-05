@@ -1,10 +1,11 @@
 # Hệ thống chăm sóc khách cũ qua Zalo — Giai đoạn 1
 
 Tài liệu gốc: [`01_DAC_TA_NGHIEP_VU.md`](01_DAC_TA_NGHIEP_VU.md) (nghiệp vụ, nguồn sự thật),
-[`02_NGHIEN_CUU_KY_THUAT.md`](02_NGHIEN_CUU_KY_THUAT.md) (nghiên cứu cũ, có chỗ sai),
 [`03_DINH_CHINH_KY_THUAT_VA_KE_HOACH.md`](03_DINH_CHINH_KY_THUAT_VA_KE_HOACH.md) (đính chính + kế hoạch hai giai đoạn).
 
-> **AI hoặc người mới vào làm tiếp: đọc [`CLAUDE.md`](CLAUDE.md) trước** (quy tắc làm việc, nghiệp vụ, D18, máy chủ, việc còn mở, và chỗ nào của bàn giao đã cũ). Sau đó đọc [`docs/BAN-GIAO.md`](docs/BAN-GIAO.md) (cập nhật 22/11/2026, `main` đã gộp PR #1 đến #38, trừ #25 đã đóng). Có mục "Bắt đầu nhanh cho phiên mới", trạng thái từng mốc và từng PR, các quyết định D1 đến D17, cách phân phối khách vào nhóm theo khu vực, kết quả chạy thử `zca-js`, giả định, công tắc cấu hình, cách chạy/test/CI/build ảnh, phần chưa kiểm chứng, kết quả xác nhận J&T và danh sách việc tiếp theo theo thứ tự ưu tiên. Thiết kế giao diện đã duyệt nằm ở [`docs/thiet-ke-penpot/`](docs/thiet-ke-penpot/).
+> **Phạm vi hiện tại:** [`docs/PHAM-VI.md`](docs/PHAM-VI.md).
+
+> **AI hoặc người mới vào làm tiếp: đọc [`CLAUDE.md`](CLAUDE.md) trước** (quy tắc làm việc, nghiệp vụ, D18, máy chủ, việc còn mở). Sau đó đọc [`docs/BAN-GIAO-CLAUDE-CODE.md`](docs/BAN-GIAO-CLAUDE-CODE.md) (nghiệp vụ, kiến trúc hai máy, trạng thái, cách chạy) và [`docs/NGHIEP-VU-HIEN-HANH.md`](docs/NGHIEP-VU-HIEN-HANH.md). Giao diện: [`docs/GIAO-DIEN-LAM-LAI.md`](docs/GIAO-DIEN-LAM-LAI.md).
 
 ## Trạng thái
 
@@ -122,7 +123,7 @@ người duyệt theo quy tắc của Reviewer dùng chung.
   nhận là "ĐT Nhận", dòng tiêu đề ở dòng 9). Ô SĐT có hai số ("a, b") thì lấy số hợp lệ đầu tiên; số còn lại vẫn nằm trong
   dữ liệu gốc của vận đơn. Trạng thái "Đã hủy giao" chưa gán nghĩa, chủ shop tự chọn trong **Trạng thái đơn**.
   File thật nằm ở `data_product/` (chứa dữ liệu khách thật, **không đưa lên git/chia sẻ**).
-- **J&T:** cấu trúc file xuất trên cổng khách hàng J&T đã được xác nhận (14 cột, SĐT đầy đủ, tỉnh nằm trong "Địa chỉ hành chính"; chi tiết ở `docs/BAN-GIAO.md` mục 8). Bộ nhập đã đọc theo tên cột và gộp nhiều file (PR #9), nhưng `fixtures/jt_sample.csv` vẫn là file giả lập có cột khác và test chưa dùng file J&T thật.
+- **J&T:** cấu trúc file xuất trên cổng khách hàng J&T đã được xác nhận (14 cột, SĐT đầy đủ, tỉnh nằm trong "Địa chỉ hành chính"). Bộ nhập đã đọc theo tên cột và gộp nhiều file (PR #9), nhưng `fixtures/jt_sample.csv` vẫn là file giả lập có cột khác và test chưa dùng file J&T thật.
   Cần một file mẫu thật (đã ẩn thông tin cá nhân) để chắc chắn.
   Chọn cột và gán nghĩa trạng thái làm được ngay trên giao diện, không cần sửa code.
 - Ánh xạ trạng thái Viettel Post lấy từ hướng dẫn "Quản lý vận đơn" của hãng. "Chờ xử lý" cố ý **chưa gán** vì chưa rõ nghĩa.

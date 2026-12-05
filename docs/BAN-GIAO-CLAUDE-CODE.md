@@ -129,5 +129,5 @@ Làm một lần. Nếu bước nào lỗi, chụp màn hình rồi hỏi Claude
 | AI đề xuất chiến dịch | [THIET-KE-AI-DE-XUAT-CHIEN-DICH.md](THIET-KE-AI-DE-XUAT-CHIEN-DICH.md), [THIET-KE-CAU-HINH-CHIEN-DICH-LINH-DONG.md](THIET-KE-CAU-HINH-CHIEN-DICH-LINH-DONG.md) |
 | AI trả lời khách | [THIET-KE-AI-TRA-LOI.md](THIET-KE-AI-TRA-LOI.md), [THIET-KE-AI-DOC-TIN-DEN.md](THIET-KE-AI-DOC-TIN-DEN.md) |
 | Phân tích dữ liệu | [HUONG-DAN-PHAN-TICH-DU-LIEU.md](HUONG-DAN-PHAN-TICH-DU-LIEU.md) |
-| Chạy thử có kiểm soát | [HUONG-DAN-CHAY-THU-TOAN-DIEN.md](HUONG-DAN-CHAY-THU-TOAN-DIEN.md), [BAN-GIAO-CHIEN-DICH-THU.md](BAN-GIAO-CHIEN-DICH-THU.md) |
+| Chạy thử có kiểm soát | [HUONG-DAN-CHAY-THU-TOAN-DIEN.md](HUONG-DAN-CHAY-THU-TOAN-DIEN.md) |
 | Điểm review còn mở | [DIEM-REVIEW-CON-MO.md](DIEM-REVIEW-CON-MO.md) |

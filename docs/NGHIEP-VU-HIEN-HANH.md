@@ -391,7 +391,7 @@ Trang `/performance`. Mỗi chiến dịch một dòng phễu: **đã mời → 
 
 ## 9. Chỗ mã và tài liệu mâu thuẫn, và cách đọc
 
-Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, rồi tới `docs/BAN-GIAO.md` mục 0; mã đang chạy (`main`) là bằng chứng cuối cùng. Các chỗ lệch mình đã gặp:
+Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, còn mã đang chạy (`main`) là bằng chứng cuối cùng. Các chỗ lệch mình đã gặp:
 
 1. **"Mỗi khách đúng một tin"** (CLAUDE.md mục 2, 3) và **mời 1 đến 3 lần** (D21). Hiểu đúng: Tin 1 chỉ **một lần cho một khách**; chiến dịch bật nhiều lần thì thêm tối đa 2 tin nhắc, **mặc định vẫn 1 lần**. Các chỗ ghi "một tin" nên đọc là "mặc định một tin".
 2. **Hạn mức ngày:** tài liệu cũ ghi "mặc định 10, trần 25" hoặc "đếm theo tin". Mã hiện tại: mặc định **10 khách**, trần **50 khách**, chỉ Tin 1 và tin nhắc tính. Trần 25 từng bị cài nhầm trong file compose (và không có tác dụng vì tên biến không khớp); đã sửa ở nhánh chính nhưng **thư mục cấu hình trên máy chủ có thể còn bản cũ** (cron chỉ kéo ảnh). Phải kiểm trước khi thử.
@@ -404,7 +404,7 @@ Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, rồi tới `doc
 9. **Khung giờ:** gửi tin 08:00 đến 22:00, nhưng **thêm vào nhóm** có khung giờ mặc định riêng 07:00 đến 22:00 trong cấu hình. Hai thứ tách nhau; nếu muốn thống nhất cần bạn quyết.
 10. **Chiến dịch thử đã xóa (24/11/2026):** migration `V45` bỏ hai bảng `test_run` và `test_target`; `TestMode` không còn truy vấn `test_target`.
 11. **Tài liệu thiết kế D21 ghi "PR 2 chưa có giao diện nên chưa dùng được từ web"**: đã cũ. Trang `/advisor` có từ PR 3 (#85).
-12. **Tài liệu `BAN-GIAO.md` mục 1 đến 10** đã cũ (ghi "chưa deploy", "không tự gửi tin"...). Đừng làm theo; đã thay bởi mục 0 của nó và `CLAUDE.md`.
+12. **Bản bàn giao cũ `docs/BAN-GIAO.md`** đã gỡ khỏi repo ngày 05/12/2026 (cần thì xem lịch sử git).
 13. **Số liệu máy chủ** (khoảng 636 khách, 335 đã duyệt, công tắc nào đang bật) là theo báo cáo ngày 23/11, không phải kiểm trực tiếp; cần kiểm lại trên máy chủ trước khi tin.
 
 ---

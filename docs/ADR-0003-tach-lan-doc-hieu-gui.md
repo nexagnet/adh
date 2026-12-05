@@ -23,7 +23,7 @@ Giữ một ứng dụng, một cơ sở dữ liệu và hai máy như hiện na
 
 Phạm vi là tin riêng. Sự kiện kết bạn vẫn đi theo đường hiện nay.
 
-Quyết định này **đổi mục 6 của `KE-HOACH-CHOT-DON-ZALO-VA-API-JT.md` bản 3** (PR #251, chưa gộp): bước R1 dùng ứng dụng kéo tin (long-poll khi cần) thay cho cầu nối đẩy tin.
+Quyết định này **đổi mục 6 của `KE-HOACH-CHOT-DON-ZALO-VA-API-JT.md` bản 3** (PR #251, chưa gộp; kế hoạch đã hủy ngày 05/12/2026, xem `PHAM-VI.md`): bước R1 dùng ứng dụng kéo tin (long-poll khi cần) thay cho cầu nối đẩy tin.
 
 ## 3. Làn đọc
 

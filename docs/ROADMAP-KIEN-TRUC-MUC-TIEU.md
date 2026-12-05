@@ -4,6 +4,8 @@ Ngày 02/12/2026. **Chủ dự án đã duyệt lộ trình ngày 02/12/2026**, 
 
 Căn cứ: `docs/ADR-0003-tach-lan-doc-hieu-gui.md` và mục 5, 6 của `docs/DE-XUAT-TAI-CAU-TRUC.md` (PR #257, đầu nhánh `da11357`, CI xanh, **chưa gộp**). Mã đối chiếu: `main` tại `0838526`.
 
+> **05/12/2026:** phạm vi repo đã khóa ([PHAM-VI.md](PHAM-VI.md)). Kế hoạch chốt đơn và các phần phụ thuộc nó trong tài liệu này (đọc tin nhóm, API J&T, PR #251 đến #256) đã hủy. Phần ba làn vẫn áp dụng.
+
 ## 1. Mục tiêu và phạm vi
 
 Tách việc Zalo trong cùng một ứng dụng thành ba làn: **đọc** (lưu tin ngay), **hiểu** (AI xử lý tin đã lưu), **gửi** (một luồng, nơi duy nhất tự động ghi lên Zalo). Tin của khách không còn chờ việc gửi hay AI.

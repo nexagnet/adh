@@ -1,0 +1,73 @@
+# Phạm vi repo `adh` (khóa ngày 05/12/2026)
+
+Chủ dự án chốt ngày 05/12/2026:
+
+> Phạm vi chỉ có **mời khách vào nhóm** và **trả lời tin nhắn riêng của khách lúc mời**. Không làm tự tạo đơn J&T ở repo này.
+
+Việc ưu tiên trong khoảng 3 tháng: phần mời nhóm Zalo **chạy ổn**. Người dùng trong 6 tháng: chủ dự án và mẹ. Chưa cần kênh mới.
+
+Khi tài liệu khác (kể cả `CLAUDE.md`, ADR, lộ trình) mâu thuẫn với file này về **việc được làm**, file này thắng. Quy tắc an toàn trong `CLAUDE.md` vẫn giữ nguyên.
+
+## 1. Trong phạm vi
+
+| Việc | Gồm |
+|---|---|
+| Lấy danh sách khách | Nhập file J&T và Viettel Post, extension nhập đơn J&T, số lần mua, khu vực |
+| Chọn khách và mời | Chiến dịch, bộ lọc, đồng ý và từ chối liên hệ, Tin 1, lời mời và nhận kết bạn |
+| Vào nhóm | Thêm vào nhóm, tạo nhóm theo khu vực, phó nhóm, nhóm dùng chung |
+| Tin riêng lúc mời | Đọc và lưu tin, nhận ra khách từ chối, trả lời về nhóm và ưu đãi, còn lại chuyển người thật |
+| An toàn và vận hành | Hạn mức, cầu dao, chế độ thử, cảnh báo, hai tài khoản phụ, triển khai, sao lưu |
+
+## 2. Đóng băng: giữ nguyên, chỉ sửa lỗi
+
+Mã đã có nhưng không phát triển thêm. Muốn **gỡ** hay đổi hành vi phải được chủ dự án duyệt riêng.
+
+- AI đề xuất chiến dịch (`/advisor`), bản đồ và thời tiết.
+- Bảng hiệu quả (`/performance`), nhập đối soát, phân tích dữ liệu.
+- Tin nhắc lần 2 và 3, khách từng từ chối quay lại, việc bảo hành và khiếu nại.
+- Gói `bot` (trợ lý trong nhóm, chưa nối kênh thật) và đường gửi cũ trong gói `send`.
+
+## 3. Ngoài phạm vi
+
+- Chốt đơn, đơn bán, danh mục hàng, bảng giá, tồn kho, thanh toán.
+- Tự tạo, hủy, in đơn bằng API J&T.
+- Đọc hoặc trả lời tin trong nhóm Zalo.
+- Zalo OA, Facebook, TikTok, chat trên web.
+- Tài khoản nhân viên, phân quyền, nhiều shop.
+- Tài khoản Zalo phụ thứ ba trở đi.
+- RabbitMQ, Redis, Python, LangGraph, Chatwoot, API cho AI agent.
+
+Hình "kiến trúc mục tiêu" (cổng kênh, hàng đợi, lõi nghiệp vụ, AI agent) là ý tưởng dài hạn, **không phải việc của repo này lúc này**.
+
+## 4. Kế hoạch làm xong phạm vi (chủ dự án duyệt ngày 05/12/2026)
+
+Coi là xong khi:
+
+1. Mọi tin của khách đã được mời, kể cả ảnh hay nhãn dán, đều được trả lời, chuyển người thật hoặc ghi là không cần đáp.
+2. Có việc cần người thật thì mẹ nhận được báo trong 5 phút.
+3. 95% tin được lưu trong 5 giây, đo ít nhất 3 ngày.
+4. Một cầu nối hỏng không làm tài khoản kia đứng.
+5. Đã phục hồi thử thành công từ bản sao lưu nằm ngoài máy chủ.
+6. Tài liệu khớp với mã.
+
+| Đợt | Việc | Cần duyệt hoặc cần người |
+|---|---|---|
+| 0 | Đưa file phạm vi và phần dọn tài liệu lỗi thời vào `main` | Chủ dự án gộp tay (sửa `CLAUDE.md`) |
+| 1 | Biết thực trạng: quyền thêm khách vào nhóm dùng chung (ghi chú 28/11: hết hạn khoảng 21:29 ngày 04/12), dòng `đếm tin đến:` ở hai cầu nối (PR #264), độ trễ lưu tin (`ROADMAP-KIEN-TRUC-MUC-TIEU.md`, PR-1), công tắc đang bật | Cần đọc trên máy chủ |
+| 2a | Khách gửi ảnh, nhãn dán, ghi âm: tạo việc cho mẹ, không tải tệp về (nay cầu nối bỏ qua, chỉ đếm) | **Duyệt riêng:** `no-send.test.mjs` đang khóa bộ lọc này |
+| 2b | Báo cho mẹ khi có việc cần người thật, không kèm dữ liệu khách (theo mẫu `WebhookHealthNotifier`) | Mẹ cài ứng dụng nhận báo |
+| 3 | Một cầu nối không hỏi được thì tài khoản kia vẫn gửi; Zalo cảnh báo vẫn dừng như cũ | **Duyệt riêng:** đổi hành vi (ADR-0003 mục 11) |
+| 4 | Ca đánh dấu đã kết bạn bằng tay mà thiếu mã Zalo; ba điểm nhóm dùng chung trong `DIEM-REVIEW-CON-MO.md`; xác minh mẹ là phó nhóm và việc tự thêm ở cả hai tài khoản | Thao tác trên trang `/zalo` |
+| 2c | Trợ lý AI không chen vào khi mẹ đã trả lời | **Duyệt riêng:** phải đọc tin do chính tài khoản phụ gửi; thiết kế trước |
+| 5 | Sao lưu ra ngoài máy chủ, phục hồi thử, ghi cấu hình thật của máy vào `RUNBOOK.md` | Chủ dự án chọn nơi lưu và tự đặt khóa |
+| 6 | Thử AI với câu tiếng Việt giả, xem giao diện trên điện thoại, cập nhật tài liệu, hướng dẫn PDF có ảnh | Chủ dự án xem và xác nhận |
+
+Thứ tự: 0, 1, 2a, 2b, 3, 4, 2c, 5, 6; đợt 5 làm song song được. Mỗi việc một PR nhỏ có test, gộp sau 22:00, không nới hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
+
+Giả định của đợt 2: mẹ trả lời khách bằng điện thoại đăng nhập tài khoản phụ và nhận báo qua một ứng dụng thông báo miễn phí. Khác thì sửa đợt này trước khi làm.
+
+Việc chỉ chủ dự án làm được: đổi tên và ảnh tài khoản Zalo phụ; có tên miền thật rồi mới in giấy A5.
+
+## 5. Đổi phạm vi
+
+Thêm việc ở mục 2 hoặc 3 thì sửa file này trước, ghi ngày và câu chốt của chủ dự án, rồi mới viết mã.

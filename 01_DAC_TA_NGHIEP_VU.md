@@ -5,7 +5,7 @@
 **Đối tượng đọc:** Chủ cửa hàng, bố mẹ vận hành, Claude Code và người phát triển.  
 **Phạm vi kinh doanh:** Cửa hàng chuyên áo điều hòa và các phụ kiện liên quan (pin, quạt, linh kiện). Không mở rộng tùy tiện sang ngành hàng khác.
 
-> **Nguyên tắc đọc:** Các mục ghi **ĐÃ CHỐT** là quyết định nghiệp vụ của chủ cửa hàng. Mục ghi **ĐỀ XUẤT / CẦN KIỂM CHỨNG** không được tự động biến thành chức năng bắt buộc. Phần kiến trúc và repo nằm ở file `02_NGHIEN_CUU_KY_THUAT.md`.
+> **Nguyên tắc đọc:** Các mục ghi **ĐÃ CHỐT** là quyết định nghiệp vụ của chủ cửa hàng. Mục ghi **ĐỀ XUẤT / CẦN KIỂM CHỨNG** không được tự động biến thành chức năng bắt buộc. Phần kiến trúc và kế hoạch nằm ở file `03_DINH_CHINH_KY_THUAT_VA_KE_HOACH.md`.
 
 ## 1. Bối cảnh và mục tiêu
 
@@ -235,7 +235,7 @@ Những tình huống trên là **ràng buộc chất lượng/điểm kiểm tr
 ## 13. Quy tắc dành cho Claude Code
 
 1. **Không thay đổi nghiệp vụ đã chốt** bằng suy đoán của AI. Khi có mâu thuẫn, báo và hỏi ngắn gọn.
-2. Đọc file kỹ thuật `02_NGHIEN_CUU_KY_THUAT.md` để chọn phương án triển khai; mọi tính năng chưa xác minh phải làm POC trước.
+2. Đọc file kỹ thuật `03_DINH_CHINH_KY_THUAT_VA_KE_HOACH.md` để chọn phương án triển khai; mọi tính năng chưa xác minh phải làm POC trước.
 3. **V1 trước**, không viết đầy đủ kiến trúc nhân viên V2 hoặc tổng đài V3 chỉ vì muốn “chuẩn doanh nghiệp”.
 4. Không gửi SMS thật, không tạo/thêm nhóm thật, không đăng nhập Zalo thật, không xử lý danh sách khách thật cho đến khi chủ cửa hàng cấu hình và cho phép.
 5. Dùng dữ liệu giả trong phát triển; kiểm tra riêng về quyền xử lý dữ liệu khách và sự đồng ý nhận lời mời trước khi gửi SMS.
