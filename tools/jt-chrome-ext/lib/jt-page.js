@@ -1,6 +1,6 @@
 // Các hàm chạy TRONG tab J&T đã đăng nhập (chrome.scripting.executeScript, world MAIN).
 // Mỗi hàm phải tự đủ (không dùng biến ngoài) vì được chuyển sang trang J&T dưới dạng mã.
-// Extension chỉ: đọc trạng thái, gõ hai ô ngày, bấm "Tra cứu" (trước là "Tìm kiếm") và bấm "Xuất". Không đăng nhập, không sửa/hủy/in đơn.
+// Extension chỉ: đọc trạng thái, gõ hai ô ngày, bấm "Tra cứu" (trước là "Tìm kiếm") và bấm "Tải xuống" (trước là "Xuất"). Không đăng nhập, không sửa/hủy/in đơn.
 
 /** Cài bộ bắt file: ghi lại các Blob mà trang J&T tạo ra khi tải file về (xuất đơn, tải đối soát). */
 export function jtInstall() {
@@ -52,7 +52,7 @@ export async function jtDrain() {
 export function jtState() {
   const inputs = [...document.querySelectorAll('input.ccmvn-range-input')];
   const ro = document.querySelectorAll('input[readonly]');
-  const exp = [...document.querySelectorAll('button.ccmvn-button--green')].find((b) => /Xuất/.test(b.innerText));
+  const exp = [...document.querySelectorAll('button')].find((b) => /^\s*(Tải xuống|Xuất)\s*\(/.test(b.innerText.normalize('NFC')));
   const shown = /Hiển thị:\s*([\d.,]+)\s*đơn hàng/.exec(document.body.innerText);
   return {
     url: location.href,
@@ -93,12 +93,19 @@ export function jtSearch() {
   return true;
 }
 
-/** Bấm nút "Xuất (N)" nếu nhãn có đúng N đơn; trả về lý do nếu không bấm. */
+/** Bấm nút "Tải xuống (N)" (J&T trước gọi "Xuất (N)", đổi tên, thấy trên J&T thật 08/12/2026) nếu đúng N đơn. */
 export function jtExport(expected) {
-  const btn = [...document.querySelectorAll('button.ccmvn-button--green')].find((b) => /Xuất/.test(b.innerText));
-  if (!btn) return { ok: false, reason: 'Không thấy nút Xuất.' };
-  const label = btn.innerText.trim();
-  if (!label.includes(`(${expected})`)) return { ok: false, reason: `Nút "${label}" không khớp ${expected} đơn.` };
+  // Tìm theo chữ trên nút, không theo màu/lớp CSS (J&T đổi giao diện là mất). Chỉ bấm nút "Tải xuống"/"Xuất" có đúng (N).
+  const label = (b) => b.innerText.replace(/\s+/g, ' ').trim().normalize('NFC');
+  const all = [...document.querySelectorAll('button')];
+  const exports = all.filter((b) => /^(Tải xuống|Xuất) ?\(/.test(label(b)));
+  if (!exports.length) {
+    // Chỉ ghi chữ ngắn trên nút (để biết J&T đổi thành gì), không ghi nội dung bảng đơn.
+    const seen = [...new Set(all.map(label).filter((t) => t && t.length <= 30))].slice(0, 20);
+    return { ok: false, reason: `Không thấy nút Tải xuống (các nút đang có: ${seen.join(' | ') || 'không có'}).` };
+  }
+  const btn = exports.find((b) => label(b).includes(`(${expected})`));
+  if (!btn) return { ok: false, reason: `Nút "${label(exports[0])}" không khớp ${expected} đơn.` };
   btn.click();
-  return { ok: true, label };
+  return { ok: true, label: label(btn) };
 }

@@ -79,7 +79,7 @@ export function parseShownCount(text) {
   return m ? Number(m[1].replace(/[.,]/g, '')) : null;
 }
 
-/** Đọc "Xuất (N)" ở nhãn nút; null nếu nhãn không có số. */
+/** Đọc "(N)" ở nhãn nút tải; null nếu nhãn không có số. */
 export function parseExportCount(label) {
   const m = /\(([\d.,]+)\)/.exec(String(label));
   return m ? Number(m[1].replace(/[.,]/g, '')) : null;
