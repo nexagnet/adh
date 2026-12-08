@@ -6,7 +6,7 @@ Extension lấy file Excel **đơn hàng** và file **đối soát** từ cửa 
 - **Đăng nhập J&T:** nếu bạn lưu tài khoản J&T trong extension, nó tự điền đăng nhập; nếu J&T hỏi OTP, nó đọc mã từ tab Gmail đã đăng nhập (xem mục "Tự đăng nhập J&T"). Nếu không lưu, bạn tự đăng nhập J&T trong một tab Chrome như trước.
 - **Captcha: extension không né và không giải.** J&T hiện captcha trượt ghép hình thì extension dừng, giữ tab J&T và gửi thông báo Chrome để bạn tự trượt, rồi chạy lại.
 - Tài khoản J&T và (nếu bạn tích "Nhớ tài khoản") tài khoản adh chỉ nằm trong bộ nhớ riêng của extension trên máy này (`chrome.storage.local`), không gửi đi đâu ngoài chính J&T và adh, không có trên máy chủ adh. Nút "Xóa tài khoản đã lưu" xóa sạch. Ai dùng được hồ sơ Chrome này thì có thể xem được chúng.
-- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tra cứu** và **Xuất**. Không sửa, hủy hay in đơn. Với đối soát, bạn tự bấm "Tải về", nó chỉ nhận file.
+- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tra cứu** và **Tải xuống**. Không sửa, hủy hay in đơn. Với đối soát, bạn tự bấm "Tải về", nó chỉ nhận file.
 - Chạy tay thì **luôn có bước xem trước và bạn bấm "Xác nhận nhập vào adh"**. Chạy theo lịch thì tự xác nhận **chỉ khi bản xem trước sạch** (có dòng hợp lệ, 0 dòng lỗi, không trạng thái chưa rõ nghĩa, không chạm giới hạn 500 đơn, không dòng trùng); không sạch thì để nguyên bản xem trước và báo bạn.
 - Dữ liệu khách (file Excel) chỉ nằm trong bộ nhớ của tab bảng điều khiển rồi bị bỏ. Nếu Chrome lỡ lưu file J&T xuống thư mục Tải xuống thì extension xóa file đó.
 - Lịch hằng ngày dùng `chrome.alarms`: chỉ chạy khi Chrome đang mở (đang đóng thì chạy lúc mở lại).
@@ -31,12 +31,12 @@ Extension dùng chung giữa cửa sổ thường và cửa sổ ẩn danh (`"in
 
 1. Đăng nhập J&T (`khachhang.jtexpress.vn`) trong một tab Chrome.
 2. Mở bảng điều khiển, đăng nhập admin adh.
-3. Tab **Đơn hàng**, bấm **Lấy file từ J&T và xem trước**. Extension đọc khoảng ngày adh gợi ý (hoặc khoảng bạn tự chọn), chia nhỏ nếu quá 31 ngày, gõ ngày, tìm kiếm, kiểm tra số đơn khớp nút **Xuất (N)**, bấm Xuất và tải các file lên adh.
+3. Tab **Đơn hàng**, bấm **Lấy file từ J&T và xem trước**. Extension đọc khoảng ngày adh gợi ý (hoặc khoảng bạn tự chọn), chia nhỏ nếu quá 31 ngày, gõ ngày, tìm kiếm, kiểm tra số đơn khớp nút **Tải xuống (N)**, bấm nút đó và tải các file lên adh.
    - Khoảng nào vượt 500 đơn thì tự chia đôi khoảng ngày.
    - Nếu không tự gõ được ngày trên J&T, extension báo trong nhật ký và chờ tối đa 3 phút để bạn tự chọn "Thời gian tạo" và bấm Tra cứu.
 4. Đọc bảng xem trước (tổng dòng, hợp lệ, đơn mới, đã có, đổi trạng thái, lỗi, trạng thái chưa rõ nghĩa), rồi bấm **Xác nhận nhập vào adh** hoặc **Hủy**.
 
-Extension dừng và báo lỗi (không nhập thiếu) khi: J&T đưa về trang đăng nhập, bộ lọc không phải "Thời gian tạo", số đơn không khớp nút Xuất, adh chưa đoán được cột bắt buộc.
+Extension dừng và báo lỗi (không nhập thiếu) khi: J&T đưa về trang đăng nhập, bộ lọc không phải "Thời gian tạo", số đơn không khớp nút Tải xuống, adh chưa đoán được cột bắt buộc.
 
 ## Tự đăng nhập J&T (OTP từ Gmail)
 
@@ -68,6 +68,7 @@ Chỉ nhận file có tên dạng `<mã khách>-yyyyMMdd-MMdd.xlsx`; file khác 
 
 - **Đã kiểm thử tự động** (`npm test`, 14 test): các hàm ngày tháng, chia khoảng, đọc số đơn; toàn bộ luồng với adh (đăng nhập có CSRF, tải lên, bước chọn cột, xem trước, xác nhận, đối soát, chặn form gửi đi máy chủ lạ) trên máy chủ giả mô phỏng HTML adh.
 - **Đã thử trên J&T thật ngày 02/12/2026** (trang đơn hàng, bằng chính mã chạy trong tab J&T): bộ chọn `input.ccmvn-range-input`, `button.ccmvn-button--green` và "Hiển thị: N đơn hàng" khớp; gõ ngày bằng sự kiện giả lập được ô ngày của J&T nhận (20/11 đến 25/11 ra 7 đơn, nút `Xuất (7)`); J&T tạo file xuất bằng Blob trong trang rồi bấm một liên kết có thuộc tính `download`, bộ bắt file bắt được đúng file (xlsx, 7 đơn). Phát hiện khi thử: nút tìm trên J&T nay tên là **"Tra cứu"** (không còn "Tìm kiếm"), đã sửa.
+- **08/12/2026:** J&T đổi tên nút "Xuất (N)" thành **"Tải xuống (N)"**. Extension nay tìm nút theo chữ (nhận cả hai tên), không theo lớp CSS; đã kiểm trên J&T thật qua Microsoft Edge (17/11 đến 08/12, 45 đơn, nhận file xlsx).
 - **Tự đăng nhập, OTP Gmail và lịch hằng ngày chưa chạy thật.** Đã kiểm tra: hàm nhận diện trang J&T trả đúng trạng thái "đã đăng nhập" trên trang thật, và widget captcha của J&T (Tencent) luôn có sẵn nhưng ẩn nên chỉ tính là captcha khi đang hiện trên màn hình; các hàm đọc OTP, quyết định tự xác nhận và tính giờ chạy có test. Chưa kiểm chứng: dạng trang đăng nhập và trang OTP của J&T, cách Gmail dựng danh sách thư (bộ chọn `tr.zA`, `.bog`, `.y2`, `.xW`), và báo thức chạy khi Chrome mở lúc đến giờ. Lần chạy đầu hãy mở bảng điều khiển, bấm **Chạy thử ngay như tự động** khi đang có mặt và đọc nhật ký.
 - **Đã chạy trọn một vòng đơn hàng trong extension đã cài ngày 02/12/2026** (36 đơn từ J&T thật nhập vào adh thật). Chưa thử tab Đối soát với J&T thật. Gặp lỗi thì đọc nhật ký ở cuối bảng điều khiển và báo lại để chỉnh.
 

@@ -107,8 +107,13 @@ for (const tab of document.querySelectorAll('.tab')) {
 // ---------- tab J&T ----------
 
 async function run(tabId, func, args = []) {
-  const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func, args });
-  return r?.result;
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func, args });
+    return r?.result;
+  } catch (e) {
+    if (/No tab with id/i.test(e.message)) throw new Error('Tab J&T (hoặc Gmail) đã bị đóng giữa chừng. Giữ tab mở rồi bấm lại.');
+    throw e;
+  }
 }
 
 async function waitTabComplete(tabId) {
