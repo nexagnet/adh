@@ -4,7 +4,7 @@ import * as jt from './lib/jt-page.js';
 import * as jtl from './lib/jt-login.js';
 import * as gm from './lib/gmail.js';
 import {
-  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME,
+  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
   fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, extractOtp, autoCommitVerdict, nextRunAt,
 } from './lib/util.js';
 
@@ -452,7 +452,7 @@ const ALARM = 'adh-daily-sync';
 class NeedsHuman extends Error {}
 
 async function loadCfg() {
-  const c = await chrome.storage.local.get(['adhUser', 'adhPass', 'jtUser', 'jtPass', 'gmailQuery', 'dailyEnabled', 'dailyTime', 'lastRun']);
+  const c = await chrome.storage.local.get(['adhUser', 'adhPass', 'jtUser', 'jtPass', 'gmailQuery', 'gmailAccount', 'dailyEnabled', 'dailyTime', 'lastRun']);
   return { ...c, gmailQuery: c.gmailQuery || DEFAULT_GMAIL_QUERY, dailyTime: c.dailyTime || DEFAULT_DAILY_TIME };
 }
 
@@ -467,6 +467,7 @@ async function renderCfg() {
   $('jt-user').value = c.jtUser || '';
   $('jt-pass').placeholder = c.jtPass ? '(đã lưu mật khẩu; để trống để giữ nguyên)' : 'Mật khẩu J&T';
   $('gmail-query').value = c.gmailQuery;
+  $('gmail-account').value = c.gmailAccount || '';
   $('daily-enabled').checked = !!c.dailyEnabled;
   $('daily-time').value = c.dailyTime;
   setStatus('auto-status', describeLastRun(c.lastRun), c.lastRun?.status === 'error');
@@ -483,6 +484,7 @@ $('auto-save').addEventListener('click', async () => {
     const set = {
       jtUser: $('jt-user').value.trim(),
       gmailQuery: $('gmail-query').value.trim() || DEFAULT_GMAIL_QUERY,
+      gmailAccount: $('gmail-account').value.trim(),
       dailyEnabled: $('daily-enabled').checked,
       dailyTime: $('daily-time').value || DEFAULT_DAILY_TIME,
     };
@@ -500,7 +502,7 @@ $('auto-save').addEventListener('click', async () => {
 });
 
 $('auto-clear').addEventListener('click', async () => {
-  await chrome.storage.local.remove(['adhUser', 'adhPass', 'jtUser', 'jtPass']);
+  await chrome.storage.local.remove(['adhUser', 'adhPass', 'jtUser', 'jtPass', 'gmailAccount']);
   await chrome.storage.local.set({ dailyEnabled: false });
   await applySchedule(false);
   await renderCfg();
@@ -509,8 +511,8 @@ $('auto-clear').addEventListener('click', async () => {
 
 // ---------- tự đăng nhập J&T (OTP từ Gmail) ----------
 
-async function gmailOpen(query) {
-  const url = `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(query)}`;
+async function gmailOpen(account, query) {
+  const url = gmailSearchUrl(account, query);
   // Luôn mở tab Gmail riêng (không chiếm tab Gmail bạn đang dùng) và đóng lại khi xong.
   const t = await chrome.tabs.create({ url, active: false });
   await waitTabComplete(t.id);
@@ -520,22 +522,32 @@ async function gmailOpen(query) {
 /** Mở Gmail ở trang tìm thư OTP của J&T và chụp danh sách thư hiện có (TRƯỚC khi J&T gửi OTP). */
 const GMAIL_NOT_SIGNED_IN = 'Gmail chưa đăng nhập trong Chrome này (Google đưa về trang đăng nhập). Hãy đăng nhập Gmail, đúng tài khoản nhận OTP của J&T và là tài khoản đầu tiên trong Chrome, rồi chạy lại.';
 
-async function gmailCheckSignedIn(tabId) {
+const gmailWrongAccount = (account) => `Không mở được hộp thư ${account} (nơi J&T gửi OTP). Hãy đăng nhập thêm tài khoản Gmail này trong trình duyệt rồi chạy lại, hoặc sửa ô "Gmail nhận OTP".`;
+
+/** Trả 'match' khi tab đang đúng hộp thư (hoặc chưa biết email), 'unknown' khi Gmail chưa tải xong. */
+async function gmailCheckSignedIn(tabId, account) {
   const t = await chrome.tabs.get(tabId);
-  if (!/^https:\/\/mail\.google\.com\/mail\//.test(t.url || '')) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
+  if (!/^https:\/\/mail\.google\.com\/mail\//.test(t.url || '')) throw new NeedsHuman(account ? gmailWrongAccount(account) : GMAIL_NOT_SIGNED_IN);
+  if (!account) return 'match';
+  const state = gmailAccountState(t.title, account);
+  if (state === 'other') throw new NeedsHuman(gmailWrongAccount(account));
+  return state;
 }
 
-async function gmailBegin(query) {
-  const g = await gmailOpen(query);
+async function gmailBegin(account, query) {
+  const g = await gmailOpen(account, query);
   try {
     let snapshot = [];
+    let state = 'unknown';
     for (let i = 0; i < 20; i++) {
       await sleep(1000);
-      await gmailCheckSignedIn(g.tabId);
+      state = await gmailCheckSignedIn(g.tabId, account);
+      if (state !== 'match') continue; // chưa chắc đúng hộp thư thì chưa đọc gì
       snapshot = await run(g.tabId, gm.gmailSnapshot) ?? [];
       if (snapshot.length) break;
     }
-    return { ...g, query, snapshot };
+    if (state !== 'match') throw new NeedsHuman(gmailWrongAccount(account));
+    return { ...g, account, query, snapshot };
   } catch (e) {
     await chrome.tabs.remove(g.tabId).catch(() => {});
     if (e instanceof NeedsHuman) throw e;
@@ -553,7 +565,7 @@ async function gmailWaitOtp(g) {
     await chrome.tabs.reload(g.tabId);
     await waitTabComplete(g.tabId);
     await sleep(2500);
-    await gmailCheckSignedIn(g.tabId);
+    if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') continue;
     const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
     for (const text of r?.fresh ?? []) {
       const code = extractOtp(text);
@@ -583,15 +595,27 @@ async function waitHumanCaptcha(tabId) {
   throw new NeedsHuman('Chờ quá 5 phút mà captcha J&T chưa được trượt. Hãy trượt tay rồi chạy lại.');
 }
 
+/** Đang đăng nhập J&T thì ghi nhớ email nhận OTP cho lần sau (chỉ khi ô "Gmail nhận OTP" còn trống). */
+async function rememberJtEmail(tabId) {
+  const { gmailAccount } = await chrome.storage.local.get('gmailAccount');
+  if (gmailAccount) return;
+  const email = await run(tabId, jtl.jtAccountEmail).catch(() => null);
+  if (!email) return;
+  await chrome.storage.local.set({ gmailAccount: email });
+  $('gmail-account').value = email;
+  log('Đã ghi nhớ Gmail nhận OTP theo tài khoản J&T đang đăng nhập (xem ô "Gmail nhận OTP").');
+}
+
 /** Đưa tab J&T tới trạng thái đã đăng nhập. Gặp captcha hay cần người thì ném NeedsHuman (không né, không giải). */
 async function ensureJtLogin(tabId) {
   const cfg = await loadCfg();
+  if (!cfg.gmailAccount) log('Chưa biết Gmail nhận OTP: sẽ tìm trong tài khoản Gmail đầu tiên. Nếu J&T gửi về hộp thư khác, điền ô "Gmail nhận OTP" rồi lưu.');
   let gmail = null; let gmailFailed = null; let loginTried = 0; let otpTried = 0; let loading = 0; let navTried = 0;
   try {
     for (let step = 0; step < 60; step++) {
       checkCancel();
       const s = await run(tabId, jtl.jtDetect);
-      if (s.state === 'orders') return;
+      if (s.state === 'orders') { await rememberJtEmail(tabId); return; }
       if (s.state === 'captcha' || (s.state === 'login' && s.hasCaptcha && loginTried > 0)) {
         await waitHumanCaptcha(tabId); // chờ bạn tự trượt; không né, không giải
         continue;
@@ -602,7 +626,7 @@ async function ensureJtLogin(tabId) {
         // Chụp danh sách thư Gmail TRƯỚC khi đăng nhập (để nhận ra thư OTP mới). Gmail lỗi thì chỉ cảnh báo:
         // nhiều khi J&T không hỏi OTP (đã xác thực OTP trong ngày), chỉ dừng nếu J&T thật sự hỏi OTP.
         if (!gmail && !gmailFailed) {
-          try { gmail = await gmailBegin(cfg.gmailQuery); } catch (e) {
+          try { gmail = await gmailBegin(cfg.gmailAccount, cfg.gmailQuery); } catch (e) {
             gmailFailed = e;
             log(`Chưa đọc được Gmail (${e.message}). Vẫn đăng nhập J&T; chỉ cần Gmail nếu J&T hỏi OTP.`);
           }
@@ -618,7 +642,7 @@ async function ensureJtLogin(tabId) {
         if (otpTried >= 2) throw new NeedsHuman('Mã OTP chưa được J&T chấp nhận sau 2 lần. Hãy xem tab J&T.');
         if (!gmail) {
           if (gmailFailed) throw gmailFailed;
-          gmail = await gmailBegin(cfg.gmailQuery);
+          gmail = await gmailBegin(cfg.gmailAccount, cfg.gmailQuery);
         }
         log('J&T yêu cầu OTP, đang đọc mã mới từ Gmail...');
         const code = await gmailWaitOtp(gmail);

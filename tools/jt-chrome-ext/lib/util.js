@@ -113,6 +113,22 @@ export function base64ToBytes(b64) {
 export const DEFAULT_GMAIL_QUERY = '(jtexpress OR "J&T") newer_than:1d';
 export const DEFAULT_DAILY_TIME = '07:30';
 
+const EMAIL = /[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/i;
+
+/** Địa chỉ tìm thư trong ĐÚNG tài khoản Gmail (authuser); chưa biết email thì dùng tài khoản đầu tiên. */
+export function gmailSearchUrl(account, query) {
+  const base = account ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(account)}` : 'https://mail.google.com/mail/u/0/';
+  return `${base}#search/${encodeURIComponent(query)}`;
+}
+
+/** Tiêu đề tab Gmail có dạng "... - email - Gmail": 'match' | 'other' | 'unknown' (chưa tải xong). */
+export function gmailAccountState(title, account) {
+  const parts = String(title || '').split(' - ');
+  const email = parts.length >= 3 ? EMAIL.exec(parts[parts.length - 2])?.[0] : null;
+  if (!email) return 'unknown';
+  return email.toLowerCase() === String(account).toLowerCase() ? 'match' : 'other';
+}
+
 /** Lấy mã OTP (4 đến 8 chữ số) từ tiêu đề/đoạn trích thư; ưu tiên dãy số đứng gần chữ OTP/mã. Null nếu không có. */
 export function extractOtp(text) {
   const t = String(text);

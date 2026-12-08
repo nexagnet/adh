@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractOtp, autoCommitVerdict, nextRunAt } from '../lib/util.js';
+import { extractOtp, autoCommitVerdict, nextRunAt, gmailSearchUrl, gmailAccountState } from '../lib/util.js';
 
 test('đọc mã OTP từ tiêu đề hoặc đoạn trích thư', () => {
   assert.equal(extractOtp('Mã OTP của bạn là 482913. Hiệu lực 5 phút'), '482913');
@@ -36,4 +36,12 @@ test('giờ chạy kế tiếp của lịch hằng ngày', () => {
   assert.equal(new Date(nextRunAt('18:15', now)).getDate(), 2);
   assert.throws(() => nextRunAt('25:00', now));
   assert.throws(() => nextRunAt('abc', now));
+});
+
+test('mở đúng tài khoản Gmail nhận OTP', () => {
+  assert.equal(gmailSearchUrl('a.b@gmail.com', 'jt'), 'https://mail.google.com/mail/u/?authuser=a.b%40gmail.com#search/jt');
+  assert.equal(gmailSearchUrl('', 'jt'), 'https://mail.google.com/mail/u/0/#search/jt');
+  assert.equal(gmailAccountState('Kết quả tìm kiếm - A.B@gmail.com - Gmail', 'a.b@gmail.com'), 'match');
+  assert.equal(gmailAccountState('Hộp thư đến (3) - khac@gmail.com - Gmail', 'a.b@gmail.com'), 'other');
+  assert.equal(gmailAccountState('Gmail', 'a.b@gmail.com'), 'unknown');
 });
