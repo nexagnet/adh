@@ -39,6 +39,14 @@ export function jtDetect() {
   };
 }
 
+/** Email của tài khoản J&T đang đăng nhập (nơi J&T gửi OTP). Chỉ lấy đúng trường email, null nếu không có. */
+export function jtAccountEmail() {
+  try {
+    const email = String(JSON.parse(localStorage.getItem('userData'))?.email || '').trim();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  } catch { return null; }
+}
+
 /** Điền tên đăng nhập và mật khẩu đã lưu rồi bấm "Đăng nhập". */
 export function jtFillLogin(user, pass) {
   const visible = (el) => !!(el && el.offsetParent !== null);
