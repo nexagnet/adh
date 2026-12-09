@@ -25,6 +25,7 @@
                 <label th:for="${'col_' + f.name()}">
                     <span th:text="${f.label()}">Mã vận đơn</span>
                     <span class="badge info" th:if="${f.required()}">Bắt buộc</span>
+                    <span class="badge" th:if="${aiGuessed != null and aiGuessed.contains(f)}">AI đoán: hãy kiểm tra</span>
                 </label>
                 <select th:id="${'col_' + f.name()}" th:name="${'col_' + f.name()}" class="mapsel">
                     <option value="" data-sample="—">(không có cột này)</option>

@@ -58,7 +58,11 @@ public class ImportService {
 
     public record FileView(BatchSummary batch, int headerRow, List<String> headers,
                            List<List<String>> sampleRows, Map<FieldKey, String> suggested,
-                           boolean sameFileAlreadyImported) {
+                           boolean sameFileAlreadyImported, java.util.Set<FieldKey> aiGuessed) {
+        public FileView(BatchSummary batch, int headerRow, List<String> headers, List<List<String>> sampleRows,
+                        Map<FieldKey, String> suggested, boolean sameFileAlreadyImported) {
+            this(batch, headerRow, headers, sampleRows, suggested, sameFileAlreadyImported, java.util.Set.of());
+        }
     }
 
     public record RowError(int rowNumber, String code, String message, String rawRow)
@@ -122,6 +126,14 @@ public class ImportService {
         this.customers = customers;
         this.maxRows = maxRows;
         this.maxUncompressedBytes = maxUncompressedBytes;
+    }
+
+    private ColumnGuesser columnGuesser;
+
+    /** Tùy chọn: không có (hoặc Jev tắt) thì chọn cột chỉ theo từ khóa như cũ. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setColumnGuesser(ColumnGuesser columnGuesser) {
+        this.columnGuesser = columnGuesser;
     }
 
     // ================= tải lên & xem file =================
@@ -284,10 +296,17 @@ public class ImportService {
                 suggested.put(field, guessed.get(field));
             }
         }
+        // Hãng đổi mẫu file mà từ khóa không tìm đủ cột bắt buộc: nhờ AI đoán thêm từ tiêu đề cột (không gửi dòng dữ liệu nào).
+        java.util.Set<FieldKey> aiGuessed = java.util.EnumSet.noneOf(FieldKey.class);
+        if (columnGuesser != null) {
+            Map<FieldKey, String> extra = columnGuesser.guess(headers, suggested);
+            suggested.putAll(extra);
+            aiGuessed.addAll(extra.keySet());
+        }
         boolean same = jdbc.sql("SELECT count(*) FROM import_batch WHERE sha256 = :sha AND status = 'COMMITTED' "
                         + "AND id <> :id")
                 .param("sha", sha256(batch.content())).param("id", batchId).query(Long.class).single() > 0;
-        return new FileView(summary(batchId), headerRow, headers, sample, suggested, same);
+        return new FileView(summary(batchId), headerRow, headers, sample, suggested, same, aiGuessed);
     }
 
     // ================= xem trước & xác nhận =================
