@@ -174,6 +174,75 @@
         </div>
     </section>
 
+    <section class="panel stack" id="cau-duyet" data-sub="Câu đã duyệt" th:if="${tab == 'cau-duyet'}">
+        <h2>Câu đã duyệt: Jev chọn thay vì AI viết</h2>
+        <p class="hint">Chủ shop soạn sẵn từng câu trả lời kèm mô tả "khi nào dùng". Khi khách nhắn, <strong>Jev chỉ chọn</strong> câu hợp nhất hoặc "không câu nào khớp" (chuyển người thật);
+            AI không còn viết câu tự do và hồ sơ khách không gửi cho ai. Câu nào cũng qua bộ kiểm tra cứng (số, link, lời hứa). Cần Jev đang bật ở máy chủ.</p>
+        <form class="stack" th:action="@{/zalo/reply/pick-mode(account=${account})}" method="post">
+            <label class="field" th:each="m : ${pickModes}">
+                <input type="radio" name="mode" th:value="${m.name()}" th:checked="${m == pickChosen}">
+                <span th:text="${m.label()}">Tắt</span>
+                <span class="sub-line" th:text="${m.hint()}">Mô tả</span>
+            </label>
+            <label class="field"><input type="checkbox" name="confirmed" value="true">
+                Tôi đã chạy "Chạy bóng" một thời gian, đã đọc bảng so sánh bên dưới và thấy Jev chọn đúng (bắt buộc để chuyển sang "Dùng câu đã duyệt").</label>
+            <p class="sub-line" th:unless="${pickShadowTried}">Hãy chọn "Chạy bóng" trước; chỉ khi đã chạy bóng mới dùng câu đã duyệt được.</p>
+            <div><button type="submit" class="btn">Lưu cách trả lời</button></div>
+        </form>
+    </section>
+
+    <section class="panel stack" data-sub="So sánh" th:if="${tab == 'cau-duyet'}">
+        <h2>So sánh (30 ngày gần đây)</h2>
+        <p class="sub-line">
+            <span th:each="e : ${pickCounts}" th:text="${e.key} + ': ' + ${e.value} + '  '">PICKED: 0</span>
+        </p>
+        <p class="sub-line" th:if="${pickCompared.isEmpty()}">Chưa có tin nào được hỏi Jev. Bật "Chạy bóng" và để vài ngày.</p>
+        <ul class="list" th:if="${!pickCompared.isEmpty()}">
+            <li class="row" th:each="c : ${pickCompared}">
+                <div class="what" th:text="'Khách: “' + ${c.inbound} + '”'">Khách</div>
+                <div class="what" th:if="${c.composed != null}" th:text="'AI viết: ' + ${c.composed}">AI viết</div>
+                <div class="what" th:if="${c.composed == null}">AI viết: (chuyển người thật)</div>
+                <div class="what" th:text="'Jev: ' + ${c.outcome} + (${c.pickedLabel} != null ? ' - ' + ${c.pickedLabel} : '') + (${c.probability} != null ? ' (' + ${#numbers.formatDecimal(c.probability, 1, 2)} + ')' : '')">Jev</div>
+                <div class="sub-line" th:if="${c.pickedBody != null}" th:text="'Câu đã duyệt: ' + ${c.pickedBody}">Câu</div>
+            </li>
+        </ul>
+    </section>
+
+    <section class="panel stack" data-sub="Thư viện" th:if="${tab == 'cau-duyet'}">
+        <h2>Thư viện câu</h2>
+        <p class="sub-line">Câu mới và câu vừa sửa chữ luôn ở trạng thái tắt; đọc lại từng chữ rồi bấm Bật. Tối đa <span th:text="${maxActive}">30</span> câu bật cùng lúc.
+            Câu được gửi nguyên văn cho mọi khách, nên không có chỗ điền (tên, số).</p>
+        <form th:action="@{/zalo/reply/approved/starters(account=${account})}" method="post">
+            <button type="submit" class="btn secondary">Thêm các câu mẫu</button>
+        </form>
+        <div class="panel stack" th:each="it : ${approvedItems}">
+            <form class="stack" th:action="@{/zalo/reply/approved(account=${account})}" method="post">
+                <input type="hidden" name="id" th:value="${it.id}">
+                <label class="field"><span>Tên câu</span><input type="text" name="label" maxlength="60" th:value="${it.label}"></label>
+                <label class="field"><span>Khi nào dùng (Jev đọc dòng này để chọn)</span><textarea name="description" rows="2" maxlength="300" th:text="${it.description}"></textarea></label>
+                <label class="field"><span>Câu trả lời gửi cho khách</span><textarea name="body" rows="2" maxlength="300" th:text="${it.body}"></textarea></label>
+                <div><button type="submit" class="btn secondary">Lưu</button></div>
+            </form>
+            <div class="actions">
+                <span class="badge" th:classappend="${it.active} ? 'ok' : 'warn'" th:text="${it.active} ? 'Đang bật' : 'Đang tắt'">Đang tắt</span>
+                <form th:action="@{/zalo/reply/approved/{id}/active(id=${it.id}, account=${account})}" method="post">
+                    <input type="hidden" name="on" th:value="${!it.active}">
+                    <button type="submit" class="btn" th:text="${it.active} ? 'Tắt' : 'Bật'">Bật</button>
+                </form>
+                <form th:action="@{/zalo/reply/approved/{id}/delete(id=${it.id}, account=${account})}" method="post">
+                    <button type="submit" class="btn secondary">Xóa</button>
+                </form>
+            </div>
+        </div>
+        <h3>Thêm câu mới</h3>
+        <form class="stack" th:action="@{/zalo/reply/approved(account=${account})}" method="post">
+            <label class="field"><span>Tên câu</span><input type="text" name="label" maxlength="60"></label>
+            <label class="field"><span>Khi nào dùng</span><textarea name="description" rows="2" maxlength="300"></textarea></label>
+            <label class="field"><span>Câu trả lời gửi cho khách</span><textarea name="body" rows="2" maxlength="300"></textarea></label>
+            <div><button type="submit" class="btn">Thêm câu</button></div>
+        </form>
+    </section>
+
     <section class="stack" data-sub="Nháp chưa gửi" th:if="${tab == 'hom-nay' and !drafts.isEmpty()}" aria-label="Nháp trợ lý soạn">
         <h2>Nháp trợ lý soạn (chưa gửi)</h2>
         <p class="hint">Ở nấc "Chỉ soạn nháp" hệ thống <strong>không gửi</strong>. Người thật xem câu, tự trả lời khách trên Zalo nếu thấy đúng, rồi bấm "Đã xử lý".</p>

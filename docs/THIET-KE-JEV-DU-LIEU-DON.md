@@ -19,7 +19,7 @@ Chủ dự án trả lời "có" cho câu hỏi "có gửi địa chỉ (đã ch
 - Chỉ gửi **phần đuôi** (`geo/ProvinceTail`): tối đa 3 cấp cuối (xã, huyện, tỉnh); BỎ số nhà, đường, phố, ngõ, tổ, tòa nhà, mọi chữ số, số điện thoại (qua `PiiMasker`); không có tên khách. Không đủ chữ thì không gọi.
 - Chỉ nhận khi Jev chắc từ 0,9 và không chọn "không rõ"; còn lại giữ "chưa rõ".
 - Kết quả hiện kèm nhãn "AI đoán"; người xem rồi tick xác nhận thì mới ghi tỉnh vào khách (`ProvinceGuessService.accept`), và chỉ khi khách vẫn chưa có tỉnh và địa chỉ chưa đổi. Không bao giờ ghi đè tỉnh quy tắc đã đoán được.
-- Không lưu chữ địa chỉ: bảng `province_guess` (V81) chỉ giữ mã băm đuôi địa chỉ, tỉnh gợi ý, độ chắc, trạng thái (PENDING, ACCEPTED, REJECTED). Địa chỉ đổi thì mã băm đổi và gợi ý cũ không còn hiệu lực. Tính lại khu vực (`refreshProvinces`, nhập đơn mới) giữ tỉnh đã xác nhận nếu địa chỉ chưa đổi.
+- Không lưu chữ địa chỉ: bảng `province_guess` (V82) chỉ giữ mã băm đuôi địa chỉ, tỉnh gợi ý, độ chắc, trạng thái (PENDING, ACCEPTED, REJECTED). Địa chỉ đổi thì mã băm đổi và gợi ý cũ không còn hiệu lực. Tính lại khu vực (`refreshProvinces`, nhập đơn mới) giữ tỉnh đã xác nhận nếu địa chỉ chưa đổi.
 - Mỗi lần bấm hỏi tối đa 100 khách; mọi lượt gọi đi qua `DecisionGate` (trần lượt ngày, cầu dao).
 - Cột mới đã phân loại ở `infra/analytics/setup.sql` (mã băm là `X`).
 

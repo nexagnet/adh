@@ -28,9 +28,11 @@ public class ReplyController {
     private final ZaloInboxService inbox;
     private final WarrantyService warranty;
     private final vn.shop.crm.inbox.ComebackService comebacks;
+    private final vn.shop.crm.inbox.ApprovedReplies approved;
 
     public ReplyController(ReplyService replies, ZaloMessageService messages, ZaloInboxService inbox, WarrantyService warranty,
-                           vn.shop.crm.inbox.ComebackService comebacks) {
+                           vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ApprovedReplies approved) {
+        this.approved = approved;
         this.comebacks = comebacks;
         this.replies = replies;
         this.messages = messages;
@@ -46,7 +48,8 @@ public class ReplyController {
     }
 
     static final java.util.List<Tab> TABS = java.util.List.of(new Tab("hom-nay", "Hôm nay"), new Tab("bat-tat", "Bật tắt"),
-            new Tab("thong-tin", "Thông tin cửa hàng"), new Tab("nang-cao", "Nâng cao"));
+            new Tab("thong-tin", "Thông tin cửa hàng"), new Tab("cau-duyet", "Câu đã duyệt"),
+            new Tab("nang-cao", "Nâng cao"));
 
     private static String tabOf(String tab) {
         return TABS.stream().anyMatch(t -> t.key().equals(tab)) ? tab : "hom-nay";
@@ -78,6 +81,15 @@ public class ReplyController {
         model.addAttribute("humanCheckOn", replies.humanCheck());
         model.addAttribute("warrantyOn", warranty.enabled());
         model.addAttribute("warrantyOpen", warranty.openCount());
+        if ("cau-duyet".equals(tabOf(tab))) {
+            model.addAttribute("pickModes", vn.shop.crm.inbox.ApprovedReplies.PickMode.values());
+            model.addAttribute("pickChosen", approved.mode());
+            model.addAttribute("pickShadowTried", approved.shadowTried());
+            model.addAttribute("approvedItems", approved.items());
+            model.addAttribute("pickCounts", approved.pickCounts());
+            model.addAttribute("pickCompared", approved.comparison(20));
+            model.addAttribute("maxActive", vn.shop.crm.inbox.ApprovedReplies.MAX_ACTIVE);
+        }
     }
 
     @GetMapping
@@ -142,5 +154,44 @@ public class ReplyController {
         model.addAttribute("sample", text);
         model.addAttribute("preview", replies.preview(text));
         return "reply";
+    }
+
+    // ---------- câu đã duyệt do Jev chọn (D24, ý 2) ----------
+
+    @PostMapping("/pick-mode")
+    public String pickMode(@RequestParam vn.shop.crm.inbox.ApprovedReplies.PickMode mode, @RequestParam(defaultValue = "false") boolean confirmed,
+                           Principal user, RedirectAttributes redirect) {
+        approved.setMode(mode, confirmed, by(user));
+        redirect.addFlashAttribute("flash", "Đã chuyển cách trả lời sang: " + mode.label() + ".");
+        return "redirect:/zalo/reply?tab=cau-duyet";
+    }
+
+    @PostMapping("/approved")
+    public String save(@RequestParam(required = false) Long id, @RequestParam String label, @RequestParam String description, @RequestParam String body,
+                       Principal user, RedirectAttributes redirect) {
+        approved.save(id, label, description, body, by(user));
+        redirect.addFlashAttribute("flash", id == null ? "Đã thêm câu (chưa bật: hãy đọc lại rồi bấm Bật)." : "Đã lưu câu; nếu đổi chữ thì câu đã tắt, hãy đọc lại rồi bật.");
+        return "redirect:/zalo/reply?tab=cau-duyet";
+    }
+
+    @PostMapping("/approved/{id}/active")
+    public String active(@org.springframework.web.bind.annotation.PathVariable long id, @RequestParam boolean on, Principal user, RedirectAttributes redirect) {
+        approved.setActive(id, on, by(user));
+        redirect.addFlashAttribute("flash", on ? "Đã bật câu." : "Đã tắt câu.");
+        return "redirect:/zalo/reply?tab=cau-duyet";
+    }
+
+    @PostMapping("/approved/{id}/delete")
+    public String delete(@org.springframework.web.bind.annotation.PathVariable long id, RedirectAttributes redirect) {
+        approved.delete(id);
+        redirect.addFlashAttribute("flash", "Đã xóa câu.");
+        return "redirect:/zalo/reply?tab=cau-duyet";
+    }
+
+    @PostMapping("/approved/starters")
+    public String starters(Principal user, RedirectAttributes redirect) {
+        int n = approved.addStarters(by(user));
+        redirect.addFlashAttribute("flash", n == 0 ? "Các câu mẫu đã có sẵn." : "Đã thêm " + n + " câu mẫu (chưa bật). Hãy sửa cho đúng shop rồi bật từng câu.");
+        return "redirect:/zalo/reply?tab=cau-duyet";
     }
 }
