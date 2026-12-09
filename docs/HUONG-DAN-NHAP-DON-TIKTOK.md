@@ -1,0 +1,36 @@
+# Nhập đơn TikTok để phân loại nhóm hàng chính xác
+
+**Chủ dự án chốt 09/12/2026 (phương án B).** Tên hàng ở file J&T/Viettel Post là chữ bố mẹ tự gõ ("áo đh", "bình pin"...), nên từ khóa cũ (`ProductGroup`) hay xếp sai vào "Phụ kiện khác". File đơn xuất từ TikTok Seller Center có tên sản phẩm và SKU thật; Adh nối nó với đơn J&T/Viettel Post bằng **mã vận đơn**.
+
+Phương án tự động xuất file bằng extension Chrome (phương án C) **chưa làm**: `CLAUDE.md` mục 4 mới chỉ cho extension với J&T, nên với TikTok cần chủ dự án duyệt riêng trước.
+
+## Việc của bạn: xuất file từ Seller Center
+1. Đăng nhập **seller-vn.tiktok.com** trên máy tính, vào **Đơn hàng**.
+2. Chọn khoảng thời gian (nên phủ các tháng đã có đơn J&T trong Adh), tab **Tất cả đơn hàng**.
+3. Bấm **Xuất**, tải file (.xlsx hoặc CSV).
+4. Trong Adh: **Nhập đơn, Đơn TikTok** (`/imports/tiktok`), tải file lên, kiểm tra các cột đã đoán sẵn (Mã vận đơn = *Tracking ID*, Tên sản phẩm = *Product Name*, SKU = *Seller SKU*), xem trước, xác nhận.
+5. Vào **Nhóm hàng** (`/product-groups`) gán nhóm một lần cho mỗi sản phẩm (hoặc SKU).
+
+Không cần xóa cột người mua khỏi file. Adh không đọc các cột đó.
+
+## Hệ thống làm gì
+- **Chỉ đọc bốn cột bạn chọn** (mã vận đơn, tên sản phẩm, SKU, phân loại hàng) và chỉ lưu mã vận đơn cùng thông tin sản phẩm (`tiktok_product`, `tiktok_order_item`). **Không lưu tên, số điện thoại, địa chỉ hay tài khoản người mua.** Màn chọn cột không hiện dòng mẫu của file. File gốc bị xóa nội dung ngay sau khi xác nhận.
+- Nối theo mã vận đơn lúc truy vấn (không sao chép vào bảng đơn), nên nhập file TikTok trước hay sau file J&T đều được, và gán nhóm xong là bộ lọc khách dùng ngay.
+- **Thứ tự ưu tiên khi phân nhóm:** (1) sản phẩm TikTok đã DUYỆT nhóm, nhưng chỉ khi **mọi** dòng hàng của vận đơn đã duyệt; (2) từ khóa cũ trên chữ bố mẹ gõ. Đơn không nối được, hoặc còn một dòng hàng chưa duyệt, dùng từ khóa cũ như trước nay.
+- Gợi ý từ khóa và đề xuất của AI **không có tác dụng** cho tới khi bạn bấm "Lưu" hoặc "Duyệt". "Duyệt gợi ý từ khóa" chỉ lấy sản phẩm mà từ khóa nhận ra áo điều hòa hoặc pin.
+- Không đổi cách tính khách hay số lần mua nên **không tăng `CALC_VERSION`**: nhóm hàng chỉ dùng khi lọc chiến dịch và đếm cho AI đề xuất, và tính lúc truy vấn.
+- Trang "Nhóm hàng" còn liệt kê **tên hàng bố mẹ gõ đang rơi vào "Phụ kiện khác"** để nhìn ra chữ viết tắt bị bỏ sót.
+
+## AI đề xuất nhóm (tùy chọn, tắt mặc định)
+Nút "Nhờ AI đề xuất" hỏi AI cho các sản phẩm chưa gán, theo lô 25, tối đa 4 lô mỗi lần bấm. **Chỉ tên sản phẩm và phân loại hàng của shop đi cho AI**: không SKU, mã vận đơn hay dữ liệu khách. Kết quả là đề xuất chờ duyệt (có độ chắc); "Duyệt các đề xuất AI chắc chắn" lấy từ 85%.
+
+Hai nhà cung cấp, chọn ngay ở trang "Nhóm hàng" (ô chọn nhà cung cấp, chỉ hiện nhà nào đang bật); nhà mặc định đặt bằng `APP_PRODUCT_AI_PROVIDER` ở `.env` máy chủ:
+- `llm` (mặc định): DeepSeek như mọi chỗ AI khác của Adh, cần `APP_AI_ENABLED`, khóa và mô hình đã đặt, tính vào trần lượt mỗi ngày và cầu dao của `AiGate`.
+- `jev`: Jev của TypeSafe AI. Khóa lấy từ `APP_PRODUCT_AI_JEV_API_KEY`, hoặc từ biến `JEV_API_KEY` đã có sẵn trong `infra/.env` (compose tự nối, không cần đổi tên). Khóa bắt đầu bằng `sk-or-` thì đi qua OpenRouter, khóa khác đi thẳng API của TypeSafe. Hỏi ba câu có/không cho mỗi sản phẩm (áo điều hòa, pin, phụ kiện khác), nhóm nào có xác suất từ 0,5 thì được đề xuất. API quyết định này còn ở bản alpha.
+
+Mỗi đề xuất lưu tên nhà cung cấp (`ai_provider`) để so sánh hai bên trên cùng danh sách sản phẩm thật trước khi chọn. **Chưa có phép đo độ chính xác Jev so với DeepSeek trên tên hàng tiếng Việt viết tắt**; hãy so trên dữ liệu thật rồi mới tin.
+
+Sau khi sửa `.env` hoặc compose phải tạo lại container app (cron tự deploy 10 phút làm việc này khi có bản mới của `main`; muốn ngay thì `./deploy.sh` trong `infra/`, không chạy trong khung giờ gửi 08:00 đến 22:00 nếu tránh được). Không in hay ghi khóa vào log.
+
+## Chạy một lần cho toàn bộ tên hàng bố mẹ gõ
+Ở mục "Chạy một lần" của trang "Nhóm hàng": **Xem trước** (bao nhiêu tên hàng duy nhất sẽ đi hỏi AI, chưa gửi gì), **Chạy** (nền, mỗi lần một lượt; chỉ gửi tên hàng duy nhất, không kèm khách hay vận đơn), rồi xem kết quả. Chỉ tên hàng **chưa có nhóm từ TikTok** mới được hỏi, và tên hàng có vẻ chứa số điện thoại hay thông tin cá nhân bị **bỏ qua** (không gửi, không lưu), vẫn dùng từ khóa cũ. Từ độ chắc 85% kết quả có tác dụng ngay; dưới đó chỉ có tác dụng khi bạn duyệt tay từng dòng. **Hoàn tác** cả lần chạy bất cứ lúc nào. Nên chạy sau khi đã nhập đơn TikTok và gán nhóm cho sản phẩm TikTok, vì nhóm từ TikTok thắng kết quả AI.

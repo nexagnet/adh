@@ -4,6 +4,7 @@ import vn.shop.crm.common.ImportException;
 import vn.shop.crm.geo.GeoArea;
 import vn.shop.crm.geo.Province;
 import vn.shop.crm.geo.VnGeo;
+import vn.shop.crm.products.ProductGroupSql;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -100,24 +101,27 @@ final class CustomerFilterSql {
                 int i = 0;
                 for (ProductGroup g : f.bought()) {
                     String name = "bgAll" + i++;
-                    w.append(" AND EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND s.goods = ANY(:").append(name).append("))");
+                    w.append(" AND EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND ").append(ProductGroupSql.inGroups(name + "g", name)).append(")");
                     p.put(name, goodsOf.apply(g).toArray(new String[0]));
+                    p.put(name + "g", new String[]{g.name()});
                 }
             } else {
                 List<String> goods = new ArrayList<>();
                 f.bought().forEach(g -> goods.addAll(goodsOf.apply(g)));
-                w.append(" AND EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND s.goods = ANY(:bgAny))");
+                w.append(" AND EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND ").append(ProductGroupSql.inGroups("bgAnyg", "bgAny")).append(")");
                 p.put("bgAny", goods.toArray(new String[0]));
+                p.put("bgAnyg", f.bought().stream().map(Enum::name).toArray(String[]::new));
             }
         }
         if (!f.notBought().isEmpty()) {
             List<String> goods = new ArrayList<>();
             f.notBought().forEach(g -> goods.addAll(goodsOf.apply(g)));
-            w.append(" AND NOT EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND s.goods = ANY(:nbg))");
+            w.append(" AND NOT EXISTS (SELECT 1 ").append(S_OF_C).append(" AND s.canonical_status = 'DELIVERED' AND ").append(ProductGroupSql.inGroups("nbgg", "nbg")).append(")");
             p.put("nbg", goods.toArray(new String[0]));
+            p.put("nbgg", f.notBought().stream().map(Enum::name).toArray(String[]::new));
             // Đơn giao thành công chưa rõ tên hàng thì không biết khách đã mua nhóm này chưa: loại cho chắc (chỉ làm hẹp).
             w.append(" AND NOT EXISTS (SELECT 1 ").append(S_OF_C)
-                    .append(" AND s.canonical_status = 'DELIVERED' AND (s.goods IS NULL OR btrim(s.goods) = ''))");
+                    .append(" AND s.canonical_status = 'DELIVERED' AND ").append(ProductGroupSql.UNKNOWN).append(")");
         }
         if (f.codMin() != null || f.codMax() != null) {
             String sum = "(SELECT sum(x.cod) FROM (SELECT DISTINCT ON (l.tracking_no) l.cod_collected AS cod FROM settlement_line l "

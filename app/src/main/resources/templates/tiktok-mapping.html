@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Chọn cột TikTok')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Đơn TikTok: chọn cột</h1>
+            <p class="hint">Đã nhận file <strong th:text="${view.filename}">file.xlsx</strong>
+                (tiêu đề ở dòng <span th:text="${view.headerRow}">1</span>). Hệ thống đã đoán sẵn các cột, bạn chỉ cần kiểm tra lại.
+                Các cột khác trong file (người mua, địa chỉ...) không được đọc.</p>
+        </div>
+    </header>
+    <ol th:replace="~{fragments :: steps(2)}"></ol>
+
+    <form th:action="@{/imports/tiktok/{id}/preview(id=${view.id})}" method="post" class="stack">
+        <input type="hidden" name="headerRow" th:value="${view.headerRow}">
+        <div class="maprows">
+            <div class="maprow" th:each="f : ${fields}">
+                <label th:for="${'col_' + f.name()}">
+                    <span th:text="${f.label()}">Mã vận đơn</span>
+                    <span class="badge info" th:if="${f.required()}">Bắt buộc</span>
+                </label>
+                <select th:id="${'col_' + f.name()}" th:name="${'col_' + f.name()}" class="mapsel">
+                    <option value="">(không có cột này)</option>
+                    <option th:each="h : ${view.headers}" th:value="${h}" th:text="${h}"
+                            th:selected="${selected.get(f) != null and selected.get(f) == h}">Cột</option>
+                </select>
+            </div>
+        </div>
+        <p class="hint">Nên chọn <strong>SKU người bán</strong> (Seller SKU) nếu có: mỗi SKU được gán nhóm một lần. Không có SKU thì hệ thống gom theo tên sản phẩm.</p>
+        <div class="actions">
+            <button type="submit" class="btn">Xem trước</button>
+            <a class="linkbtn" th:href="@{/imports/tiktok}">Hủy</a>
+        </div>
+    </form>
+
+    <details class="more">
+        <summary>Đổi dòng tiêu đề (nếu tiêu đề không nằm ở dòng 1)</summary>
+        <form class="inline" th:action="@{/imports/tiktok/{id}/mapping(id=${view.id})}" method="get">
+            <label for="headerRowPick" class="inline-label">Dòng tiêu đề là dòng số</label>
+            <input type="number" id="headerRowPick" name="headerRow" min="1" th:value="${view.headerRow}" class="w-90">
+            <button type="submit" class="btn secondary sm">Đọc lại</button>
+        </form>
+    </details>
+</main>
+</body>
+</html>
