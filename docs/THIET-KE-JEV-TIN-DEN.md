@@ -95,6 +95,10 @@ Rồi tạo lại container app. Cần cả ba cờ đọc tin riêng như DeepS
 
 **Chưa có số đo:** không có khóa Jev trên cloud, nên chưa biết Jev chọn đúng bao nhiêu phần trăm với tiếng Việt thật. Việc đo là chạy `SHADOW` vài ngày trên máy chủ rồi đọc bảng so sánh.
 
-## 6. Ý 8, 7
+## 6. Ý 8: mức gấp và loại tin ở "Việc cần xử lý" (không migration)
 
-Ghi ở các mục sau khi từng PR được gộp (xem cuối file này).
+Dùng lại lần đọc của ý 1, **không gọi Jev thêm**: với mỗi việc "cần trả lời" ở `/handoffs`, nếu tin gần nhất của việc (`reply_draft.last_message_id`) có dòng ở `inbox_second_reading` thì hiện thêm nhãn **Gấp** (điểm `muc_gap` từ 1,5) hoặc **Khá gấp** (từ 0,75), và một dòng "Jev đọc tin này: <loại tin>, mức <...>. Chỉ để tham khảo." Việc gấp xếp lên trước, trong cùng mức thì việc mới hơn trước. Chỉ xếp thứ tự và nhắc người thật; **không gửi, không chặn, không đổi trạng thái việc**. Việc không có dòng đọc (Jev tắt, chế độ `OFF`, tin chưa được đọc lần hai) hiện như cũ. Mã: `ReplyService.hints`, `BotController`, `handoffs.html`. Điểm gấp của Jev chưa được đo với tiếng Việt thật; xem nhãn "Gấp" là gợi ý, không phải quy tắc.
+
+## 7. Ý 7: kiểm lần hai câu AI viết
+
+Không làm: ý 2 (nấc `ON`) thay hẳn câu AI viết bằng câu đã duyệt nên không còn câu tự do cần lưới phụ; ở các nấc `OFF` và `SHADOW`, `ReplyValidator` vẫn là chốt chặn như cũ. Nếu sau này vẫn muốn một lưới phụ cho câu AI viết thì chỉ được là lưới CHẶN (Jev không bao giờ cho phép thêm).

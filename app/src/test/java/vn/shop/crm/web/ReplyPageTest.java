@@ -125,6 +125,39 @@ class ReplyPageTest extends AbstractPostgresTest {
     }
 
     @Test
+    void viecCoDocLanHaiCuaJevHienMucGapVaXepLenTruoc() throws Exception {
+        long c = customer();
+        long acct = jdbc.sql("SELECT id FROM zalo_account ORDER BY id LIMIT 1").query(Long.class).single();
+        long[] ids = new long[2];
+        String[] texts = {"Hỏi thường thôi", "Pin cháy rồi shop ơi"};
+        double[] urgency = {0.1, 1.9};
+        String[] intent = {"CAU_HOI", "KHIEU_NAI"};
+        for (int i = 0; i < 2; i++) {
+            long msg = jdbc.sql("""
+                    INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at, bridge_seq)
+                    VALUES (:a, :c, 'IN', 'KHACH', :b, now(), :s) RETURNING id""").param("a", acct).param("c", c).param("b", texts[i]).param("s", 9000 + i)
+                    .query(Long.class).single();
+            ids[i] = jdbc.sql("""
+                    INSERT INTO reply_draft (account_id, customer_id, zalo_uid, state, reason, inbound_text, inbound_at, last_message_id, created_at)
+                    VALUES (:a, :c, :u, 'HANDOFF', 'NGOAI_PHAM_VI', :b, now(), :m, now() - make_interval(mins => :age)) RETURNING id""")
+                    .param("a", acct).param("c", c).param("u", "810" + i).param("b", texts[i]).param("m", msg).param("age", i == 0 ? 0 : 30)
+                    .query(Long.class).single();
+            jdbc.sql("""
+                    INSERT INTO inbox_second_reading (message_id, account_id, route, mode, model, prompt_version, deepseek_outcome, jev_intent, jev_intent_conf,
+                        p_tu_choi, p_khieu_nai, p_muon_mua, p_cau_hoi, p_dong_y, p_khac, p_khong_ro, p_stop, p_human, p_safety, urgency, latency_ms)
+                    VALUES (:m, :a, 'ACTIVE', 'SHADOW', 'jev-1.14.0', 'v1', 'OK', :i, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, :u, 100)""")
+                    .param("m", msg).param("a", acct).param("i", intent[i]).param("u", urgency[i]).update();
+        }
+        String html = mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jev đọc tin này: Phàn nàn hoặc báo lỗi, mức Gấp")))
+                .andExpect(content().string(containsString("Jev đọc tin này: Đang hỏi, mức Bình thường")))
+                .andReturn().getResponse().getContentAsString();
+        // việc cũ hơn nhưng gấp nằm trước việc mới nhưng bình thường
+        assertThat(html.indexOf("Pin cháy rồi shop ơi")).isLessThan(html.indexOf("Hỏi thường thôi"));
+    }
+
+    @Test
     void nhapHienOTrangTroLyKemNutDaXuLy() throws Exception {
         long c = customer();
         jdbc.sql("""
