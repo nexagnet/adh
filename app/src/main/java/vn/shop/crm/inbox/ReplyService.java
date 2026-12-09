@@ -106,6 +106,7 @@ public class ReplyService {
         CHUA_KIEM_NGUOI_THAT("Chưa kiểm được người thật đã trả lời chưa nên trợ lý không gửi"),
         AI_LOI("Chưa nhờ được AI đọc tin này"),
         AI_SAI_KHUON("AI trả lời không đúng khuôn"),
+        KHONG_CO_CAU_DA_DUYET("Không có câu đã duyệt nào hợp với tin này"),
         QUA_HAN("Quá 23 giờ chưa gửi được nên không trả lời tự động được nữa"),
         GUI_LOI("Gửi tin trả lời không được"),
         /** Tin có thể đã tới khách (sập hoặc hết giờ giữa chừng): không gửi lại, người thật xem Zalo trước khi trả lời. */
@@ -166,6 +167,13 @@ public class ReplyService {
     private final InviteService invites;
     private final ContactService contacts;
     private final ReplyContext context;
+    /** Thư viện câu đã duyệt do Jev chọn (D24, ý 2); không có bean (hoặc nấc TẮT) thì chạy y như cũ. */
+    private ApprovedReplies approved;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setApproved(ApprovedReplies approved) {
+        this.approved = approved;
+    }
 
     public ReplyService(JdbcClient jdbc, AppSettings settings, ReplyAssistant assistant, ReplyInfo info, InviteService invites,
                         ContactService contacts, ReplyContext context) {
@@ -397,11 +405,12 @@ public class ReplyService {
         if (p.reply == null) {
             // Nhãn "muốn mua" chưa đủ chắc mà tin cũng ngoài phạm vi: giữ lý do khách muốn mua để người thật thấy đúng việc.
             Reason reason = wantsToBuy && p.reason == Reason.NGOAI_PHAM_VI ? Reason.KHACH_MUON_MUA : p.reason;
-            return handoff(s, reason, p.detail, p.confidence, text, p.fields, at);
+            insert(s, "HANDOFF", reason, p.detail, p.confidence, text, null, p.fields, p.pick, false, at);
+            return Result.HANDOFF;
         }
         Mode mode = mode();
         String state = mode == Mode.AUTO ? "READY" : "DRAFT";
-        insert(s, state, null, null, p.confidence, text, p.reply + signature(), p.fields, at);
+        insert(s, state, null, null, p.confidence, text, p.reply + signature(), p.fields, p.pick, p.fromApproved, at);
         return mode == Mode.AUTO ? Result.QUEUED : Result.DRAFTED;
     }
 
@@ -421,9 +430,10 @@ public class ReplyService {
     }
 
     /** Kết quả của chuỗi phân loại phạm vi, soạn câu, kiểm cứng. {@code reply} khác null nghĩa là có câu dùng được (chưa kèm chữ ký). */
-    private record Plan(String reply, Reason reason, String detail, Double confidence, String fields, boolean react) {
+    private record Plan(String reply, Reason reason, String detail, Double confidence, String fields, boolean react, ApprovedReplies.Pick pick,
+                        boolean fromApproved) {
         Plan(String reply, Reason reason, String detail, Double confidence, String fields) {
-            this(reply, reason, detail, confidence, fields, false);
+            this(reply, reason, detail, confidence, fields, false, null, false);
         }
 
         static Plan no(Reason r, String detail, Double c) {
@@ -432,11 +442,16 @@ public class ReplyService {
 
         /** Tin không cần đáp: không soạn câu, không chuyển người thật. */
         static Plan react(double c) {
-            return new Plan(null, null, null, c, null, true);
+            return new Plan(null, null, null, c, null, true, null, false);
         }
 
         Plan withFields(String f) {
-            return new Plan(reply, reason, detail, confidence, f, react);
+            return new Plan(reply, reason, detail, confidence, f, react, pick, fromApproved);
+        }
+
+        /** Ghi lại lựa chọn của Jev (chạy bóng hoặc nấc BẬT) để lưu cùng việc. */
+        Plan withPick(ApprovedReplies.Pick p, boolean approvedSource) {
+            return new Plan(reply, reason, detail, confidence, fields, react, p, approvedSource);
         }
     }
 
@@ -460,24 +475,53 @@ public class ReplyService {
         if (!sc.inScope() || sc.confidence() < SCOPE_MIN) {
             return Plan.no(Reason.NGOAI_PHAM_VI, null, sc.confidence());
         }
+        ApprovedReplies.PickMode pickMode = approved == null ? ApprovedReplies.PickMode.OFF : approved.mode();
+        ApprovedReplies.Pick pick = null;
+        if (pickMode != ApprovedReplies.PickMode.OFF) {
+            // Jev chỉ nhận chữ khách đã che và vài tin gần nhất (đã che), không bao giờ hồ sơ khách.
+            pick = approved.pick(latest, recent.get());
+        }
+        if (pickMode == ApprovedReplies.PickMode.ON) {
+            return fromApproved(sc.confidence(), pick);
+        }
         ReplyContext.Built p = profile.get();
         ReplyAssistant.Composed c = assistant.compose(text, p);
         // Từ đây hồ sơ đã được gửi (hoặc đã định gửi) cho AI: ghi lại các trường để kiểm tra sau, kể cả khi câu bị chặn.
         String fields = p.fields().isBlank() ? null : p.fields();
         if (c.outcome() == ReplyAssistant.Outcome.UNAVAILABLE) {
-            return Plan.no(Reason.AI_LOI, null, sc.confidence()).withFields(fields);
+            return Plan.no(Reason.AI_LOI, null, sc.confidence()).withFields(fields).withPick(pick, false);
         }
         if (c.outcome() == ReplyAssistant.Outcome.INVALID) {
-            return Plan.no(Reason.AI_SAI_KHUON, null, sc.confidence()).withFields(fields);
+            return Plan.no(Reason.AI_SAI_KHUON, null, sc.confidence()).withFields(fields).withPick(pick, false);
         }
         if (c.reply().isBlank()) {
-            return Plan.no(Reason.KHONG_DU_THONG_TIN, null, sc.confidence()).withFields(fields);
+            return Plan.no(Reason.KHONG_DU_THONG_TIN, null, sc.confidence()).withFields(fields).withPick(pick, false);
         }
         Optional<String> blocked = ReplyValidator.check(c.reply(), info.allowedText() + " " + invites.shopName(), p.numbers());
         if (blocked.isPresent()) {
-            return Plan.no(Reason.CAU_BI_CHAN, blocked.get(), sc.confidence()).withFields(fields);
+            return Plan.no(Reason.CAU_BI_CHAN, blocked.get(), sc.confidence()).withFields(fields).withPick(pick, false);
         }
-        return new Plan(c.reply(), null, null, sc.confidence(), fields);
+        return new Plan(c.reply(), null, null, sc.confidence(), fields).withPick(pick, false);
+    }
+
+    /**
+     * Nấc BẬT: câu trả lời là câu ĐÃ DUYỆT do Jev chọn, không để AI viết và không gửi hồ sơ khách cho ai. Jev không chọn được câu nào chắc
+     * (không khớp, phân vân, lỗi) thì chuyển người thật. Câu vẫn qua bộ kiểm cứng một lần nữa vì bảng thông tin cửa hàng có thể đã đổi.
+     */
+    private Plan fromApproved(double scopeConfidence, ApprovedReplies.Pick pick) {
+        Plan no;
+        switch (pick.outcome()) {
+            case PICKED -> {
+                if (!approved.stillAllowed(pick.text())) {
+                    no = Plan.no(Reason.CAU_BI_CHAN, "câu đã duyệt không còn qua kiểm tra", scopeConfidence);
+                } else {
+                    return new Plan(pick.text(), null, null, scopeConfidence, null).withPick(pick, true);
+                }
+            }
+            case UNAVAILABLE -> no = Plan.no(Reason.AI_LOI, null, scopeConfidence);
+            default -> no = Plan.no(Reason.KHONG_CO_CAU_DA_DUYET, null, scopeConfidence);
+        }
+        return no.withPick(pick, false);
     }
 
     /** Kết quả thử một câu (không lưu, không gửi). */
@@ -495,6 +539,9 @@ public class ReplyService {
         }
         // Thử bằng hồ sơ mẫu GIẢ: không bao giờ đọc hay gửi dữ liệu khách thật ở ô thử.
         Plan p = plan(text, text, context::sample, () -> "");
+        if (p.fromApproved) {
+            return new Preview(true, p.reply + signature(), "Jev chọn câu đã duyệt này (nấc BẬT của thư viện câu đã duyệt, không để AI viết).");
+        }
         if (p.react) {
             return new Preview(false, null, "Tin này không cần đáp: hệ thống sẽ thả tim vào tin (nấc tự động), không trả lời bằng chữ.");
         }
@@ -515,10 +562,20 @@ public class ReplyService {
 
     private void insert(Subject s, String state, Reason reason, String detail, Double confidence, String inbound, String reply, String fields,
                         Instant at) {
+        insert(s, state, reason, detail, confidence, inbound, reply, fields, null, false, at);
+    }
+
+    private void insert(Subject s, String state, Reason reason, String detail, Double confidence, String inbound, String reply, String fields,
+                        ApprovedReplies.Pick pick, boolean fromApproved, Instant at) {
         jdbc.sql("""
                         INSERT INTO reply_draft (account_id, customer_id, invitation_id, zalo_uid, state, reason, detail, scope_confidence, inbound_text, reply_text,
-                                                 context_fields, inbound_at, last_message_id)
-                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at, :msg)""")
+                                                 context_fields, inbound_at, last_message_id, reply_source, pick_outcome, pick_reply_id, pick_probability)
+                        VALUES (:acct, :c, :i, :u, :s, :r, :d, :cf, :in, :re, :cx, :at, :msg, :src, :po, :pid, :pp)""")
+                .param("src", fromApproved ? "APPROVED" : "COMPOSE")
+                .param("po", pick == null ? null : pick.outcome().name(), java.sql.Types.VARCHAR)
+                .param("pid", pick == null ? null : pick.replyId(), java.sql.Types.BIGINT)
+                .param("pp", pick == null ? null : java.math.BigDecimal.valueOf(pick.probability()).setScale(3, java.math.RoundingMode.HALF_UP),
+                        java.sql.Types.NUMERIC)
                 .param("msg", s.messageId(), java.sql.Types.BIGINT)
                 .param("acct", ZaloAccountContext.current())
                 .param("cx", fields, java.sql.Types.VARCHAR)

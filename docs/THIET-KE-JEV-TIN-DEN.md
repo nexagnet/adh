@@ -75,6 +75,26 @@ APP_JEV_INBOX_MODE=SHADOW   # sau vài tuần mới cân nhắc TIGHTEN
 
 Rồi tạo lại container app. Cần cả ba cờ đọc tin riêng như DeepSeek (`APP_AI_ENABLED`, `APP_ZALO_INBOX_ENABLED`, `BRIDGE_INBOX_ENABLED`) vì Jev chỉ chạy bên cạnh đường DeepSeek.
 
-## 5. Ý 2, 8, 7
+## 5. Ý 2: câu đã duyệt do Jev chọn (V81)
+
+**Quyết định (người dùng chốt, ghi là D24, đổi cách D20):** thay vì để AI viết câu trả lời tự do, chủ shop soạn sẵn một thư viện câu (khoảng 15 đến 30 câu) kèm mô tả "khi nào dùng"; Jev dùng câu hỏi `choice` để **chọn một câu hoặc `KHONG_KHOP`**. Khác với ý 1, đây là công tắc đổi hành vi, nên mặc định TẮT.
+
+**Chuỗi mới (chỉ khi nấc `ON`):** DeepSeek vẫn phân loại phạm vi (ngoài phạm vi thì chuyển người thật như cũ) → Jev chọn câu → `ReplyValidator` kiểm lại câu ngay lúc dùng (bảng thông tin cửa hàng có thể đã đổi) → nháp hoặc hàng chờ gửi như cũ. Bước AI viết câu và hồ sơ khách **không còn chạy** ở nấc này. Không câu nào khớp, Jev phân vân (xác suất câu chọn dưới 0,85 hoặc xác suất "không khớp" trên 0,3) hay Jev lỗi thì chuyển người thật (lý do `KHONG_CO_CAU_DA_DUYET` hoặc `AI_LOI`), không tự viết bù.
+
+| Nấc (`reply.pick.mode`) | Việc xảy ra |
+| --- | --- |
+| `OFF` (mặc định) | Y như cũ, không gọi Jev ở đường trả lời. |
+| `SHADOW` | Cách cũ vẫn chạy; Jev chọn song song, kết quả ghi vào `reply_draft.pick_*` để đối chiếu, không ảnh hưởng khách. |
+| `ON` | Chỉ trả lời bằng câu đã duyệt do Jev chọn. |
+
+**Chốt chặn bật `ON`:** đã chạy `SHADOW`, Jev đang bật ở máy chủ, có ít nhất 3 câu đang bật, và người bấm tick xác nhận đã đọc bảng so sánh. Câu mới hoặc câu vừa sửa chữ luôn ở trạng thái tắt cho tới khi chủ shop đọc lại và bấm Bật (tối đa 30 câu bật cùng lúc, 40 câu trong thư viện). Câu không được có `{...}`; câu nào cũng phải qua `ReplyValidator` (số, link, số điện thoại, lời hứa, đổi trả...). Có nút "Thêm các câu mẫu" (10 câu, chưa bật) để chủ shop sửa cho đúng shop.
+
+**Gửi gì cho Jev:** chữ khách đã che qua `PiiMasker`, vài tin gần nhất (đã che) và mô tả các câu; không tên, số điện thoại, địa chỉ, mã vận đơn hay mã Zalo.
+
+**Trang:** `/zalo/reply?tab=cau-duyet` (Câu đã duyệt): chỉnh nấc, thư viện, bảng so sánh 20 việc gần nhất (tin khách, câu AI viết, câu Jev chọn, xác suất) và số lần theo kết quả trong 30 ngày. Dữ liệu ở `reply_draft.reply_source` (`COMPOSE` hoặc `APPROVED`), `pick_outcome`, `pick_reply_id`, `pick_probability`; bảng `approved_reply`. Cột `label`, `description`, `body` của `approved_reply` là `X` ở `infra/analytics/setup.sql`.
+
+**Chưa có số đo:** không có khóa Jev trên cloud, nên chưa biết Jev chọn đúng bao nhiêu phần trăm với tiếng Việt thật. Việc đo là chạy `SHADOW` vài ngày trên máy chủ rồi đọc bảng so sánh.
+
+## 6. Ý 8, 7
 
 Ghi ở các mục sau khi từng PR được gộp (xem cuối file này).

@@ -149,4 +149,28 @@ class ReplyPageTest extends AbstractPostgresTest {
         assertThat(replies.context().enabled()).isEmpty();
         mvc.perform(post("/zalo/reply/context").with(csrf())).andExpect(status().is3xxRedirection()); // chưa đăng nhập
     }
+
+    @Test
+    void tabCauDaDuyetThemSuaBatTatVaChinhNac() throws Exception {
+        var owner = user("admin").roles("OWNER");
+        mvc.perform(get("/zalo/reply").param("tab", "cau-duyet").with(owner))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jev chọn thay vì AI viết")))
+                .andExpect(content().string(containsString("Chạy bóng")));
+        mvc.perform(post("/zalo/reply/approved/starters").with(owner).with(csrf())).andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
+        mvc.perform(get("/zalo/reply").param("tab", "cau-duyet").with(owner))
+                .andExpect(content().string(containsString("Nhóm Zalo là gì")))
+                .andExpect(content().string(containsString("Đang tắt")));
+        mvc.perform(post("/zalo/reply/approved").with(owner).with(csrf()).param("label", "Câu thử")
+                        .param("description", "Khách hỏi một câu thử nghiệm nào đó").param("body", "Dạ vâng ạ, em ghi nhận ạ."))
+                .andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
+        long id = jdbc.sql("SELECT id FROM approved_reply WHERE label = 'Câu thử'").query(Long.class).single();
+        mvc.perform(post("/zalo/reply/approved/" + id + "/active").with(owner).with(csrf()).param("on", "true"))
+                .andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
+        assertThat(jdbc.sql("SELECT active FROM approved_reply WHERE id = :i").param("i", id).query(Boolean.class).single()).isTrue();
+        mvc.perform(post("/zalo/reply/pick-mode").with(owner).with(csrf()).param("mode", "SHADOW"))
+                .andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
+        mvc.perform(post("/zalo/reply/approved/" + id + "/delete").with(owner).with(csrf())).andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
+        mvc.perform(post("/zalo/reply/approved/starters").with(csrf())).andExpect(status().is3xxRedirection()); // chưa đăng nhập
+    }
 }
