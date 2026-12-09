@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import vn.shop.crm.common.AppSettings;
 import vn.shop.crm.inbox.ComebackService;
+import vn.shop.crm.inbox.InboundSecondReader;
 import vn.shop.crm.inbox.RefusalClassifier;
 import vn.shop.crm.inbox.RefusalClassifier.Label;
 import vn.shop.crm.inbox.RefusalClassifier.Verdict;
@@ -70,6 +71,14 @@ public class ZaloInboxService implements ZaloTickHook {
     @Autowired(required = false)
     void setFreshness(ZaloInboxFreshness freshness) {
         this.freshness = freshness;
+    }
+
+    /** Người đọc thứ hai (Jev, D24); null nghĩa là không có (các bài test dựng tay). Mặc định tắt, chế độ chọn bằng APP_JEV_INBOX_MODE. */
+    private InboundSecondReader second;
+
+    @Autowired(required = false)
+    void setSecond(InboundSecondReader second) {
+        this.second = second;
     }
 
     /** Giờ dùng để đo độ trễ; bài test thay bằng đồng hồ cố định. */
@@ -468,13 +477,24 @@ public class ZaloInboxService implements ZaloTickHook {
             return;
         }
         Verdict v = classifier.classify(text);
+        Optional<InboundSecondReader.Reading> jev = secondLook(messageId, "ACTIVE", text, v);
         switch (v.outcome()) {
             case UNAVAILABLE -> hold(t, Reason.AI_LOI, null, null, text);
             case INVALID -> hold(t, Reason.AI_SAI_KHUON, null, null, text);
             case OK -> {
                 if (v.label() != Label.TU_CHOI) {
+                    ReplyService.Subject subject = new ReplyService.Subject(t.customerId(), t.invitationId(), m.uid(), messageId);
+                    if (tightenStop(jev, messageId)) {
+                        // Jev nghe ra khách muốn ngừng nhận tin mà DeepSeek không thấy: tạm dừng và báo người (không tự ghi từ chối).
+                        hold(t, Reason.AI_KHONG_CHAC, "JEV_MUON_NGUNG", jev.get().stop(), text);
+                        second.markActed(messageId, InboundSecondReader.Acted.HOLD_STOP);
+                        return;
+                    }
+                    if (tightenSafety(subject, jev, text, m)) {
+                        return;
+                    }
                     cfg.log(A_INBOX, t.invitationId(), null, "AI_BO_QUA", null, "system");
-                    answer(new ReplyService.Subject(t.customerId(), t.invitationId(), m.uid(), messageId), v, text, m);
+                    answer(subject, v, text, m);
                 } else if (v.confidence() >= props.threshold()) {
                     reviews.autoRecord(t, v.label().name(), v.confidence());
                     cfg.log(A_INBOX, t.invitationId(), null, "AI_GHI_TU_CHOI", null, "system");
@@ -500,8 +520,52 @@ public class ZaloInboxService implements ZaloTickHook {
     private void handleJoined(ReplyService.Subject subject, ZaloInboxReader.Inbound m) {
         String text = RefusalClassifier.prepare(m.text());
         if (!text.isBlank()) {
-            answer(subject, classifier.classify(text), text, m);
+            Verdict v = classifier.classify(text);
+            Optional<InboundSecondReader.Reading> jev = secondLook(subject.messageId(), "JOINED", text, v);
+            if (v.outcome() == RefusalClassifier.Outcome.OK && v.label() != Label.TU_CHOI && tightenStop(jev, subject.messageId())
+                    && !store.alreadyApplied(subject.customerId(), subject.messageId())) {
+                // Khách đã vào nhóm mà Jev nghe ra "ngừng nhắn": người thật xem, trợ lý không trả lời.
+                ReplyService.Result r = replies.forceHandoff(subject, ReplyService.Reason.KHACH_TU_CHOI, jev.get().stop(), text, m.at());
+                cfg.log(A_INBOX, subject.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
+                second.markActed(subject.messageId(), InboundSecondReader.Acted.HANDOFF_STOP);
+                return;
+            }
+            if (v.outcome() == RefusalClassifier.Outcome.OK && v.label() != Label.TU_CHOI && tightenSafety(subject, jev, text, m)) {
+                return;
+            }
+            answer(subject, v, text, m);
         }
+    }
+
+    /**
+     * Cho Jev đọc tin (ghi lại để so với DeepSeek). Không bao giờ ném lỗi và không bao giờ đổi hành vi ở chế độ bóng.
+     */
+    private Optional<InboundSecondReader.Reading> secondLook(Long messageId, String route, String text, Verdict v) {
+        if (second == null || messageId == null) {
+            return Optional.empty();
+        }
+        try {
+            return second.observe(messageId, route, text, v);
+        } catch (RuntimeException e) {
+            log.warn("Người đọc thứ hai lỗi: {}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    /** Chỉ ở chế độ TIGHTEN, và chỉ để LÀM CHẶT HƠN: Jev không bao giờ được gỡ hay làm nhẹ một quyết định chặn của DeepSeek. */
+    private boolean tightenStop(Optional<InboundSecondReader.Reading> jev, Long messageId) {
+        return second != null && messageId != null && second.tightening() && jev.isPresent() && jev.get().stop() >= second.stopThreshold();
+    }
+
+    private boolean tightenSafety(ReplyService.Subject subject, Optional<InboundSecondReader.Reading> jev, String text, ZaloInboxReader.Inbound m) {
+        if (second == null || subject.messageId() == null || !second.tightening() || jev.isEmpty()
+                || jev.get().safety() < second.safetyThreshold() || store.alreadyApplied(subject.customerId(), subject.messageId())) {
+            return false;
+        }
+        ReplyService.Result r = replies.forceHandoff(subject, ReplyService.Reason.NGUY_CO_AN_TOAN, jev.get().safety(), text, m.at());
+        cfg.log(A_INBOX, subject.invitationId(), null, "TRA_LOI_" + r.name(), null, "system");
+        second.markActed(subject.messageId(), InboundSecondReader.Acted.HANDOFF_SAFETY);
+        return true;
     }
 
     private boolean warrantyOn() {
