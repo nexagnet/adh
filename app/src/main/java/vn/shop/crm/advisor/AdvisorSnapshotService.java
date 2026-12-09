@@ -356,7 +356,7 @@ public class AdvisorSnapshotService {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (ContactService.Purchase p : contacts.eligibleNotInvitedPurchases()) {
             Acc acc = out.computeIfAbsent(p.province(), k -> new Acc());
-            for (ProductGroup g : ProductGroup.of(p.goods())) {
+            for (ProductGroup g : p.groups()) {
                 if (!seen.add(p.customerId() + ":" + g)) {
                     continue;
                 }

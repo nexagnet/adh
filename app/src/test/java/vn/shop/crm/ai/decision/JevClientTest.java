@@ -46,7 +46,7 @@ class JevClientTest {
     }
 
     private JevClient client() {
-        return new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + server.getAddress().getPort(), 100, 2));
+        return new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/systemone", 100, 2));
     }
 
     private static Map<String, Question> questions() {
@@ -110,7 +110,7 @@ class JevClientTest {
     void khongKetNoiDuocLaLoiKhongLoKhoa() {
         int port = server.getAddress().getPort();
         server.stop(0);
-        JevClient c = new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + port, 100, 2));
+        JevClient c = new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + port + "/v1/systemone", 100, 2));
         assertThatThrownBy(() -> c.decide("x", questions()))
                 .isInstanceOf(DecisionClient.DecisionUnavailableException.class).hasMessageNotContaining(KEY);
     }
@@ -137,9 +137,22 @@ class JevClientTest {
     }
 
     @Test
+    void diaChiVaMoHinhMacDinhTheoLoaiKhoa() {
+        JevProperties ts = new JevProperties(true, "khoa-typesafe", "", "", 100, 2);
+        assertThat(ts.resolvedUrl()).isEqualTo("https://api.typesafe.ai/v1/systemone");
+        assertThat(ts.resolvedModel()).isEqualTo("jev-1.14.0");
+        JevProperties or = new JevProperties(true, "sk-or-v1-abc", "", "", 100, 2);
+        assertThat(or.resolvedUrl()).isEqualTo("https://openrouter.ai/api/alpha/decisions");
+        assertThat(or.resolvedModel()).isEqualTo("typesafe/jev-1.14");
+        assertThat(JevProperties.pinned(new JevProperties(true, "k", "jev-latest", "", 1, 2).resolvedModel())).isFalse();
+    }
+
+    @Test
     void phienBanPhaiGhim() {
         assertThat(JevProperties.pinned("jev-1.14.0")).isTrue();
+        assertThat(JevProperties.pinned("typesafe/jev-1.14")).isTrue();
         assertThat(JevProperties.pinned("jev-latest")).isFalse();
+        assertThat(JevProperties.pinned("~typesafe/jev-latest")).isFalse();
         assertThat(JevProperties.pinned("jev-1.14")).isFalse();
         assertThat(JevProperties.pinned("")).isFalse();
     }

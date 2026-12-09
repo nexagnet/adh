@@ -14,19 +14,40 @@ import java.util.regex.Pattern;
 public record JevProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("") String apiKey,
-        /* Tên mô hình đã ghim phiên bản (APP_JEV_MODEL); không có mặc định để khỏi đoán. */
+        /* Tên mô hình đã ghim phiên bản (APP_JEV_MODEL); để trống thì dùng jev-1.14.0 (khóa TypeSafe) hoặc typesafe/jev-1.14 (khóa OpenRouter). */
         @DefaultValue("") String model,
-        @DefaultValue("https://api.typesafe.ai") String baseUrl,
+        /* Địa chỉ đầy đủ của API quyết định; để trống thì tự chọn theo loại khóa (cùng cách với "Nhóm hàng"). */
+        @DefaultValue("") String url,
         /* Trần lượt gọi mỗi ngày (giờ Việt Nam), tính chung mọi việc dùng Jev. Hết thì Jev im lặng, việc rơi về cách cũ. */
         @DefaultValue("500") int dailyLimit,
         @DefaultValue("10") int timeoutSeconds) {
 
-    /** Chỉ nhận tên có số phiên bản đầy đủ, ví dụ jev-1.13.0 hay jev-1.14.0. */
-    static final Pattern PINNED = Pattern.compile("jev-\\d+\\.\\d+\\.\\d+");
+    /** Chỉ nhận tên có số phiên bản: jev-1.14.0 (TypeSafe) hoặc typesafe/jev-1.14 (OpenRouter); không nhận jev-latest. */
+    static final Pattern PINNED = Pattern.compile("(jev-\\d+\\.\\d+\\.\\d+|typesafe/jev-\\d+\\.\\d+(\\.\\d+)?)");
 
     public JevProperties {
         dailyLimit = Math.max(0, Math.min(dailyLimit, 5000));
         timeoutSeconds = Math.max(2, Math.min(timeoutSeconds, 30));
+    }
+
+    /** Khóa OpenRouter bắt đầu bằng sk-or-; khóa của TypeSafe (console.typesafe.ai) thì không. */
+    boolean viaOpenRouter() {
+        return apiKey.startsWith("sk-or-");
+    }
+
+    String resolvedUrl() {
+        if (!url.isBlank()) {
+            return url.strip();
+        }
+        return viaOpenRouter() ? "https://openrouter.ai/api/alpha/decisions" : "https://api.typesafe.ai/v1/systemone";
+    }
+
+    /** Để trống thì dùng bản đã ghim mặc định theo loại khóa. */
+    String resolvedModel() {
+        if (!model.isBlank()) {
+            return model.strip();
+        }
+        return viaOpenRouter() ? "typesafe/jev-1.14" : "jev-1.14.0";
     }
 
     public static boolean pinned(String model) {

@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Gọi {@code POST {baseUrl}/v1/systemone} của TypeSafe (Jev). Không chuyển hướng (khỏi gửi khóa sang nơi lạ), hết giờ chờ ngắn,
+ * Gọi API quyết định của TypeSafe (Jev): {@code POST https://api.typesafe.ai/v1/systemone}, hoặc {@code /api/alpha/decisions} của OpenRouter khi dùng khóa OpenRouter (cùng khuôn yêu cầu và trả lời). Không chuyển hướng (khỏi gửi khóa sang nơi lạ), hết giờ chờ ngắn,
  * không thử lại (đã có trần lượt và cầu dao ở {@link DecisionGate}). Không bao giờ ghi khóa, trạng thái hay câu trả lời vào log
  * hoặc thông điệp lỗi; chỉ ghi mã HTTP. Mọi câu trả lời được kiểm khuôn: sai kiểu, thiếu câu, phương án lạ, xác suất ngoài [0,1]
  * đều thành {@link DecisionUnavailableException}, không bao giờ đoán hộ.
@@ -39,17 +39,15 @@ public class JevClient implements DecisionClient {
     }
 
     JevClient(JevProperties props, HttpClient http) {
-        String base = props.baseUrl().strip();
-        base = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-        URI uri = URI.create(base + "/v1/systemone");
+        URI uri = URI.create(props.resolvedUrl());
         boolean local = "localhost".equals(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
         if (!"https".equals(uri.getScheme()) && !(local && "http".equals(uri.getScheme()))) {
             // khóa API không bao giờ đi trên đường không mã hóa
-            throw new IllegalStateException("APP_JEV_BASE_URL phải là địa chỉ https.");
+            throw new IllegalStateException("APP_JEV_URL phải là địa chỉ https.");
         }
         this.endpoint = uri;
         this.key = props.apiKey();
-        this.model = props.model();
+        this.model = props.resolvedModel();
         this.timeout = Duration.ofSeconds(props.timeoutSeconds());
         this.http = http;
     }

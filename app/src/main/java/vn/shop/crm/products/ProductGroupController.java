@@ -1,0 +1,140 @@
+package vn.shop.crm.products;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import vn.shop.crm.contact.ProductGroup;
+
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Trang "Nhóm hàng": gán nhóm cho từng sản phẩm TikTok, duyệt đề xuất của AI, xem tên hàng đang rơi vào "Phụ kiện khác". */
+@Controller
+@RequestMapping("/product-groups")
+public class ProductGroupController {
+
+    private final ProductGroupService groups;
+
+    public ProductGroupController(ProductGroupService groups) {
+        this.groups = groups;
+    }
+
+    private static String by(Principal p) {
+        return p == null ? "admin" : p.getName();
+    }
+
+    @GetMapping
+    public String view(@RequestParam(defaultValue = "chua-gan") String show, Model model) {
+        boolean onlyUnassigned = !"tat-ca".equals(show);
+        model.addAttribute("overview", groups.overview());
+        model.addAttribute("rows", groups.products(onlyUnassigned));
+        model.addAttribute("show", onlyUnassigned ? "chua-gan" : "tat-ca");
+        model.addAttribute("options", ProductGroupService.ASSIGNABLE);
+        model.addAttribute("aiEnabled", groups.aiEnabled());
+        model.addAttribute("providers", groups.providers());
+        model.addAttribute("goodsPreview", groups.goodsPreview());
+        var runs = groups.goodsRuns();
+        model.addAttribute("runs", runs);
+        model.addAttribute("runningNow", runs.stream().anyMatch(ProductGroupService.RunRow::running));
+        model.addAttribute("lowConfidence", groups.lowConfidence(30));
+        model.addAttribute("runMin", (int) Math.round(ProductGroupService.RUN_MIN_CONFIDENCE * 100));
+        model.addAttribute("otherGoods", groups.otherGoods(30));
+        model.addAttribute("noGoods", groups.shipmentsWithoutGoods());
+        model.addAttribute("bulkMin", (int) Math.round(ProductGroupService.BULK_AI_MIN * 100));
+        return "product-groups";
+    }
+
+    @PostMapping("/assign")
+    public String assign(@RequestParam String key, @RequestParam(name = "group", required = false) List<String> names,
+                         Principal user, RedirectAttributes redirect) {
+        groups.assign(key, parse(names), by(user));
+        redirect.addFlashAttribute("done", "Đã lưu nhóm hàng cho sản phẩm. Khách hàng và bộ lọc dùng nhóm mới ngay.");
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/unassign")
+    public String unassign(@RequestParam String key, RedirectAttributes redirect) {
+        groups.unassign(key);
+        redirect.addFlashAttribute("done", "Đã bỏ gán: các đơn của sản phẩm này quay về phân loại theo từ khóa.");
+        return "redirect:/product-groups?show=tat-ca";
+    }
+
+    @PostMapping("/accept-ai")
+    public String acceptAi(@RequestParam String key, Principal user, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("done", groups.acceptAi(key, by(user)) ? "Đã duyệt đề xuất của AI." : "Sản phẩm này không còn đề xuất nào để duyệt.");
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/dismiss-ai")
+    public String dismissAi(@RequestParam String key, RedirectAttributes redirect) {
+        groups.dismissAi(key);
+        redirect.addFlashAttribute("done", "Đã bỏ đề xuất của AI.");
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/accept-ai-all")
+    public String acceptAiAll(Principal user, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("done", "Đã duyệt " + groups.acceptConfidentAi(by(user)) + " đề xuất AI chắc chắn.");
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/accept-keywords")
+    public String acceptKeywords(Principal user, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("done", "Đã duyệt " + groups.acceptKeywordGuesses(by(user)) + " sản phẩm theo gợi ý từ khóa (áo điều hòa, pin).");
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/ask-ai")
+    public String askAi(@RequestParam(required = false) String provider, RedirectAttributes redirect) {
+        ProductGroupService.AiRun run = groups.askAi(provider, 4);
+        String msg;
+        if (!run.aiOn()) {
+            msg = "AI đang tắt hoặc chưa cấu hình ở máy chủ (APP_AI_ENABLED với DeepSeek, hoặc khóa Jev).";
+        } else if (run.stoppedEarly()) {
+            msg = "AI không trả lời được (hết lượt hôm nay, đang nghỉ do lỗi hoặc lỗi kết nối). Đã có " + run.suggested() + " đề xuất; thử lại sau.";
+        } else {
+            msg = "Đã hỏi AI " + run.asked() + " sản phẩm, có " + run.suggested() + " đề xuất chờ bạn duyệt.";
+        }
+        redirect.addFlashAttribute("done", msg);
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/goods-run")
+    public String startGoodsRun(@RequestParam(required = false) String provider, Principal user, RedirectAttributes redirect) {
+        groups.startGoodsRun(provider, by(user));
+        redirect.addFlashAttribute("done", "Đã bắt đầu chạy phân loại một lần ở nền. Trang tự làm mới; xong sẽ hiện kết quả và nút Hoàn tác.");
+        return "redirect:/product-groups#chay-mot-lan";
+    }
+
+    @PostMapping("/goods-run/{id}/undo")
+    public String undoGoodsRun(@org.springframework.web.bind.annotation.PathVariable long id, RedirectAttributes redirect) {
+        groups.undoGoodsRun(id);
+        redirect.addFlashAttribute("done", "Đã hoàn tác lần chạy: phân loại quay về TikTok hoặc từ khóa như trước.");
+        return "redirect:/product-groups#chay-mot-lan";
+    }
+
+    @PostMapping("/goods-approve")
+    public String approveGoods(@RequestParam String goods, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("done", groups.approveGoods(goods) ? "Đã duyệt kết quả AI cho tên hàng này." : "Kết quả này không còn chờ duyệt.");
+        return "redirect:/product-groups#chay-mot-lan";
+    }
+
+    private static List<ProductGroup> parse(List<String> names) {
+        List<ProductGroup> out = new ArrayList<>();
+        if (names != null) {
+            for (String n : names) {
+                try {
+                    out.add(ProductGroup.valueOf(n));
+                } catch (IllegalArgumentException ignored) {
+                    // tên lạ: bỏ qua, dịch vụ sẽ báo nếu không còn nhóm nào
+                }
+            }
+        }
+        return out;
+    }
+}

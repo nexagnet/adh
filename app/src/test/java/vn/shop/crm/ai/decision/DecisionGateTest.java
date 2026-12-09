@@ -19,7 +19,7 @@ class DecisionGateTest {
     private static final Map<String, Answer> A = Map.of("a", new Answer.Noul(0.5));
 
     private static JevProperties props(boolean enabled, int limit) {
-        return new JevProperties(enabled, "khoa", "jev-1.14.0", "https://api.typesafe.ai", limit, 10);
+        return new JevProperties(enabled, "khoa", "jev-1.14.0", "", limit, 10);
     }
 
     private static Clock fixed(String iso) {

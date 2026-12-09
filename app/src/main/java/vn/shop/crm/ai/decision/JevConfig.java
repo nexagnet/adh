@@ -16,9 +16,9 @@ public class JevConfig {
                 throw new DecisionClient.DecisionUnavailableException("Jev đang tắt");
             };
         }
-        if (props.apiKey().isBlank() || !JevProperties.pinned(props.model())) {
+        if (props.apiKey().isBlank() || !JevProperties.pinned(props.resolvedModel())) {
             // thất bại kín: bật Jev mà thiếu khóa hoặc không ghim phiên bản (jev-latest) thì không khởi động
-            throw new IllegalStateException("Đã bật APP_JEV_ENABLED nhưng chưa đặt APP_JEV_API_KEY và APP_JEV_MODEL ghim phiên bản (ví dụ jev-1.14.0).");
+            throw new IllegalStateException("Đã bật APP_JEV_ENABLED nhưng chưa đặt APP_JEV_API_KEY và APP_JEV_MODEL ghim phiên bản (ví dụ jev-1.14.0 hoặc typesafe/jev-1.14).");
         }
         return new JevClient(props);
     }

@@ -221,15 +221,21 @@ public class ContactService {
     }
 
     /** Một dòng hàng đã giao thành công của khách đủ điều kiện mời mà chưa từng được mời (chỉ để đếm theo nhóm hàng; không ra khỏi hệ thống). */
-    public record Purchase(String province, long customerId, String goods) {
+    public record Purchase(String province, long customerId, String goods, String[] assignedGroups) {
+        /** Nhóm hàng của dòng này: nhóm đã duyệt từ sản phẩm TikTok nếu có, không thì từ khóa trên tên hàng. */
+        public java.util.Set<ProductGroup> groups() {
+            return ProductGroup.of(goods, assignedGroups);
+        }
     }
 
     public List<Purchase> eligibleNotInvitedPurchases() {
-        return jdbc.sql("SELECT coalesce(c.province, '') AS p, c.id AS id, s.goods AS goods FROM customer c "
+        return jdbc.sql("SELECT coalesce(c.province, '') AS p, c.id AS id, s.goods AS goods, "
+                        + vn.shop.crm.products.ProductGroupSql.ASSIGNED_ARRAY + " AS assigned FROM customer c "
                         + "JOIN shipment s ON s.receiver_phone = c.phone AND s.canonical_status = 'DELIVERED' "
                         + "WHERE c.id IN (SELECT c.id " + inviteFrom()
                         + " AND NOT EXISTS (SELECT 1 FROM invitation i WHERE i.customer_id = c.id)" + NOT_TEST + ")")
-                .query((rs, n) -> new Purchase(rs.getString("p"), rs.getLong("id"), rs.getString("goods"))).list();
+                .query((rs, n) -> new Purchase(rs.getString("p"), rs.getLong("id"), rs.getString("goods"),
+                        rs.getArray("assigned") == null ? null : (String[]) rs.getArray("assigned").getArray())).list();
     }
 
     /** Số khách "chờ duyệt" (ứng viên chưa có dòng cơ sở liên hệ nào) theo mã tỉnh; chuỗi rỗng = chưa rõ tỉnh. */

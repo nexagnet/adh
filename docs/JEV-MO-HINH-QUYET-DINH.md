@@ -14,8 +14,8 @@ Jev (TypeSafe AI) không viết chữ. Mã đưa MỘT đoạn chữ đã che (`
 ## Bật
 Mặc định TẮT. Biến môi trường ở `.env` máy chủ, rồi tạo lại container app:
 - `APP_JEV_ENABLED=true`
-- `APP_JEV_API_KEY` (compose cũng nhận tên tạm `JEV_API_KEY`)
-- `APP_JEV_MODEL` PHẢI ghim phiên bản, ví dụ `jev-1.14.0`; `jev-latest` làm app không khởi động (xác suất mỗi phiên bản khác nhau, đổi bản là phải chỉnh lại ngưỡng)
+- `APP_JEV_API_KEY` (compose lấy từ `JEV_API_KEY` trong `.env` nếu không đặt). Khóa của TypeSafe gọi `api.typesafe.ai`; khóa OpenRouter (`sk-or-...`) gọi `openrouter.ai/api/alpha/decisions` (cùng cách với trang "Nhóm hàng")
+- `APP_JEV_MODEL` PHẢI là bản ghim: `jev-1.14.0` (TypeSafe) hoặc `typesafe/jev-1.14` (OpenRouter); để trống thì dùng đúng hai giá trị này theo loại khóa. `jev-latest` làm app không khởi động (xác suất mỗi phiên bản khác nhau, đổi bản là phải chỉnh lại ngưỡng)
 - `APP_JEV_DAILY_LIMIT` (mặc định 500, tối đa 5000)
 
 ## Luật khi dùng

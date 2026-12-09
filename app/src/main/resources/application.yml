@@ -67,8 +67,9 @@ app:
     # khóa chỉ qua biến môi trường. Phải ghim phiên bản (ví dụ jev-1.14.0), không dùng jev-latest. Dịch vụ ở Mỹ, không nêu thời hạn lưu dữ liệu.
     enabled: ${APP_JEV_ENABLED:false}
     api-key: ${APP_JEV_API_KEY:}
+    # Để trống: tự chọn theo loại khóa (TypeSafe: jev-1.14.0 ở api.typesafe.ai; OpenRouter sk-or-...: typesafe/jev-1.14 ở openrouter.ai). Phải là bản ghim.
     model: ${APP_JEV_MODEL:}
-    base-url: ${APP_JEV_BASE_URL:https://api.typesafe.ai}
+    url: ${APP_JEV_URL:}
     daily-limit: ${APP_JEV_DAILY_LIMIT:500}
   grouping:
     # Cho phép xếp khách vào nhóm của miền khác khi không còn nhóm nào hợp (mặc định không).
