@@ -99,10 +99,9 @@ services:
       APP_JEV_STOP_THRESHOLD: ${APP_JEV_STOP_THRESHOLD:-0.9}
       APP_JEV_SAFETY_THRESHOLD: ${APP_JEV_SAFETY_THRESHOLD:-0.9}
       # "Nhóm hàng": AI đề xuất nhóm cho tên sản phẩm TikTok (chỉ gửi tên sản phẩm, người duyệt). llm = DeepSeek ở trên (cần APP_AI_ENABLED);
-      # jev = Jev của TypeSafe AI (khóa lấy từ JEV_API_KEY trong .env trên máy chủ; khóa TypeSafe gọi api.typesafe.ai, khóa OpenRouter sk-or-... gọi openrouter.ai).
+      # jev = Jev của TypeSafe AI qua cấu hình APP_JEV_* ở trên (cần APP_JEV_ENABLED=true và khóa JEV_API_KEY trong .env; chung trần lượt và cầu dao với người đọc tin đến).
       # Trang "Nhóm hàng" cho chọn giữa các nhà cung cấp đang bật; provider chỉ là mặc định.
       APP_PRODUCT_AI_PROVIDER: ${APP_PRODUCT_AI_PROVIDER:-llm}
-      APP_PRODUCT_AI_JEV_API_KEY: ${APP_PRODUCT_AI_JEV_API_KEY:-${JEV_API_KEY:-}}
       APP_ZALO_INBOX_ENABLED: ${APP_ZALO_INBOX_ENABLED:-false}
       APP_ZALO_INBOX_THRESHOLD: ${APP_ZALO_INBOX_THRESHOLD:-0.8}
       # Trần Java thấp hơn bản mặc định (512m) vì máy dùng chung; ghi đè được bằng ADH_JAVA_OPTS.

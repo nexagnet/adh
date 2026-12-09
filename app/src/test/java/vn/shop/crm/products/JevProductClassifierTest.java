@@ -1,62 +1,46 @@
 package vn.shop.crm.products;
 
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vn.shop.crm.ai.decision.DecisionClient;
+import vn.shop.crm.ai.decision.DecisionGate;
 import vn.shop.crm.contact.ProductGroup;
 
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/** Bộ phân loại Jev: đúng địa chỉ, khóa chỉ ở tiêu đề, đổi xác suất thành nhóm, lỗi nào cũng thành "không có đề xuất". */
+/** Bộ phân loại Jev trên lớp dùng chung: đổi xác suất thành nhóm, chừa lượt cho tin đến, lỗi nào cũng thành "không có đề xuất". */
 class JevProductClassifierTest {
 
-    private static final String KEY = "sk-or-test-khong-that-123";
-    private HttpServer server;
-    private final AtomicReference<String> auth = new AtomicReference<>();
-    private final AtomicReference<String> path = new AtomicReference<>();
-    private final List<String> bodies = new CopyOnWriteArrayList<>();
-    private volatile int status = 200;
-    private volatile String reply = answers(0.97, 0.02, 0.01);
+    private final DecisionGate gate = mock(DecisionGate.class);
+    private final List<String> states = new ArrayList<>();
+    private final List<Map<String, DecisionClient.Question>> asked = new ArrayList<>();
 
-    private static String answers(double ao, double pin, double other) {
-        return "{\"model\":\"typesafe/jev-1.14\",\"answers\":{"
-                + "\"AO_DIEU_HOA\":{\"type\":\"noul\",\"noul\":" + ao + "},"
-                + "\"PIN\":{\"type\":\"noul\",\"noul\":" + pin + "},"
-                + "\"PHU_KIEN_KHAC\":{\"type\":\"noul\",\"noul\":" + other + "}}}";
+    private static DecisionClient.Answers answers(double ao, double pin, double other) {
+        return new DecisionClient.Answers(Map.of(
+                "AO_DIEU_HOA", new DecisionClient.NoulAnswer(ao),
+                "PIN", new DecisionClient.NoulAnswer(pin),
+                "PHU_KIEN_KHAC", new DecisionClient.NoulAnswer(other)), "jev-1.14.0");
     }
 
-    @BeforeEach
-    void start() throws Exception {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", ex -> {
-            auth.set(ex.getRequestHeaders().getFirst("Authorization"));
-            path.set(ex.getRequestURI().getPath());
-            bodies.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] out = reply.getBytes(StandardCharsets.UTF_8);
-            ex.sendResponseHeaders(status, out.length);
-            ex.getResponseBody().write(out);
-            ex.close();
+    private JevProductClassifier jev(boolean enabled, int calls, int limit, Optional<DecisionClient.Answers> reply) {
+        when(gate.enabled()).thenReturn(enabled);
+        when(gate.status()).thenReturn(new DecisionGate.Status(enabled, calls, limit, 0, false));
+        when(gate.ask(anyString(), any())).thenAnswer(inv -> {
+            states.add(inv.getArgument(0));
+            asked.add(inv.getArgument(1));
+            return reply;
         });
-        server.start();
-    }
-
-    @AfterEach
-    void stop() {
-        server.stop(0);
-    }
-
-    private JevProductClassifier jev(String key) {
-        return new JevProductClassifier(new ProductAiProperties("jev", key,
-                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/systemone", "jev-latest", 2));
+        return new JevProductClassifier(gate);
     }
 
     private static List<ProductAiClassifier.Item> one() {
@@ -64,12 +48,11 @@ class JevProductClassifierTest {
     }
 
     @Test
-    void goiDungDiaChiKhoOTieuDeVaChiGuiTenSanPham() {
-        var out = jev(KEY).classify(one());
-        assertThat(path.get()).isEqualTo("/v1/systemone");
-        assertThat(auth.get()).isEqualTo("Bearer " + KEY);
-        assertThat(bodies.getFirst()).contains("Áo điều hòa quạt đôi").contains("Size L").contains("\"model\":\"jev-latest\"")
-                .contains("\"type\":\"noul\"").doesNotContain(KEY);
+    void chiGuiTenSanPhamVaBaCauNoulRoiDoiXacSuatThanhNhom() {
+        var out = jev(true, 0, 3000, Optional.of(answers(0.97, 0.02, 0.01))).classify(one());
+        assertThat(states).singleElement().asString().contains("Áo điều hòa quạt đôi").contains("Size L");
+        assertThat(asked.getFirst()).containsOnlyKeys("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC")
+                .allSatisfy((k, q) -> assertThat(q).isInstanceOf(DecisionClient.Noul.class));
         assertThat(out).isPresent();
         assertThat(out.get()).singleElement().satisfies(s -> {
             assertThat(s.id()).isEqualTo(7);
@@ -90,36 +73,35 @@ class JevProductClassifierTest {
     }
 
     @Test
-    void khongKhoThiTatVaLoiNaoCungThanhKhongCoDeXuat() {
-        assertThat(jev("").enabled()).isFalse();
-        assertThat(jev("").classify(one())).isEmpty();
-        assertThat(bodies).isEmpty();
+    void tatHoacGateKhongTraLoiThiKhongCoDeXuat() {
+        var off = jev(false, 0, 3000, Optional.of(answers(0.9, 0.1, 0.1)));
+        assertThat(off.enabled()).isFalse();
+        assertThat(off.classify(one())).isEmpty();
+        verify(gate, never()).ask(anyString(), any());
 
-        status = 500;
-        assertThat(jev(KEY).classify(one())).isEmpty();
-        status = 200;
-        reply = "không phải json";
-        assertThat(jev(KEY).classify(one())).isEmpty();
-        reply = "{\"answers\":{\"AO_DIEU_HOA\":{\"type\":\"noul\",\"noul\":1.7}}}";
-        assertThat(jev(KEY).classify(one())).isEmpty();
-        reply = "{\"answers\":{\"AO_DIEU_HOA\":{\"type\":\"noul\",\"noul\":0.9}}}"; // thiếu hai câu
-        assertThat(jev(KEY).classify(one())).isEmpty();
+        // gate lỗi, hết trần hay đang nghỉ cầu dao đều trả rỗng
+        assertThat(jev(true, 0, 3000, Optional.empty()).classify(one())).isEmpty();
     }
 
     @Test
-    void chiNhanDiaChiHttps() {
-        assertThatThrownBy(() -> new JevProductClassifier(new ProductAiProperties("jev", KEY,
-                "http://example.com/api", "m", 2))).isInstanceOf(IllegalStateException.class);
+    void chuaLaiLuotChoTinDenKhiSapHetTran() {
+        // còn 300 lượt trở xuống sau lô này: không gọi gì
+        var j = jev(true, 2700, 3000, Optional.of(answers(0.9, 0.1, 0.1)));
+        var items = new ArrayList<ProductAiClassifier.Item>();
+        for (int i = 1; i <= 25; i++) {
+            items.add(new ProductAiClassifier.Item(i, "sp " + i, null));
+        }
+        assertThat(j.classify(items)).isEmpty();
+        verify(gate, never()).ask(anyString(), any());
+        // còn dư thì chạy
+        assertThat(jev(true, 2000, 3000, Optional.of(answers(0.9, 0.1, 0.1))).classify(items)).isPresent();
     }
 
     @Test
-    void tuChonDiaChiVaMoHinhTheoLoaiKhoa() {
-        var ts = new ProductAiProperties("jev", "tsk-abc", "", "", 2);
-        assertThat(ts.resolvedJevUrl()).isEqualTo("https://api.typesafe.ai/v1/systemone");
-        assertThat(ts.resolvedJevModel()).isEqualTo("jev-latest");
-        var or = new ProductAiProperties("jev", "sk-or-v1-abc", "", "", 2);
-        assertThat(or.resolvedJevUrl()).isEqualTo("https://openrouter.ai/api/alpha/decisions");
-        assertThat(or.resolvedJevModel()).isEqualTo("typesafe/jev-1.14");
-        assertThat(new ProductAiProperties("jev", "sk-or-x", "https://x.example/d", "m1", 2).resolvedJevUrl()).isEqualTo("https://x.example/d");
+    void dangNghiCauDaoThiKhongGoi() {
+        when(gate.enabled()).thenReturn(true);
+        when(gate.status()).thenReturn(new DecisionGate.Status(true, 0, 3000, 5, true));
+        assertThat(new JevProductClassifier(gate).classify(one())).isEmpty();
+        verify(gate, never()).ask(anyString(), any());
     }
 }

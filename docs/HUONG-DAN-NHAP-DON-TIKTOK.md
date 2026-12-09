@@ -24,9 +24,9 @@ Không cần xóa cột người mua khỏi file. Adh không đọc các cột �
 ## AI đề xuất nhóm (tùy chọn, tắt mặc định)
 Nút "Nhờ AI đề xuất" hỏi AI cho các sản phẩm chưa gán, theo lô 25, tối đa 4 lô mỗi lần bấm. **Chỉ tên sản phẩm và phân loại hàng của shop đi cho AI**: không SKU, mã vận đơn hay dữ liệu khách. Kết quả là đề xuất chờ duyệt (có độ chắc); "Duyệt các đề xuất AI chắc chắn" lấy từ 85%.
 
-Hai nhà cung cấp, chọn ngay ở trang "Nhóm hàng" (ô chọn nhà cung cấp, chỉ hiện nhà nào đang bật); nhà mặc định đặt bằng `APP_PRODUCT_AI_PROVIDER` ở `.env` máy chủ:
+Hai nhà cung cấp, chọn ngay ở trang "Nhóm hàng" (ô chọn nhà cung cấp, chỉ hiện nhà nào đang bật); nhà mặc định đặt bằng `APP_PRODUCT_AI_PROVIDER` ở `.env` máy chủ (không còn biến khóa riêng `APP_PRODUCT_AI_JEV_API_KEY`):
 - `llm` (mặc định): DeepSeek như mọi chỗ AI khác của Adh, cần `APP_AI_ENABLED`, khóa và mô hình đã đặt, tính vào trần lượt mỗi ngày và cầu dao của `AiGate`.
-- `jev`: Jev của TypeSafe AI. Khóa lấy từ `APP_PRODUCT_AI_JEV_API_KEY`, hoặc từ biến `JEV_API_KEY` đã có sẵn trong `infra/.env` (compose tự nối, không cần đổi tên). Khóa bắt đầu bằng `sk-or-` thì đi qua OpenRouter, khóa khác đi thẳng API của TypeSafe. Hỏi ba câu có/không cho mỗi sản phẩm (áo điều hòa, pin, phụ kiện khác), nhóm nào có xác suất từ 0,5 thì được đề xuất. API quyết định này còn ở bản alpha.
+- `jev`: Jev của TypeSafe AI qua lớp dùng chung với việc đọc tin đến (`vn.shop.crm.ai.decision`, xem `docs/THIET-KE-JEV-TIN-DEN.md`): cần `APP_JEV_ENABLED=true` và khóa `JEV_API_KEY` trong `infra/.env` (hoặc `APP_JEV_API_KEY`); phiên bản mô hình được ghim, có trần lượt mỗi ngày (`APP_JEV_DAILY_LIMIT`) và cầu dao chung. Mỗi sản phẩm một lượt gọi với ba câu có/không (áo điều hòa, pin, phụ kiện khác), nhóm nào có xác suất từ 0,5 thì được đề xuất. Việc phân nhóm hàng chừa lại 300 lượt mỗi ngày cho tin đến: sắp chạm mức đó thì dừng, hôm sau bấm chạy tiếp (chỉ phần chưa có kết quả được hỏi). API quyết định này còn ở bản alpha.
 
 Mỗi đề xuất lưu tên nhà cung cấp (`ai_provider`) để so sánh hai bên trên cùng danh sách sản phẩm thật trước khi chọn. **Chưa có phép đo độ chính xác Jev so với DeepSeek trên tên hàng tiếng Việt viết tắt**; hãy so trên dữ liệu thật rồi mới tin.
 
