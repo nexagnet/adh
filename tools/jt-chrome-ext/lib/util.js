@@ -129,6 +129,11 @@ export function gmailAccountState(title, account) {
   return email.toLowerCase() === String(account).toLowerCase() ? 'match' : 'other';
 }
 
+/** Chỉ thư OTP của chính J&T. Câu tìm Gmail còn bắt cả thư khác nhắc tới J&T (ví dụ thư GitHub) có sẵn dãy số. */
+export function isJtOtpMail(text) {
+  return /^\s*\[J&T Express\]\s*Mã xác thực/i.test(String(text).normalize('NFC'));
+}
+
 /** Lấy mã OTP (4 đến 8 chữ số) từ tiêu đề/đoạn trích thư; ưu tiên dãy số đứng gần chữ OTP/mã. Null nếu không có. */
 export function extractOtp(text) {
   const t = String(text);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractOtp, autoCommitVerdict, nextRunAt, gmailSearchUrl, gmailAccountState } from '../lib/util.js';
+import { isJtOtpMail, extractOtp, autoCommitVerdict, nextRunAt, gmailSearchUrl, gmailAccountState } from '../lib/util.js';
 
 test('đọc mã OTP từ tiêu đề hoặc đoạn trích thư', () => {
   assert.equal(extractOtp('Mã OTP của bạn là 482913. Hiệu lực 5 phút'), '482913');
@@ -44,4 +44,11 @@ test('mở đúng tài khoản Gmail nhận OTP', () => {
   assert.equal(gmailAccountState('Kết quả tìm kiếm - A.B@gmail.com - Gmail', 'a.b@gmail.com'), 'match');
   assert.equal(gmailAccountState('Hộp thư đến (3) - khac@gmail.com - Gmail', 'a.b@gmail.com'), 'other');
   assert.equal(gmailAccountState('Gmail', 'a.b@gmail.com'), 'unknown');
+});
+
+test('chỉ đọc mã từ thư OTP của J&T, bỏ thư khác nhắc tới J&T', () => {
+  const jt = '[J&T Express] Mã xác thực đăng nhập  - ... Mã xác thực đăng nhập của bạn là: 123456 Mã có hiệu lực';
+  assert.equal(isJtOtpMail(jt), true);
+  assert.equal(extractOtp(jt), '123456');
+  assert.equal(isJtOtpMail('Re: [nexagnet/adh] fix(jt-ext): mở đúng hộp thư Gmail nhận OTP của J&T HEAD_SHA: 4821'), false);
 });

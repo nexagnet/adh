@@ -5,7 +5,7 @@ import * as jtl from './lib/jt-login.js';
 import * as gm from './lib/gmail.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
-  fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, extractOtp, autoCommitVerdict, nextRunAt,
+  fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, extractOtp, isJtOtpMail,autoCommitVerdict, nextRunAt,
 } from './lib/util.js';
 
 const AUTO = new URLSearchParams(location.search).get('auto') === '1';
@@ -568,7 +568,7 @@ async function gmailWaitOtp(g) {
     if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') continue;
     const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
     for (const text of r?.fresh ?? []) {
-      const code = extractOtp(text);
+      const code = isJtOtpMail(text) ? extractOtp(text) : null;
       if (code) return code;
     }
   }
