@@ -19,7 +19,10 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -734,6 +737,38 @@ public class ReplyService {
     /** Việc chờ người thật (hàng đợi chung của MỌI tài khoản; mỗi dòng ghi rõ tài khoản để biết phải mở Zalo nào). */
     public List<Row> handoffs() {
         return jdbc.sql(SELECT + "WHERE d.state = 'HANDOFF' ORDER BY d.created_at DESC LIMIT 100").query((rs, n) -> row(rs)).list();
+    }
+
+    /**
+     * Gợi ý của Jev cho một việc chờ người thật (D24, ý 8): mức gấp và loại tin. Chỉ để xếp thứ tự và nhắc người thật; KHÔNG làm gì khác
+     * (không gửi, không chặn, không đổi trạng thái việc). {@code level}: 2 = gấp, 1 = khá gấp, 0 = bình thường.
+     */
+    public record Hint(int level, String levelLabel, String intentLabel) {
+        static final Map<String, String> INTENTS = Map.of("TU_CHOI", "Có vẻ không muốn nhận tin", "KHIEU_NAI", "Phàn nàn hoặc báo lỗi",
+                "MUON_MUA", "Muốn mua", "CAU_HOI", "Đang hỏi", "DONG_Y", "Đồng ý", "KHAC", "Tin khác", "KHONG_RO", "Tin chưa rõ ý");
+
+        static Hint of(double urgency, String intent) {
+            int level = urgency >= 1.5 ? 2 : urgency >= 0.75 ? 1 : 0;
+            return new Hint(level, level == 2 ? "Gấp" : level == 1 ? "Khá gấp" : "Bình thường", INTENTS.getOrDefault(intent, "Tin khác"));
+        }
+    }
+
+    /** Gợi ý của Jev cho các việc đã cho (chỉ việc có dòng đọc lần hai của đúng tin gần nhất; việc khác không có trong kết quả). */
+    public Map<Long, Hint> hints(Collection<Long> draftIds) {
+        Map<Long, Hint> out = new HashMap<>();
+        if (draftIds.isEmpty()) {
+            return out;
+        }
+        jdbc.sql("""
+                        SELECT d.id, r.urgency, r.jev_intent
+                        FROM reply_draft d JOIN inbox_second_reading r ON r.message_id = d.last_message_id
+                        WHERE d.id IN (:ids)""")
+                .param("ids", draftIds)
+                .query((rs, n) -> {
+                    out.put(rs.getLong("id"), Hint.of(rs.getBigDecimal("urgency").doubleValue(), rs.getString("jev_intent")));
+                    return 0;
+                }).list();
+        return out;
     }
 
     /** Nháp AI soạn (nấc chỉ soạn nháp) chờ người thật xem, chỉ của tài khoản đang xem. */

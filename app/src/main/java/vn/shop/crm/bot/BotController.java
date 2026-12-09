@@ -165,7 +165,14 @@ public class BotController {
         model.addAttribute("autoRefusals", done ? List.of() : refusals.recentAuto(14));
         model.addAttribute("comebackTasks", done ? List.of() : comebacks.tasks());
         model.addAttribute("comebackLifted", done ? List.of() : comebacks.recentLifted(14));
-        model.addAttribute("replyHandoffs", done ? List.of() : replies.handoffs());
+        List<vn.shop.crm.inbox.ReplyService.Row> handoffRows = done ? List.of() : replies.handoffs();
+        // Gợi ý của Jev (nếu có) chỉ để xếp việc gấp lên đầu và nhắc người thật; không làm gì khác.
+        java.util.Map<Long, vn.shop.crm.inbox.ReplyService.Hint> hints = replies.hints(handoffRows.stream().map(vn.shop.crm.inbox.ReplyService.Row::id).toList());
+        model.addAttribute("replyHandoffs", handoffRows.stream()
+                .sorted(java.util.Comparator.comparingInt((vn.shop.crm.inbox.ReplyService.Row r) -> hints.containsKey(r.id()) ? -hints.get(r.id()).level() : 0)
+                        .thenComparing(java.util.Comparator.comparing(vn.shop.crm.inbox.ReplyService.Row::createdAt).reversed()))
+                .toList());
+        model.addAttribute("replyHints", hints);
         model.addAttribute("warrantyCases", done ? List.of() : warranty.open());
         model.addAttribute("stuckInbound", done ? List.of() : inbound.stuck());
         model.addAttribute("handoffAlertOn", handoffAlert.on());

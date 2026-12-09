@@ -110,6 +110,8 @@
         <div class="job" th:each="r : ${replyHandoffs}">
             <div class="meta">
                 <span class="badge" th:classappend="${r.reason.name() == 'GUI_CHUA_RO'} ? 'warn' : 'bad'" th:text="${r.reason.label()}">Khách muốn mua hàng</span>
+                <span class="badge" th:if="${replyHints[r.id] != null and replyHints[r.id].level == 2}" th:classappend="'bad'" th:text="${replyHints[r.id].levelLabel}">Gấp</span>
+                <span class="badge" th:if="${replyHints[r.id] != null and replyHints[r.id].level == 1}" th:classappend="'warn'" th:text="${replyHints[r.id].levelLabel}">Khá gấp</span>
                 <span><a th:href="@{/customers/{id}(id=${r.customerId})}" th:text="${r.customerName}">Khách</a>
                     · <span th:text="${#temporals.format(r.createdAt, 'dd/MM HH:mm')}">21/11 09:12</span></span>
             </div>
@@ -119,6 +121,7 @@
             <p class="notice" th:if="${r.inbound != null and #strings.contains(r.inbound, '[Khách gửi ')}">Hệ thống không mở ảnh, nhãn dán, ghi âm hay tệp.
                 Mở Zalo của tài khoản phụ để xem rồi trả lời khách.</p>
             <div class="what" th:if="${r.inbound != null}" th:text="'“' + ${r.inbound} + '”'">“Cho mình hỏi giá pin”</div>
+            <div class="sub-line" th:if="${replyHints[r.id] != null}" th:text="|Jev đọc tin này: ${replyHints[r.id].intentLabel}, mức ${replyHints[r.id].levelLabel}. Chỉ để tham khảo.|">Jev đọc tin này: Đang hỏi, mức Bình thường.</div>
             <div class="actions">
                 <form th:action="@{/handoffs/replies/{id}/done(id=${r.id})}" method="post">
                     <button type="submit" class="btn sm">Đã xử lý</button>
