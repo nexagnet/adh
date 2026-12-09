@@ -7,7 +7,7 @@ Tắt khi Jev tắt (`APP_JEV_ENABLED`) hoặc hết lượt; khi đó mọi th�
 | Ý | Chỗ dùng | Gửi cho Jev | Ngưỡng và chốt thêm | Ai quyết |
 |---|---|---|---|---|
 | 3 | `/status-mappings`: nghĩa của trạng thái lạ | tên hãng và chữ trạng thái (đã che, tối đa 200 ký tự) | từ 0,8; "giao thành công" từ 0,9 VÀ phải có chữ chứng minh (thành công, đã giao, ký nhận...) VÀ không có chữ phủ định (không, chưa, hoàn, hủy, lỗi...) | người bấm Lưu |
-| 4 | `/exchange-markers`: từ khóa nhận biết đơn đổi | từng TỪ đơn lẻ trong mã đơn, tên hàng, trạng thái (không có tên, số điện thoại, địa chỉ) | từ 0,9; từ phải xuất hiện ít nhất vài lần và không chiếm quá 30% đơn; hiện số đơn và số khách khớp | người tick và lưu |
+| 4 | `/exchange-markers`: từ khóa nhận biết đơn đổi | từng TỪ đơn lẻ trong mã đơn, tên hàng, trạng thái (không có tên, số điện thoại, địa chỉ) | từ 0,9; chỉ xét khi đã có ít nhất 10 đơn; từ nào gặp ở quá 30% đơn thì bỏ; hiện số đơn và số khách khớp | người tick và lưu |
 | 5 | `/province-guesses`: khách chưa rõ tỉnh | PHẦN ĐUÔI địa chỉ (xem dưới) | từ 0,9, không "không rõ" | người tick xác nhận |
 | 6 | Nhập file: hãng đổi mẫu, thiếu cột bắt buộc | chỉ TIÊU ĐỀ cột (không có dòng dữ liệu) | từ 0,85; nhãn "AI đoán: hãy kiểm tra" ở bước ghép cột | người xem bước ghép cột rồi nhập |
 
