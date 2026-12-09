@@ -481,6 +481,23 @@ public class ContactService {
         return out;
     }
 
+    /**
+     * Số khách khớp khu vực và bộ lọc, chưa từng được mời, không bị chặn hay từ chối NHƯNG đang bị gắn "Cần kiểm tra" (nên {@link #fromFor} loại họ).
+     * Chỉ để báo trước ở phần xem trước ("khách có đơn hoàn rơi khỏi chiến dịch vì cờ này"); không ai trong số này được mời.
+     */
+    public long countHeldForReview(String area, CustomerFilter filter) {
+        StringBuilder sql = new StringBuilder("SELECT count(*) FROM customer c WHERE c.segment IN (" + (filter.multi() ? "'ONE_TIME', 'REPEAT'" : "'ONE_TIME'")
+                + ") AND c.needs_review = TRUE AND NOT EXISTS (SELECT 1 FROM suppression s WHERE s.phone_hash = " + SUPPRESSED_HASH + " AND s.lifted_at IS NULL)"
+                + testMode.onlyTestSql("c.phone") + " AND NOT EXISTS (SELECT 1 FROM invitation i WHERE i.customer_id = c.id)");
+        var areaCodes = appendArea(sql, area);
+        var params = appendFilter(sql, filter);
+        var spec = jdbc.sql(sql.toString()).params(params);
+        if (areaCodes != null) {
+            spec = spec.param("areaCodes", areaCodes);
+        }
+        return spec.query(Long.class).single();
+    }
+
     /** Chủ cửa hàng đã cài cách nhận biết đơn đổi chưa (chưa cài thì không lọc được theo đơn đổi). */
     public boolean exchangeConfigured() {
         return !exchangeMarkers.get().isEmpty();

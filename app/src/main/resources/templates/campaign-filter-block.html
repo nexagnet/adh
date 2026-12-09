@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<!--/* Một nhóm điều kiện "và" dùng cho "Trừ khách" và "Hoặc": cùng tên ô với bộ lọc chính nhưng có tiền tố (ví dụ not1.returned). */-->
+<div th:fragment="block(prefix)" class="stack filter-block">
+    <div class="formrow">
+        <label class="field">Mua từ (lần) <input type="number" th:name="${prefix + 'purchasesMin'}" min="1" max="20"></label>
+        <label class="field">... đến (lần) <input type="number" th:name="${prefix + 'purchasesMax'}" min="1" max="20"></label>
+        <label class="field">Tổng số đơn không quá <input type="number" th:name="${prefix + 'maxShipments'}" min="1" max="50"></label>
+    </div>
+    <div class="formrow">
+        <fieldset class="field"><legend>Đơn hoàn hoặc đang hoàn</legend>
+            <label class="check" th:each="t : ${tris}"><input type="radio" th:name="${prefix + 'returned'}" th:value="${t.name()}" th:checked="${t.name() == 'ANY'}"> <span th:text="${t.label}">Không quan tâm</span></label>
+        </fieldset>
+        <fieldset class="field"><legend>Đơn hủy</legend>
+            <label class="check" th:each="t : ${tris}"><input type="radio" th:name="${prefix + 'cancelled'}" th:value="${t.name()}" th:checked="${t.name() == 'ANY'}"> <span th:text="${t.label}">Không quan tâm</span></label>
+        </fieldset>
+        <fieldset class="field"><legend>Đơn đổi</legend>
+            <label class="check" th:each="t : ${tris}"><input type="radio" th:name="${prefix + 'exchange'}" th:value="${t.name()}" th:checked="${t.name() == 'ANY'}" th:disabled="${!exchangeReady and t.name() != 'ANY'}"> <span th:text="${t.label}">Không quan tâm</span></label>
+        </fieldset>
+    </div>
+    <fieldset class="field"><legend>Chỉ khu vực</legend>
+        <label class="check" th:each="g : ${areaGroups[0].options}"><input type="checkbox" th:name="${prefix + 'includeAreas'}" th:value="${g.code}"> <span th:text="${g.label}">Miền Nam</span></label>
+        <label class="check"><input type="checkbox" th:name="${prefix + 'includeAreas'}" value="U"> <span>Chưa rõ khu vực</span></label>
+    </fieldset>
+    <fieldset class="field"><legend>Có đơn qua hãng</legend>
+        <label class="check" th:each="c : ${carrierOptions}"><input type="checkbox" th:name="${prefix + 'carriers'}" th:value="${c.name()}"> <span th:text="${c.label()}">J&amp;T Express</span></label>
+    </fieldset>
+    <div class="formrow">
+        <label class="field">Lần mua gần nhất cách đây ít nhất (ngày) <input type="number" th:name="${prefix + 'minDays'}" min="0" max="1100"></label>
+        <label class="field">... nhiều nhất (ngày) <input type="number" th:name="${prefix + 'maxDays'}" min="0" max="1100"></label>
+    </div>
+    <fieldset class="field"><legend>Đã mua nhóm hàng</legend>
+        <label class="check" th:each="g : ${groupOptions}"><input type="checkbox" th:name="${prefix + 'bought'}" th:value="${g.name()}"> <span th:text="${g.label()}">Áo điều hòa</span></label>
+    </fieldset>
+    <fieldset class="field"><legend>Chưa từng mua nhóm hàng</legend>
+        <label class="check" th:each="g : ${groupOptions}"><input type="checkbox" th:name="${prefix + 'notBought'}" th:value="${g.name()}"> <span th:text="${g.label()}">Pin</span></label>
+    </fieldset>
+</div>
+</body>
+</html>

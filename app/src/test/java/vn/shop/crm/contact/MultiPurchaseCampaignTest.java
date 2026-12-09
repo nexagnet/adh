@@ -95,7 +95,9 @@ class MultiPurchaseCampaignTest extends AbstractPostgresTest {
 
     @Test
     void khoangSoLanMuaDuocChuanHoaVaKiemTra() {
-        assertThat(purchases(1, 1)).isEqualTo(CustomerFilter.NONE);
+        // "đúng 1 lần" do người điền giữ nguyên (09/12/2026: nhóm "hoặc / không" cần nó là điều kiện thật) nhưng ở bộ lọc gốc vẫn chỉ là khách mua 1 lần như mặc định
+        assertThat(purchases(1, 1).multi()).isFalse();
+        assertThat(purchases(1, 1).describe()).containsExactly("Mua đúng 1 lần");
         assertThat(purchases(null, null)).isEqualTo(CustomerFilter.NONE);
         assertThat(purchases(2, null).maxPurchases()).isEqualTo(CustomerFilter.MAX_PURCHASES);
         assertThat(purchases(null, 3).minPurchases()).isEqualTo(1);

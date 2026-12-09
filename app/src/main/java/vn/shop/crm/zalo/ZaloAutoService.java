@@ -537,7 +537,7 @@ public class ZaloAutoService {
 
     private record Task(long invitationId, long customerId, String uid, String provinceCode, String prevState, Long heldGroupId,
                         boolean foreignHeldGroup, Instant friendedAt, OffsetDateTime reservedUntil,
-                        boolean heldSeat, OffsetDateTime assignedClickAt) {
+                        boolean heldSeat, OffsetDateTime assignedClickAt, Long pinnedGroupId) {
     }
 
     /**
@@ -672,6 +672,9 @@ public class ZaloAutoService {
     private Map<vn.shop.crm.geo.Region, Integer> waitingByRegion(List<GroupService.Group> pool, List<Task> tasks, Map<Long, ZaloSharedGroupGrants.Grant> mappings) {
         var waiting = new java.util.HashMap<vn.shop.crm.geo.Region, Integer>();
         for (Task task : tasks) {
+            if (task.pinnedGroupId() != null) {
+                continue; // chiến dịch ghim nhóm: không bao giờ tính là "chờ nhóm khu vực" (không kéo theo tạo nhóm mới)
+            }
             var province = VnGeo.byCode(task.provinceCode()).orElse(null);
             if (province != null && task.heldGroupId() == null && groups.pickGroup(seatsForAdd(allowedPool(pool, task, mappings), false), province).isEmpty()) {
                 waiting.merge(province.region(), 1, Integer::sum);
@@ -686,6 +689,12 @@ public class ZaloAutoService {
         if (task.heldGroupId() != null) {
             return allowed.stream().filter(g -> g.id() == task.heldGroupId()
                             && groups.hasAddSeat(g, task.heldSeat(), task.assignedClickAt(), false)).findFirst()
+                    .map(g -> new Choice(g, false)).orElse(null);
+        }
+        if (task.pinnedGroupId() != null) {
+            // Chiến dịch ghim MỘT nhóm cố định: chỉ đúng nhóm đó (đang nhận khách, có mã Zalo và link, còn chỗ theo mục tiêu của nhóm), không xếp theo
+            // khu vực, không tràn sang nhóm khác. Hết chỗ hay nhóm chưa dùng được thì khách chờ (hiện ở trang Zalo), không bao giờ vào nhóm khác.
+            return allowed.stream().filter(g -> g.id() == task.pinnedGroupId() && groups.hasAddSeat(g, false, task.assignedClickAt(), false)).findFirst()
                     .map(g -> new Choice(g, false)).orElse(null);
         }
         var province = VnGeo.byCode(task.provinceCode()).orElse(null);
@@ -728,8 +737,10 @@ public class ZaloAutoService {
                                g.id AS held_group, (g.account_id <> i.account_id) AS foreign_held_group, i.friended_at, i.reserved_until,
                                (i.reserved_group_id = g.id AND i.reserved_until > now() AND i.status = 'FRIENDED'
                                    AND i.first_clicked_at IS NULL) AS held_seat,
-                               CASE WHEN i.group_id = g.id THEN i.first_clicked_at END AS assigned_click_at
+                               CASE WHEN i.group_id = g.id THEN i.first_clicked_at END AS assigned_click_at,
+                               k.pinned_group_id
                         FROM invitation i JOIN customer c ON c.id = i.customer_id
+                        LEFT JOIN invitation_campaign k ON k.id = i.campaign_id
                         LEFT JOIN zalo_group g ON g.id = coalesce(i.group_id,
                             CASE WHEN i.reserved_until > now() THEN i.reserved_group_id END)
                         WHERE i.zalo_add_state IN %s AND i.zalo_uid IS NOT NULL AND i.status IN ('SENT', 'CLICKED', 'FRIENDED')
@@ -742,7 +753,7 @@ public class ZaloAutoService {
                          rs.getBoolean("foreign_held_group"),
                         rs.getTimestamp("friended_at") == null ? null : rs.getTimestamp("friended_at").toInstant(),
                         rs.getObject("reserved_until", OffsetDateTime.class), rs.getBoolean("held_seat"),
-                        rs.getObject("assigned_click_at", OffsetDateTime.class))).list();
+                        rs.getObject("assigned_click_at", OffsetDateTime.class), (Long) rs.getObject("pinned_group_id"))).list();
     }
 
     /** Có lần gọi Zalo nào còn ghi "đang gọi" không? Đang giữ khóa thêm người nên mọi dòng như vậy là của lần đã chết giữa chừng. */
@@ -1028,7 +1039,8 @@ public class ZaloAutoService {
         List<GroupService.Group> usable = groups.listOfAccount(ZaloAccountContext.current()).stream().filter(GroupService.Group::hasZaloId).toList();
         ZaloMode mode = cfg.effectiveMode();
         return jdbc.sql("""
-                        SELECT i.id, c.name, c.province, i.zalo_add_state, i.zalo_add_code, i.friended_at
+                        SELECT i.id, c.name, c.province, i.zalo_add_state, i.zalo_add_code, i.friended_at,
+                               (SELECT k.pinned_group_id FROM invitation_campaign k WHERE k.id = i.campaign_id) AS pinned_group_id
                         FROM invitation i JOIN customer c ON c.id = i.customer_id
                         WHERE i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED', 'FAILED')
                           AND i.status IN ('SENT', 'CLICKED', 'FRIENDED') AND i.account_id = :acct
@@ -1036,7 +1048,9 @@ public class ZaloAutoService {
                 .param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> {
                     var province = VnGeo.byCode(rs.getString("province")).orElse(null);
-                    var g = groups.pickGroup(usable, province).orElse(null);
+                    Long pinned = (Long) rs.getObject("pinned_group_id");
+                    var g = pinned != null ? usable.stream().filter(x -> x.id() == pinned && x.hasLink() && x.status() == GroupStatus.OPEN).findFirst().orElse(null)
+                            : groups.pickGroup(usable, province).orElse(null);
                     String state = rs.getString("zalo_add_state");
                     return new WaitingRow(rs.getLong("id"), rs.getString("name"),
                             province == null ? "Chưa rõ khu vực" : province.name(), state, rs.getString("zalo_add_code"),

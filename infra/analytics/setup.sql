@@ -282,6 +282,7 @@ INSERT INTO analytics_cls (tbl, col, kind) VALUES
     ('invitation_campaign', 'archived_by', 'A'),
     ('invitation_campaign', 'friend_ask_template', 'A'),
     ('invitation_campaign', 'customer_filter', 'A'),
+    ('invitation_campaign', 'pinned_group_id', 'A'),
     ('invitation_campaign', 'max_purchases', 'A'),
     ('invitation_touch', 'invitation_id', 'A'),
     ('invitation_touch', 'step_no', 'A'),

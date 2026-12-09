@@ -242,6 +242,18 @@ public class InviteService {
      */
     @Transactional
     public long createCampaign(String name, String template, int expiresDays, int count, String area, CustomerFilter filter) {
+        return createCampaign(name, template, expiresDays, count, area, filter, null);
+    }
+
+    /**
+     * Như trên, kèm {@code pinnedGroupId}: ghim MỘT nhóm Zalo cố định làm đích mời (null = hệ thống tự xếp nhóm theo khu vực như trước). Nhóm phải dùng được
+     * ngay (đang nhận khách, có mã Zalo và link), xem {@link #requirePinnableGroup}.
+     */
+    @Transactional
+    public long createCampaign(String name, String template, int expiresDays, int count, String area, CustomerFilter filter, Long pinnedGroupId) {
+        if (pinnedGroupId != null) {
+            requirePinnableGroup(pinnedGroupId);
+        }
         if (settings.paused()) {
             throw new ImportException("Đang tạm dừng tất cả chiến dịch. Hãy bỏ tạm dừng trước khi tạo chiến dịch mới.");
         }
@@ -272,12 +284,13 @@ public class InviteService {
                     + "Hãy duyệt thêm khách ở mục Danh sách mời, hoặc chọn khu vực khác.");
         }
         long campaignId = jdbc.sql("""
-                        INSERT INTO invitation_campaign (name, message_template, expires_days, created_by, geo_scope, customer_filter, max_purchases)
-                        VALUES (:name, :tpl, :days, :by, :scope, CAST(:filter AS jsonb), :maxP) RETURNING id""")
+                        INSERT INTO invitation_campaign (name, message_template, expires_days, created_by, geo_scope, customer_filter, max_purchases, pinned_group_id)
+                        VALUES (:name, :tpl, :days, :by, :scope, CAST(:filter AS jsonb), :maxP, :pinned) RETURNING id""")
                 .param("name", name.strip()).param("tpl", tpl).param("days", expiresDays)
                 .param("by", ContactService.actor()).param("scope", scope, java.sql.Types.VARCHAR)
                 .param("filter", filter.any() ? filter.toJson() : null, java.sql.Types.VARCHAR)
                 .param("maxP", filter.maxPurchases())
+                .param("pinned", pinnedGroupId, java.sql.Types.BIGINT)
                 .query(Long.class).single();
         if (filter.multi()) {
             // Khách mua nhiều lần chưa có cơ sở liên hệ được duyệt NGAY tại đây, ghi rõ chiến dịch và người tạo.
@@ -286,6 +299,55 @@ public class InviteService {
         }
         addInvitations(campaignId, expiresDays, name.strip(), picked);
         return campaignId;
+    }
+
+    /** Nhóm dùng được làm nhóm cố định: tồn tại, đang nhận khách, đã có mã nhóm Zalo (để bộ nối thêm người) và link mời. Sai thì báo lỗi tiếng Việt. */
+    GroupService.Group requirePinnableGroup(long groupId) {
+        GroupService.Group g = groups.find(groupId).orElseThrow(() -> new ImportException("Không tìm thấy nhóm Zalo đã chọn."));
+        if (g.status() != GroupStatus.OPEN) {
+            throw new ImportException("Nhóm \"" + g.name() + "\" chưa ở trạng thái \"Đang nhận khách\": hãy mở nhận khách ở trang Nhóm Zalo trước khi ghim.");
+        }
+        if (!g.hasZaloId() || !g.hasLink()) {
+            throw new ImportException("Nhóm \"" + g.name() + "\" chưa có đủ mã nhóm Zalo và link mời: hãy gán ở trang Nhóm Zalo trước khi ghim.");
+        }
+        return g;
+    }
+
+    /**
+     * Ghim (hoặc bỏ ghim, {@code groupId} = null) nhóm cố định của chiến dịch. Chỉ áp dụng cho khách CHƯA được xếp nhóm: khách đã vào nhóm hay đang giữ chỗ
+     * ở nhóm khác giữ nguyên. Ghim chỉ đổi nơi khách được xếp, không đổi hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
+     */
+    @Transactional
+    public void pinGroup(long campaignId, Long groupId) {
+        Campaign c = campaign(campaignId).orElseThrow(() -> new ImportException("Không tìm thấy chiến dịch."));
+        if (c.archived()) {
+            throw new ImportException("Chiến dịch đã lưu trữ, không đổi được nhóm cố định.");
+        }
+        if (groupId != null) {
+            requirePinnableGroup(groupId);
+        }
+        jdbc.sql("UPDATE invitation_campaign SET pinned_group_id = :g WHERE id = :id")
+                .param("g", groupId, java.sql.Types.BIGINT).param("id", campaignId).update();
+    }
+
+    /** Các nhóm có thể ghim làm nhóm cố định (đang nhận khách, đủ mã Zalo và link), theo tên. */
+    public List<GroupService.Group> pinnableGroups() {
+        return groups.list().stream().filter(g -> g.status() == GroupStatus.OPEN && g.hasZaloId() && g.hasLink())
+                .sorted(java.util.Comparator.comparing(GroupService.Group::name)).toList();
+    }
+
+    /** Nhóm cố định đang ghim của chiến dịch (rỗng nếu không ghim). */
+    public Optional<GroupService.Group> pinnedGroup(long campaignId) {
+        return jdbc.sql("SELECT pinned_group_id FROM invitation_campaign WHERE id = :id AND pinned_group_id IS NOT NULL")
+                .param("id", campaignId).query(Long.class).optional().flatMap(groups::find);
+    }
+
+    /** Số khách của chiến dịch đã kết bạn mà chưa được xếp vào nhóm nào (đang chờ nhóm cố định còn chỗ). */
+    public long waitingForGroup(long campaignId) {
+        return jdbc.sql("""
+                        SELECT count(*) FROM invitation i WHERE i.campaign_id = :id AND i.status = 'FRIENDED' AND i.group_id IS NULL
+                          AND i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED')""")
+                .param("id", campaignId).query(Long.class).single();
     }
 
     /** Bộ lọc khách đã lưu của chiến dịch (không lọc gì nếu chiến dịch tạo trước khi có bộ lọc). */
@@ -398,7 +460,7 @@ public class InviteService {
                                i.click_count, i.expires_at, i.sent_at, i.sent_channel, i.friended_at, i.joined_at,
                                i.group_link_sent_at, i.zalo_add_state, i.reserved_group_id, i.reserved_until, i.left_at,
                                i.tin1_blocked_at, i.tin1_resent_at, i.last_error,
-                               k.id AS campaign_id, k.name AS campaign_name, k.message_template
+                               k.id AS campaign_id, k.name AS campaign_name, k.message_template, k.pinned_group_id
                         FROM invitation i JOIN customer c ON c.id = i.customer_id
                         JOIN invitation_campaign k ON k.id = i.campaign_id
                         LEFT JOIN zalo_group g ON g.id = i.group_id
@@ -438,7 +500,10 @@ public class InviteService {
                     }
                     if (groupName == null && !"CANCELLED".equals(status) && !"FAILED".equals(status)) {
                         // chưa có nhóm: gợi ý nhóm cùng khu vực (chỉ đọc; chỗ chỉ được giữ khi người gửi bấm Đã kết bạn)
-                        var g = groups.pickGroup(ownGroups, province).orElse(null);
+                        Long pinned = (Long) rs.getObject("pinned_group_id");
+                        var g = pinned != null
+                                ? ownGroups.stream().filter(x -> x.id() == pinned && x.hasLink() && x.status() == GroupStatus.OPEN).findFirst().orElse(null)
+                                : groups.pickGroup(ownGroups, province).orElse(null);
                         if (g != null) {
                             groupName = g.name();
                             groupLink = g.inviteLink();
@@ -627,7 +692,11 @@ public class InviteService {
                         .filter(g -> g.hasLink() && g.status() == GroupStatus.OPEN).orElse(null);
             }
             if (held == null && (existingGroup == null || !preserveExisting)) {
-                held = groups.pickGroupOfAccount(vn.shop.crm.geo.VnGeo.byCode(r.province()).orElse(null), r.accountId()).orElse(null);
+                Long pinned = groups.pinnedGroupOf(invitationId).orElse(null);
+                // Chiến dịch ghim nhóm cố định: chỉ giữ chỗ ở đúng nhóm đó, không có thì chờ (không xếp sang nhóm khu vực).
+                held = pinned != null
+                        ? groups.findOfAccount(pinned, r.accountId()).filter(g -> g.hasLink() && g.status() == GroupStatus.OPEN).orElse(null)
+                        : groups.pickGroupOfAccount(vn.shop.crm.geo.VnGeo.byCode(r.province()).orElse(null), r.accountId()).orElse(null);
             }
             if (held != null && (!preserveExisting || !r.reservationValid())) {
                 jdbc.sql("""
@@ -730,6 +799,17 @@ public class InviteService {
         }
         if (group == null && sharedGrants.enabled() && (r.groupId() != null || (r.reservedGroupId() != null && r.reservationValid()))) {
             throw new ImportException("Nhóm đã gắn hoặc giữ chỗ hiện chưa dùng được. Hãy kiểm tra nhóm trước khi xác nhận.");
+        }
+        if (group == null) {
+            // chiến dịch ghim nhóm cố định: người bấm tay cũng chỉ được vào đúng nhóm đó, không xếp theo khu vực
+            Long pinned = groups.pinnedGroupOf(invitationId).orElse(null);
+            if (pinned != null) {
+                group = groups.findOfAccount(pinned, r.accountId())
+                        .filter(g -> g.hasLink() && g.status() == GroupStatus.OPEN && !g.full()).orElse(null);
+                if (group == null) {
+                    throw new ImportException("Nhóm cố định của chiến dịch chưa dùng được (đã đầy, tạm dừng hoặc thiếu link). Hãy kiểm tra ở mục Nhóm Zalo.");
+                }
+            }
         }
         if (group == null) {
             group = groups.pickGroupOfAccount(vn.shop.crm.geo.VnGeo.byCode(r.province()).orElse(null), r.accountId()).orElse(null);
@@ -890,7 +970,11 @@ public class InviteService {
             vn.shop.crm.geo.Province province = jdbc.sql("SELECT province FROM customer WHERE id = :id")
                     .param("id", row.customerId()).query(String.class).optional()
                     .flatMap(vn.shop.crm.geo.VnGeo::byCode).orElse(null);
-            group = groups.pickGroupOfAccount(province, row.accountId()).orElse(null);
+            Long pinned = groups.pinnedGroupOf(row.id()).orElse(null);
+            group = pinned != null
+                    ? groups.findOfAccount(pinned, row.accountId())
+                            .filter(g -> g.hasLink() && g.status() != GroupStatus.CLOSED && g.status() != GroupStatus.PREPARING).orElse(null)
+                    : groups.pickGroupOfAccount(province, row.accountId()).orElse(null);
         }
         if (group == null) {
             return new GoResult(Outcome.NO_GROUP, null);

@@ -119,6 +119,12 @@ public class GroupService {
         jdbc.sql("UPDATE zalo_group SET actual_customers = actual_customers + 1 WHERE id = :id").param("id", groupId).update();
     }
 
+    /** Nhóm cố định mà chiến dịch của lời mời này ghim (rỗng = chiến dịch không ghim, hệ thống tự xếp nhóm theo khu vực). */
+    public Optional<Long> pinnedGroupOf(long invitationId) {
+        return jdbc.sql("SELECT k.pinned_group_id FROM invitation i JOIN invitation_campaign k ON k.id = i.campaign_id WHERE i.id = :id AND k.pinned_group_id IS NOT NULL")
+                .param("id", invitationId).query(Long.class).optional();
+    }
+
     public Optional<Group> find(long id) {
         return jdbc.sql(SELECT + " WHERE g.id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
     }
@@ -419,7 +425,8 @@ public class GroupService {
         var out = new java.util.LinkedHashMap<String, Waiting>();
         jdbc.sql("""
                         SELECT c.province, i.account_id FROM invitation i JOIN customer c ON c.id = i.customer_id
-                        WHERE i.status = 'FRIENDED' AND i.group_id IS NULL
+                        JOIN invitation_campaign k ON k.id = i.campaign_id
+                        WHERE i.status = 'FRIENDED' AND i.group_id IS NULL AND k.pinned_group_id IS NULL
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())""")
                 .query((rs, n) -> new WaitingCustomer(rs.getString("province"), rs.getLong("account_id"))).list().forEach(customer -> {
                     var province = vn.shop.crm.geo.VnGeo.byCode(customer.province()).orElse(null);
