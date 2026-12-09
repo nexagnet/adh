@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Nhập đơn TikTok')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Nhập đơn TikTok để phân loại nhóm hàng</h1>
+            <p class="hint">File đơn hàng xuất từ TikTok Seller Center cho biết mỗi vận đơn mua sản phẩm nào, nên nhóm hàng chính xác hơn
+                chữ bố mẹ tự gõ ở đơn J&amp;T.</p>
+        </div>
+        <div class="actions">
+            <a class="btn secondary" th:href="@{/product-groups}">Nhóm hàng</a>
+            <a class="btn secondary" th:href="@{/imports}">Về Nhập đơn</a>
+        </div>
+    </header>
+    <ol th:replace="~{fragments :: steps(1)}"></ol>
+
+    <div class="notice info">
+        <strong>Những gì hệ thống làm và không làm với file này</strong>
+        File TikTok có tên, số điện thoại và địa chỉ người mua, nhưng Adh chỉ đọc bốn cột bạn chọn (mã vận đơn, tên sản phẩm, SKU, phân loại hàng)
+        và chỉ lưu mã vận đơn cùng thông tin sản phẩm. Không lưu thông tin người mua. File gốc bị xóa ngay sau khi xác nhận.
+        File này không tạo đơn hay khách mới và không đổi trạng thái đơn.
+    </div>
+
+    <section data-sub="Cách xuất file">
+        <h2>Cách xuất file đơn từ TikTok Seller Center</h2>
+        <ol>
+            <li>Đăng nhập <strong>seller-vn.tiktok.com</strong> trên máy tính, vào <strong>Đơn hàng</strong> (Quản lý đơn hàng).</li>
+            <li>Chọn khoảng thời gian cần lấy (nên lấy cả những tháng đã có đơn J&amp;T trong Adh), ở tab <strong>Tất cả đơn hàng</strong>.</li>
+            <li>Bấm nút <strong>Xuất</strong> (Export), chọn xuất tất cả đơn, rồi tải file về (Excel .xlsx hoặc CSV).</li>
+            <li>Tải file lên ở bên dưới. Không cần xóa cột người mua: Adh không đọc các cột đó.</li>
+        </ol>
+        <p class="hint">Cần có cột mã vận đơn (Tracking ID) và tên sản phẩm. Đơn chưa có mã vận đơn (chưa giao cho hãng, hoặc đã hủy) sẽ được bỏ qua.</p>
+    </section>
+
+    <section data-sub="Tải file lên">
+        <h2>Tải file lên</h2>
+        <form class="panel" th:action="@{/imports/tiktok(_csrf=${_csrf.token})}" method="post" enctype="multipart/form-data">
+            <label for="file">File đơn TikTok (.xlsx hoặc .csv)</label>
+            <input type="file" id="file" name="file" accept=".xlsx,.csv,.txt" required>
+            <div class="actions">
+                <button type="submit" class="btn">Tiếp tục: chọn cột</button>
+            </div>
+        </form>
+    </section>
+
+    <section data-sub="Đã nhập">
+        <h2>Các lần đã nhập</h2>
+        <div class="table-wrap">
+            <table data-filter>
+                <tr><th>Tên file</th><th>Nhập lúc</th><th>Số dòng hàng</th></tr>
+                <tr th:each="p : ${past}">
+                    <td th:text="${p.filename}">file.xlsx</td>
+                    <td th:text="${#temporals.format(p.committedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                    <td th:text="${p.validRows}">0</td>
+                </tr>
+                <tr th:if="${past.isEmpty()}"><td colspan="3" class="muted">Chưa nhập file TikTok nào.</td></tr>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

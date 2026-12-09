@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Nhóm hàng')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Nhóm hàng</h1>
+            <p class="hint">Gán nhóm hàng một lần cho mỗi sản phẩm TikTok. Các vận đơn J&amp;T/Viettel Post nối được với sản phẩm đó (qua mã vận đơn)
+                dùng đúng nhóm này khi lọc khách ở chiến dịch. Đơn không nối được hoặc sản phẩm chưa gán thì dùng từ khóa cũ trên chữ bố mẹ tự gõ.</p>
+        </div>
+        <div class="actions"><a class="btn" th:href="@{/imports/tiktok}">Nhập file đơn TikTok</a></div>
+    </header>
+
+    <div class="notice ok" th:if="${done != null}"><strong th:text="${done}">Đã lưu</strong></div>
+    <div class="notice ok" th:if="${result != null}">
+        <strong>Đã nhập xong file TikTok</strong>
+        <span th:text="${result.validRows}">0</span> dòng hàng của <span th:text="${result.orders}">0</span> vận đơn;
+        <span th:text="${result.linkedOrders}">0</span> vận đơn nối được với đơn đã có, <span th:text="${result.unlinkedOrders()}">0</span> chưa có đơn trong Adh.
+        Có <span th:text="${result.newProducts}">0</span> sản phẩm mới cần gán nhóm ở bảng bên dưới.
+    </div>
+
+    <div class="cards c5">
+        <div class="card"><div class="big" th:text="${overview.products}">0</div><div class="label">Sản phẩm TikTok đã nhập</div></div>
+        <div class="card" th:classappend="${overview.unassigned > 0} ? 'warn'"><div class="big" th:text="${overview.unassigned}">0</div><div class="label">Chưa gán nhóm</div></div>
+        <div class="card"><div class="big" th:text="${overview.aiPending}">0</div><div class="label">Đề xuất AI chờ duyệt</div></div>
+        <div class="card"><div class="big" th:text="${overview.linkedOrders}">0</div><div class="label">Vận đơn TikTok nối được (trên <span th:text="${overview.orders}">0</span>)</div></div>
+        <div class="card"><div class="big" th:text="${overview.classifiedShipments}">0</div><div class="label">Đơn đang phân loại theo TikTok (trên <span th:text="${overview.shipments}">0</span>)</div></div>
+    </div>
+
+    <section data-sub="Cần gán nhóm">
+        <h2>Sản phẩm TikTok</h2>
+        <div class="actions">
+            <a class="btn secondary sm" th:href="@{/product-groups(show='chua-gan')}" th:if="${show == 'tat-ca'}">Chỉ xem chưa gán</a>
+            <a class="btn secondary sm" th:href="@{/product-groups(show='tat-ca')}" th:if="${show == 'chua-gan'}">Xem tất cả sản phẩm</a>
+            <form class="inline" th:action="@{/product-groups/accept-keywords}" method="post" th:if="${overview.unassigned > 0}">
+                <button type="submit" class="btn secondary sm">Duyệt gợi ý từ khóa (chỉ áo điều hòa, pin)</button>
+            </form>
+            <form class="inline" th:action="@{/product-groups/ask-ai}" method="post" th:if="${overview.unassigned > 0 and aiEnabled}">
+                <select name="provider" aria-label="Nhà cung cấp AI">
+                    <option th:each="p : ${providers}" th:value="${p}" th:text="${p == 'jev'} ? 'Jev (TypeSafe)' : 'DeepSeek'">DeepSeek</option>
+                </select>
+                <button type="submit" class="btn secondary sm">Nhờ AI đề xuất</button>
+            </form>
+            <form class="inline" th:action="@{/product-groups/accept-ai-all}" method="post" th:if="${overview.aiPending > 0}">
+                <button type="submit" class="btn secondary sm" th:text="'Duyệt các đề xuất AI chắc chắn (từ ' + ${bulkMin} + '%)'">Duyệt</button>
+            </form>
+        </div>
+        <p class="hint" th:unless="${aiEnabled}">AI đang tắt. Bật ở máy chủ (khóa Jev, hoặc APP_AI_ENABLED cho DeepSeek) nếu muốn AI đề xuất nhóm (chỉ gửi tên sản phẩm, không gửi thông tin khách).</p>
+        <p class="hint">Gợi ý từ khóa và đề xuất của AI chỉ là gợi ý: chỉ khi bạn bấm «Lưu» hoặc «Duyệt» thì nhóm mới có tác dụng.</p>
+        <p class="muted" th:if="${rows.isEmpty()}">Không có sản phẩm nào cần xem. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a>.</p>
+        <div class="table-wrap" th:if="${!rows.isEmpty()}">
+            <table data-filter>
+                <tr><th>Sản phẩm</th><th>SKU</th><th>Số đơn (nối được)</th><th>Gợi ý</th><th>Nhóm hàng</th></tr>
+                <tr th:each="r : ${rows}">
+                    <td>
+                        <span th:text="${r.name}">Áo điều hòa</span>
+                        <span class="muted" th:if="${r.variation != null}" th:text="' · ' + ${r.variation}">size L</span>
+                    </td>
+                    <td class="mono" th:text="${r.sku != null} ? ${r.sku} : '-'">SKU</td>
+                    <td><span th:text="${r.orders}">0</span> (<span th:text="${r.linkedOrders}">0</span>)</td>
+                    <td>
+                        <span th:if="${r.hasAi() and !r.assigned()}">
+                            <strong th:text="'AI' + (${r.aiProvider != null} ? ' (' + ${r.aiProvider} + ')' : '') + ':'">AI:</strong>
+                            <span th:each="g, st : ${r.aiGroups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span>
+                            <span class="muted" th:if="${r.aiConfidence != null}" th:text="'(' + ${#numbers.formatInteger(r.aiConfidence * 100, 1)} + '%)'"></span>
+                            <form class="inline" th:action="@{/product-groups/accept-ai}" method="post">
+                                <input type="hidden" name="key" th:value="${r.key}">
+                                <button type="submit" class="btn sm">Duyệt</button>
+                            </form>
+                            <form class="inline" th:action="@{/product-groups/dismiss-ai}" method="post">
+                                <input type="hidden" name="key" th:value="${r.key}">
+                                <button type="submit" class="btn secondary sm">Bỏ</button>
+                            </form>
+                        </span>
+                        <span class="muted" th:if="${!r.hasAi() and !r.assigned()}">
+                            Từ khóa:
+                            <span th:each="g, st : ${r.keywordGuess}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span>
+                            <span th:if="${r.keywordGuess.isEmpty()}">không nhận ra</span>
+                        </span>
+                        <span class="badge ok" th:if="${r.assigned()}">Đã gán</span>
+                    </td>
+                    <td>
+                        <form class="inline nowrap" th:action="@{/product-groups/assign}" method="post">
+                            <input type="hidden" name="key" th:value="${r.key}">
+                            <label th:each="o : ${options}" class="inline-label">
+                                <input type="checkbox" name="group" th:value="${o.name()}"
+                                       th:checked="${r.assigned() ? r.groups.contains(o) : (r.hasAi() ? r.aiGroups.contains(o) : r.keywordGuess.contains(o))}">
+                                <span th:text="${o.label()}">Pin</span>
+                            </label>
+                            <button type="submit" class="btn sm">Lưu</button>
+                        </form>
+                        <form class="inline" th:if="${r.assigned()}" th:action="@{/product-groups/unassign}" method="post">
+                            <input type="hidden" name="key" th:value="${r.key}">
+                            <button type="submit" class="btn secondary sm">Bỏ gán</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </section>
+
+    <section id="chay-mot-lan" data-sub="Chạy một lần">
+        <h2>Chạy một lần: phân loại toàn bộ tên hàng bố mẹ gõ bằng AI</h2>
+        <meta http-equiv="refresh" content="5" th:if="${runningNow}">
+        <p class="hint">Dành cho các đơn không nối được với file TikTok. AI chỉ nhận <strong>tên hàng duy nhất</strong> (đã che số điện thoại nếu lỡ gõ),
+            không kèm khách hay vận đơn. Kết quả từ <span th:text="${runMin}">85</span>% chắc có tác dụng ngay; dưới mức đó chờ bạn duyệt.
+            Thứ tự ưu tiên: sản phẩm TikTok đã duyệt, rồi kết quả AI này, rồi từ khóa cũ. Hoàn tác được từng lần chạy.</p>
+        <div class="notice info">
+            <strong>Xem trước:</strong> sẽ hỏi AI <span th:text="${goodsPreview.distinctGoods}">0</span> tên hàng duy nhất
+            (<span th:text="${goodsPreview.shipments}">0</span> đơn) chưa có nhóm từ TikTok hay từ AI.
+            <ul th:if="${!goodsPreview.sample.isEmpty()}">
+                <li th:each="g : ${goodsPreview.sample}"><span th:text="${g.goods}">ao dh</span> (<span th:text="${g.shipments}">0</span> đơn)</li>
+            </ul>
+        </div>
+        <form class="inline" th:action="@{/product-groups/goods-run}" method="post"
+              th:if="${aiEnabled and !runningNow and goodsPreview.distinctGoods > 0}">
+            <select name="provider" aria-label="Nhà cung cấp AI">
+                <option th:each="p : ${providers}" th:value="${p}" th:text="${p == 'jev'} ? 'Jev (TypeSafe)' : 'DeepSeek'">Jev</option>
+            </select>
+            <button type="submit" class="btn">Chạy một lần</button>
+        </form>
+        <p class="hint" th:unless="${aiEnabled}">Chưa có nhà cung cấp AI nào bật (cần khóa Jev hoặc APP_AI_ENABLED ở máy chủ).</p>
+        <p class="notice" th:if="${runningNow}"><strong>Đang chạy ở nền.</strong> Trang tự làm mới mỗi 5 giây.</p>
+        <div class="table-wrap" th:if="${!runs.isEmpty()}">
+            <table>
+                <tr><th>Lần</th><th>AI</th><th>Tình trạng</th><th>Tiến độ</th><th>Có tác dụng</th><th>Chờ duyệt</th><th>Lúc</th><th></th></tr>
+                <tr th:each="r : ${runs}">
+                    <td th:text="${r.id}">1</td>
+                    <td th:text="${r.provider}">jev</td>
+                    <td th:text="${r.status == 'RUNNING'} ? 'Đang chạy' : (${r.status == 'DONE'} ? 'Xong' : (${r.status == 'UNDONE'} ? 'Đã hoàn tác' : 'Lỗi hoặc dừng giữa chừng'))">Xong</td>
+                    <td><span th:text="${r.processed}">0</span>/<span th:text="${r.total}">0</span></td>
+                    <td th:text="${r.applied}">0</td>
+                    <td th:text="${r.skipped}">0</td>
+                    <td th:text="${#temporals.format(r.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                    <td>
+                        <form class="inline" th:if="${r.undoable()}" th:action="@{/product-groups/goods-run/{id}/undo(id=${r.id})}" method="post">
+                            <button type="submit" class="btn secondary sm">Hoàn tác</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <div th:if="${!lowConfidence.isEmpty()}">
+            <h3>Chờ bạn duyệt (AI chưa đủ chắc)</h3>
+            <div class="table-wrap">
+                <table data-filter>
+                    <tr><th>Tên hàng</th><th>Số đơn</th><th>AI đề xuất</th><th>Độ chắc</th><th></th></tr>
+                    <tr th:each="l : ${lowConfidence}">
+                        <td th:text="${l.goods}">quạt</td>
+                        <td th:text="${l.shipments}">0</td>
+                        <td><span th:each="g, st : ${l.groups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span></td>
+                        <td th:text="${#numbers.formatInteger(l.confidence * 100, 1)} + '%'">70%</td>
+                        <td>
+                            <form class="inline" th:action="@{/product-groups/goods-approve}" method="post">
+                                <input type="hidden" name="goods" th:value="${l.goods}">
+                                <button type="submit" class="btn sm">Duyệt</button>
+                            </form>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section data-sub="Tên hàng bố mẹ gõ">
+        <h2>Tên hàng đang rơi vào «Phụ kiện khác»</h2>
+        <p class="hint">Đây là chữ bố mẹ tự gõ ở đơn J&amp;T/Viettel Post mà từ khóa không nhận ra là áo điều hòa hay pin, và chưa có nhóm từ TikTok.
+            Nếu thấy chữ viết tắt của áo hay pin ở đây thì nhập file đơn TikTok để các đơn đó có nhóm đúng.
+            Còn <strong th:text="${noGoods}">0</strong> đơn chưa có tên hàng nào (nhóm «Chưa rõ»).</p>
+        <p class="muted" th:if="${otherGoods.isEmpty()}">Không có tên hàng nào ở nhóm này.</p>
+        <div class="table-wrap" th:if="${!otherGoods.isEmpty()}">
+            <table data-filter>
+                <tr><th>Tên hàng</th><th>Số đơn</th></tr>
+                <tr th:each="g : ${otherGoods}">
+                    <td th:text="${g.goods}">quạt</td>
+                    <td th:text="${g.shipments}">0</td>
+                </tr>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

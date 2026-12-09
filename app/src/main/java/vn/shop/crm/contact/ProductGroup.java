@@ -54,7 +54,28 @@ public enum ProductGroup {
         return out;
     }
 
-    static String fold(String s) {
+    /**
+     * Nhóm của một vận đơn: nếu đã có nhóm được DUYỆT từ sản phẩm TikTok (tên các nhóm, bỏ qua tên lạ) thì dùng đúng các nhóm đó,
+     * không thì phân theo từ khóa trên tên hàng ({@link #of(String)}).
+     */
+    public static Set<ProductGroup> of(String goods, String[] assigned) {
+        if (assigned != null && assigned.length > 0) {
+            EnumSet<ProductGroup> out = EnumSet.noneOf(ProductGroup.class);
+            for (String a : assigned) {
+                try {
+                    out.add(valueOf(a));
+                } catch (IllegalArgumentException | NullPointerException ignored) {
+                    // tên lạ thì bỏ qua
+                }
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        return of(goods);
+    }
+
+    public static String fold(String s) {
         String n = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
         return n.toLowerCase(Locale.ROOT).replace('đ', 'd').replaceAll("\\s+", " ");
     }
