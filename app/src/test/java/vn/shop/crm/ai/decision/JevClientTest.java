@@ -67,7 +67,7 @@ class JevClientTest {
         assertThat(path.get()).isEqualTo("/v1/systemone");
         assertThat(auth.get()).isEqualTo("Bearer " + KEY);
         assertThat(body.get()).contains("\"model\":\"jev-1.14.0\"").contains("Đã ký nhận").contains("\"type\":\"choice\"")
-                .contains("\"criteria\":{\"DELIVERED\"").contains("\"type\":\"noul\"").doesNotContain(KEY);
+                .contains("\"criteria\":{").contains("\"DELIVERED\":\"Đã giao xong\"").contains("\"type\":\"noul\"").doesNotContain(KEY);
         Answer.Choice c = (Answer.Choice) out.get("nghia");
         assertThat(c.choice()).isEqualTo("DELIVERED");
         assertThat(c.confident(0.9)).contains("DELIVERED");
