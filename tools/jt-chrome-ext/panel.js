@@ -618,6 +618,11 @@ async function ensureJtLogin(tabId) {
       if (s.state === 'orders') { await rememberJtEmail(tabId); return; }
       if (s.state === 'captcha' || (s.state === 'login' && s.hasCaptcha && loginTried > 0)) {
         await waitHumanCaptcha(tabId); // chờ bạn tự trượt; không né, không giải
+        // Sau captcha J&T cần vài giây mới hiện hộp OTP: chờ, đừng bấm đăng nhập lại ngay (sẽ ra captcha mới).
+        for (let i = 0; i < 10 && (await run(tabId, jtl.jtDetect)).state === 'login'; i++) {
+          checkCancel();
+          await sleep(1000);
+        }
         continue;
       }
       if (s.state === 'login') {
@@ -644,7 +649,7 @@ async function ensureJtLogin(tabId) {
           if (gmailFailed) throw gmailFailed;
           gmail = await gmailBegin(cfg.gmailAccount, cfg.gmailQuery);
         }
-        log('J&T yêu cầu OTP, đang đọc mã mới từ Gmail...');
+        log(`J&T yêu cầu OTP, đang đọc mã mới từ Gmail... (ô nhập trên trang: ${JSON.stringify(s.inputs)})`);
         const code = await gmailWaitOtp(gmail);
         if (!code) throw new NeedsHuman('Không thấy thư OTP mới trong Gmail sau 2 phút. Kiểm tra ô "Tìm thư OTP" và Gmail đã đăng nhập.');
         const r = await run(tabId, jtl.jtFillOtp, [code]);
