@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Xem trước đơn TikTok')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Xem trước đơn TikTok (chưa lưu gì)</h1>
+            <p class="hint">File <strong th:text="${filename}">file.xlsx</strong>. Kiểm tra kết quả rồi bấm «Xác nhận nhập».
+                Nhập lại cùng một file không bị trùng.</p>
+        </div>
+    </header>
+    <ol th:replace="~{fragments :: steps(3)}"></ol>
+
+    <div class="cards c5">
+        <div class="card"><div class="big" th:text="${report.totalRows}">0</div><div class="label">Tổng số dòng</div></div>
+        <div class="card"><div class="big" th:text="${report.validRows}">0</div><div class="label">Dòng hàng hợp lệ</div></div>
+        <div class="card"><div class="big" th:text="${report.linkedOrders}">0</div><div class="label">Vận đơn nối được với đơn J&amp;T/Viettel Post</div></div>
+        <div class="card" th:classappend="${report.unlinkedOrders() > 0} ? 'warn'"><div class="big" th:text="${report.unlinkedOrders()}">0</div><div class="label">Vận đơn chưa có đơn trong Adh</div></div>
+        <div class="card"><div class="big" th:text="${report.newProducts}">0</div><div class="label">Sản phẩm mới cần gán nhóm (trên <span th:text="${report.products}">0</span>)</div></div>
+    </div>
+
+    <div class="notice" th:if="${report.withoutTracking > 0}">
+        <strong><span th:text="${report.withoutTracking}">0</span> dòng chưa có mã vận đơn nên bỏ qua</strong>
+        Thường là đơn chưa giao cho hãng hoặc đã hủy.
+    </div>
+    <div class="notice" th:if="${report.unlinkedOrders() > 0}">
+        <strong><span th:text="${report.unlinkedOrders()}">0</span> vận đơn chưa có đơn tương ứng trong Adh</strong>
+        Vẫn được lưu. Khi bạn nhập file J&amp;T hoặc Viettel Post chứa các vận đơn đó, chúng sẽ tự nối và có nhóm hàng. Đơn không nối được dùng từ khóa cũ.
+    </div>
+    <div class="notice" th:if="${report.duplicatesInFile > 0}">
+        <strong>Có dòng trùng (cùng vận đơn, cùng sản phẩm)</strong>
+        <span th:text="${report.duplicatesInFile}">0</span> dòng trùng, chỉ giữ một.
+    </div>
+    <div class="notice bad" th:if="${report.errorRows > 0}">
+        <strong><span th:text="${report.errorRows}">0</span> dòng lỗi (bỏ qua)</strong>
+        <ul>
+            <li th:each="e : ${report.sampleErrors}">Dòng <span th:text="${e.rowNumber}">2</span>: <span th:text="${e.message}">lỗi</span></li>
+        </ul>
+    </div>
+
+    <form th:if="${report.validRows > 0}" th:action="@{/imports/tiktok/{id}/commit(id=${batchId})}" method="post" class="stack">
+        <input type="hidden" name="headerRow" th:value="${mapping.headerRow}">
+        <input type="hidden" th:each="c : ${mapping.columns}" th:name="${'col_' + c.key.name()}" th:value="${c.value}">
+        <div class="actions">
+            <button type="submit" class="btn">Xác nhận nhập</button>
+            <a class="linkbtn" th:href="@{/imports/tiktok/{id}/mapping(id=${batchId})}">Chọn lại cột</a>
+            <a class="linkbtn" th:href="@{/imports/tiktok}">Hủy</a>
+        </div>
+    </form>
+    <p class="muted" th:unless="${report.validRows > 0}">Không có dòng hợp lệ nào. Hãy
+        <a th:href="@{/imports/tiktok/{id}/mapping(id=${batchId})}">chọn lại cột</a>.</p>
+</main>
+</body>
+</html>

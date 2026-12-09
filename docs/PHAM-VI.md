@@ -12,7 +12,7 @@ Khi tài liệu khác (kể cả `CLAUDE.md`, ADR, lộ trình) mâu thuẫn v�
 
 | Việc | Gồm |
 |---|---|
-| Lấy danh sách khách | Nhập file J&T và Viettel Post, extension nhập đơn J&T, số lần mua, khu vực |
+| Lấy danh sách khách | Nhập file J&T và Viettel Post, extension nhập đơn J&T, số lần mua, khu vực. Nhóm hàng chính xác bằng file đơn TikTok nhập tay (chỉ mã vận đơn, tên sản phẩm, SKU; chủ dự án duyệt 09/12/2026, xem `HUONG-DAN-NHAP-DON-TIKTOK.md`) |
 | Chọn khách và mời | Chiến dịch, bộ lọc, đồng ý và từ chối liên hệ, Tin 1, lời mời và nhận kết bạn |
 | Vào nhóm | Thêm vào nhóm, tạo nhóm theo khu vực, phó nhóm, nhóm dùng chung |
 | Tin riêng lúc mời | Đọc và lưu tin, nhận ra khách từ chối, trả lời về nhóm và ưu đãi, còn lại chuyển người thật |
