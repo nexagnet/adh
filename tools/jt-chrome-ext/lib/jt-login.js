@@ -27,7 +27,8 @@ export function jtDetect() {
   // J&T hỏi OTP bằng hộp thoại đè lên trang đăng nhập (ô mật khẩu vẫn còn phía sau), nên nhận theo chữ của hộp.
   const otpDialog = /nhập mã xác (thực|minh|nhận)|mã xác (thực|minh|nhận) đã được gửi|hiệu lực otp/i.test(text);
   let state = 'loading';
-  if (hasOrders) state = 'orders';
+  // Lúc J&T đá về /login, ô ngày của trang cũ có thể còn trong DOM một nhịp: đừng coi là đã đăng nhập.
+  if (hasOrders && !/^\/login/i.test(location.pathname)) state = 'orders';
   else if (otpDialog || otpInput || digitBoxes.length >= 4 || (!password && inputs.length >= 1 && otpHint.test(text))) state = 'otp';
   else if (password) state = 'login';
   else if (captchaEl || captchaText) state = 'captcha';
