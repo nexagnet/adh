@@ -1,9 +1,9 @@
 package vn.shop.crm.shipping;
 
 import org.springframework.stereotype.Service;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.DecisionGate;
-import vn.shop.crm.ai.decision.Question;
+import vn.shop.crm.ai.decision.Decisions;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -46,7 +46,7 @@ public class StatusSuggester {
         OPTIONS.put(CanonicalStatus.CANCELLED.name(), "Đơn bị hủy trước khi giao đi.");
         OPTIONS.put(CanonicalStatus.RETURNING.name(), "Giao không được và hàng đang được chuyển trả về người gửi (đang hoàn).");
         OPTIONS.put(CanonicalStatus.RETURNED.name(), "Hàng đã trả về tới người gửi (đã hoàn xong).");
-        OPTIONS.put(Question.UNSURE, "Không đủ thông tin, hoặc không thuộc loại nào ở trên (ví dụ chỉ là ghi chú, thanh toán, đối soát tiền).");
+        OPTIONS.put(Decisions.UNSURE, "Không đủ thông tin, hoặc không thuộc loại nào ở trên (ví dụ chỉ là ghi chú, thanh toán, đối soát tiền).");
     }
 
     private final DecisionGate gate;
@@ -105,17 +105,14 @@ public class StatusSuggester {
             text = text.substring(0, MAX_TEXT);
         }
         String state = "Hãng vận chuyển: " + carrier.label() + "\nTrạng thái đơn hàng ghi trên hệ thống của hãng: «" + text + "»";
-        Question q = new Question.Choice("Trạng thái này cho biết đơn hàng đang ở bước nào?", OPTIONS);
+        DecisionClient.Question q = Decisions.choice("Trạng thái này cho biết đơn hàng đang ở bước nào?", OPTIONS);
         final String shown = text;
-        return gate.decide(state, Map.of("nghia", q)).map(a -> a.get("nghia")).flatMap(a -> accept(shown, a));
+        return gate.ask(state, Map.of("nghia", q)).map(a -> a.choice("nghia")).flatMap(a -> accept(shown, a));
     }
 
     /** Áp các chốt chặt hơn Jev lên câu trả lời. */
-    static Optional<Suggestion> accept(String text, Answer answer) {
-        if (!(answer instanceof Answer.Choice c)) {
-            return Optional.empty();
-        }
-        Optional<String> picked = c.confident(MIN);
+    static Optional<Suggestion> accept(String text, DecisionClient.ChoiceAnswer c) {
+        Optional<String> picked = Decisions.confident(c, MIN);
         if (picked.isEmpty()) {
             return Optional.empty();
         }
@@ -133,10 +130,10 @@ public class StatusSuggester {
             String padded = " " + key + " ";
             boolean proof = DELIVERED_PROOF.stream().anyMatch(w -> padded.contains(" " + w + " "));
             boolean blocked = DELIVERED_BLOCK.stream().anyMatch(w -> padded.contains(" " + w + " "));
-            if (c.probabilityOfChoice() < MIN_DELIVERED || !proof || blocked) {
+            if (Decisions.probabilityOfChoice(c) < MIN_DELIVERED || !proof || blocked) {
                 return Optional.empty();
             }
         }
-        return Optional.of(new Suggestion(status, c.probabilityOfChoice()));
+        return Optional.of(new Suggestion(status, Decisions.probabilityOfChoice(c)));
     }
 }

@@ -15,17 +15,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Gọi API quyết định của TypeSafe (Jev): {@code POST https://api.typesafe.ai/v1/systemone}, hoặc {@code /api/alpha/decisions} của OpenRouter khi dùng khóa OpenRouter (cùng khuôn yêu cầu và trả lời). Không chuyển hướng (khỏi gửi khóa sang nơi lạ), hết giờ chờ ngắn,
- * không thử lại (đã có trần lượt và cầu dao ở {@link DecisionGate}). Không bao giờ ghi khóa, trạng thái hay câu trả lời vào log
- * hoặc thông điệp lỗi; chỉ ghi mã HTTP. Mọi câu trả lời được kiểm khuôn: sai kiểu, thiếu câu, phương án lạ, xác suất ngoài [0,1]
- * đều thành {@link DecisionUnavailableException}, không bao giờ đoán hộ.
+ * Gọi Jev ({@code POST /v1/systemone} của TypeSafe, hoặc {@code /api/alpha/decisions} của OpenRouter nếu khóa là khóa OpenRouter). Không chuyển hướng (khỏi gửi khóa sang nơi lạ), hết giờ chờ ngắn, không thử lại
+ * (đã có trần lượt và cầu dao ở {@link DecisionGate}). Kiểm cứng đáp án: đủ mọi câu hỏi, đúng kiểu, phương án nằm trong tập đã gửi, xác suất trong 0..1;
+ * thiếu hay lạ thì coi là không dùng được. Không bao giờ ghi khóa, câu hỏi hay nội dung khách vào log hoặc thông điệp lỗi.
  */
 public class JevClient implements DecisionClient {
 
     private static final Logger log = LoggerFactory.getLogger(JevClient.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** Trần cứng độ dài trạng thái gửi đi (ký tự): nội dung của adh luôn ngắn, dài hơn là có lỗi ở nơi gọi. */
-    static final int MAX_STATE_CHARS = 8000;
 
     private final HttpClient http;
     private final URI endpoint;
@@ -42,8 +39,10 @@ public class JevClient implements DecisionClient {
         URI uri = URI.create(props.resolvedUrl());
         boolean local = "localhost".equals(uri.getHost()) || "127.0.0.1".equals(uri.getHost());
         if (!"https".equals(uri.getScheme()) && !(local && "http".equals(uri.getScheme()))) {
-            // khóa API không bao giờ đi trên đường không mã hóa
-            throw new IllegalStateException("APP_JEV_URL phải là địa chỉ https.");
+            throw new IllegalStateException("APP_JEV_BASE_URL phải là địa chỉ https."); // khóa API không đi trên đường không mã hóa
+        }
+        if (!JevProperties.PINNED.matcher(props.resolvedModel()).matches()) {
+            throw new IllegalStateException("APP_JEV_MODEL phải là phiên bản cụ thể như jev-1.14.0 (không dùng jev-latest).");
         }
         this.endpoint = uri;
         this.key = props.apiKey();
@@ -53,34 +52,20 @@ public class JevClient implements DecisionClient {
     }
 
     @Override
-    public Map<String, Answer> decide(String state, Map<String, Question> questions) {
-        if (state == null || state.isBlank() || state.length() > MAX_STATE_CHARS) {
-            throw new DecisionUnavailableException("Trạng thái gửi Jev rỗng hoặc quá dài");
+    public Answers decide(String state, Map<String, Question> questions) {
+        if (questions.isEmpty()) {
+            throw new IllegalArgumentException("Cần ít nhất một câu hỏi");
         }
-        if (questions == null || questions.isEmpty() || questions.size() > 20) {
-            throw new DecisionUnavailableException("Số câu hỏi gửi Jev không hợp lệ");
-        }
-        Map<String, Object> qs = new LinkedHashMap<>();
-        questions.forEach((name, q) -> {
-            if (!Question.OPTION_KEY.matcher(name).matches()) {
-                throw new DecisionUnavailableException("Tên câu hỏi không hợp lệ");
-            }
-            qs.put(name, body(q));
-        });
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", model);
-        body.put("state", state);
-        body.put("questions", qs);
         try {
             HttpRequest req = HttpRequest.newBuilder(endpoint).timeout(timeout)
                     .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+                    .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body(state, questions)))).build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) {
                 log.warn("Jev trả mã HTTP {}", res.statusCode());
                 throw new DecisionUnavailableException("Jev trả mã " + res.statusCode());
             }
-            return parse(JSON.readTree(res.body()).path("answers"), questions);
+            return parse(JSON.readTree(res.body()), questions);
         } catch (DecisionUnavailableException e) {
             throw e;
         } catch (InterruptedException e) {
@@ -92,66 +77,81 @@ public class JevClient implements DecisionClient {
         }
     }
 
-    private static Map<String, Object> body(Question q) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        switch (q) {
-            case Question.Noul n -> {
+    private Map<String, Object> body(String state, Map<String, Question> questions) {
+        Map<String, Object> qs = new LinkedHashMap<>();
+        questions.forEach((name, q) -> qs.put(name, switch (q) {
+            case Choice c -> Map.of("type", "choice", "instructions", c.instructions(), "criteria", c.options());
+            case Noul n -> {
+                Map<String, Object> m = new LinkedHashMap<>();
                 m.put("type", "noul");
                 m.put("instructions", n.instructions());
+                if (n.whenTrue() != null && n.whenFalse() != null) {
+                    m.put("criteria", Map.of("true", n.whenTrue(), "false", n.whenFalse()));
+                }
+                yield m;
             }
-            case Question.Choice c -> {
-                m.put("type", "choice");
-                m.put("instructions", c.instructions());
-                m.put("criteria", c.options());
-            }
-        }
-        return m;
+            case Score s -> Map.of("type", "score", "instructions", s.instructions(), "criteria", s.levels());
+        }));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("state", state);
+        body.put("questions", qs);
+        return body;
     }
 
-    static Map<String, Answer> parse(JsonNode answers, Map<String, Question> questions) {
+    static Answers parse(JsonNode root, Map<String, Question> questions) {
+        JsonNode answers = root.path("answers");
+        if (!answers.isObject()) {
+            throw new DecisionUnavailableException("Jev trả lời sai khuôn");
+        }
         Map<String, Answer> out = new LinkedHashMap<>();
-        for (var e : questions.entrySet()) {
-            JsonNode a = answers.path(e.getKey());
-            if (a.isMissingNode() || a.isNull()) {
-                throw new DecisionUnavailableException("Jev thiếu câu trả lời");
+        for (Map.Entry<String, Question> e : questions.entrySet()) {
+            JsonNode a = answers.get(e.getKey());
+            if (a == null || !a.isObject()) {
+                throw new DecisionUnavailableException("Jev thiếu đáp án");
             }
             out.put(e.getKey(), switch (e.getValue()) {
-                case Question.Noul n -> new Answer.Noul(probability(a.path("noul"), "noul".equals(a.path("type").asString(""))));
-                case Question.Choice c -> choice(a, c);
+                case Choice c -> choice(a, c);
+                case Noul n -> new NoulAnswer(prob(a.get("noul")));
+                case Score s -> score(a, s);
             });
         }
-        return out;
+        return new Answers(out, root.path("model").asString(""));
     }
 
-    private static Answer.Choice choice(JsonNode a, Question.Choice q) {
-        if (!"choice".equals(a.path("type").asString(""))) {
-            throw new DecisionUnavailableException("Jev trả sai kiểu câu trả lời");
-        }
-        JsonNode c = a.path("choice");
-        if (!c.isString() || !q.options().containsKey(c.asString())) {
+    private static ChoiceAnswer choice(JsonNode a, Choice c) {
+        JsonNode pick = a.get("choice");
+        if (!"choice".equals(a.path("type").asString("")) || pick == null || !pick.isString() || !c.options().containsKey(pick.asString())) {
             throw new DecisionUnavailableException("Jev trả phương án lạ");
         }
         Map<String, Double> probs = new LinkedHashMap<>();
         JsonNode p = a.path("probabilities");
-        if (p.isObject()) {
-            for (String name : q.options().keySet()) {
-                if (p.has(name)) {
-                    probs.put(name, probability(p.path(name), true));
-                }
-            }
+        for (String opt : c.options().keySet()) {
+            probs.put(opt, prob(p.get(opt)));
         }
-        double conf = a.has("confidence") ? probability(a.path("confidence"), true) : 0;
-        return new Answer.Choice(c.asString(), conf, probs);
+        return new ChoiceAnswer(pick.asString(), prob(a.get("confidence")), probs);
     }
 
-    private static double probability(JsonNode n, boolean typeOk) {
-        if (!typeOk || !n.isNumber()) {
-            throw new DecisionUnavailableException("Jev trả sai kiểu câu trả lời");
+    private static ScoreAnswer score(JsonNode a, Score s) {
+        JsonNode v = a.get("score");
+        if (!"score".equals(a.path("type").asString("")) || v == null || !v.isNumber()) {
+            throw new DecisionUnavailableException("Jev trả điểm lạ");
         }
-        double v = n.asDouble();
-        if (Double.isNaN(v) || v < 0 || v > 1) {
-            throw new DecisionUnavailableException("Jev trả xác suất ngoài khoảng 0 đến 1");
+        double d = v.asDouble();
+        if (Double.isNaN(d) || d < 0 || d > s.levels().size() - 1) {
+            throw new DecisionUnavailableException("Jev trả điểm ngoài thang");
         }
-        return v;
+        return new ScoreAnswer(d, prob(a.get("confidence")));
+    }
+
+    private static double prob(JsonNode n) {
+        if (n == null || !n.isNumber()) {
+            throw new DecisionUnavailableException("Jev trả xác suất lạ");
+        }
+        double d = n.asDouble();
+        if (Double.isNaN(d) || d < 0 || d > 1) {
+            throw new DecisionUnavailableException("Jev trả xác suất ngoài 0..1");
+        }
+        return d;
     }
 }

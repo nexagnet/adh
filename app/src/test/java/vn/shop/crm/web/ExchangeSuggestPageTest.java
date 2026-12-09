@@ -9,7 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import vn.shop.crm.AbstractPostgresTest;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.JevTestConfig;
 import vn.shop.crm.contact.ExchangeMarkers;
 import vn.shop.crm.imports.ImportService;
@@ -58,7 +58,7 @@ class ExchangeSuggestPageTest extends AbstractPostgresTest {
     @Test
     void goiYRoiTickMoiLuu() throws Exception {
         fake.handler = (state, qs) -> qs.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
-                e -> (Answer) new Answer.Noul(e.getValue().instructions().contains("«doi»") ? 0.97 : 0.0)));
+                e -> (DecisionClient.Answer) new DecisionClient.NoulAnswer(JevTestConfig.text(e.getValue()).contains("«doi»") ? 0.97 : 0.0)));
         mvc.perform(get("/exchange-markers").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Cách nhận biết đơn đổi")))

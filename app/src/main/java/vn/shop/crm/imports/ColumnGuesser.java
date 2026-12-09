@@ -1,9 +1,9 @@
 package vn.shop.crm.imports;
 
 import org.springframework.stereotype.Service;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.DecisionGate;
-import vn.shop.crm.ai.decision.Question;
+import vn.shop.crm.ai.decision.Decisions;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -66,26 +66,26 @@ public class ColumnGuesser {
             options.put(f.name(), f.label() + (f.name().startsWith("RECEIVER") || f == FieldKey.ADMIN_AREA ? " (của người NHẬN hàng, không phải người gửi)" : ""));
         }
         options.put(OTHER, "Cột khác không cần lấy (người gửi, phí, cân nặng, tiền thu hộ, ghi chú...).");
-        options.put(Question.UNSURE, "Không đủ thông tin để biết.");
-        Map<String, Question> qs = new LinkedHashMap<>();
+        options.put(Decisions.UNSURE, "Không đủ thông tin để biết.");
+        Map<String, DecisionClient.Question> qs = new LinkedHashMap<>();
         List<String> keys = new ArrayList<>();
         for (int i = 0; i < free.size(); i++) {
             keys.add("c" + i);
-            qs.put("c" + i, new Question.Choice("Cột có tiêu đề «" + free.get(i) + "» chứa thông tin gì của đơn hàng?", options));
+            qs.put("c" + i, Decisions.choice("Cột có tiêu đề «" + free.get(i) + "» chứa thông tin gì của đơn hàng?", options));
         }
         String state = "Đây là các tiêu đề cột của file danh sách đơn hàng do hãng vận chuyển (J&T Express hoặc Viettel Post) xuất, bằng tiếng Việt: "
                 + String.join(" | ", headers.stream().limit(MAX_HEADERS * 2).toList());
-        Optional<Map<String, Answer>> answers = gate.decide(state, qs);
+        Optional<DecisionClient.Answers> answers = gate.ask(state, qs);
         if (answers.isEmpty()) {
             return out;
         }
         // mỗi trường lấy cột có xác suất cao nhất, mỗi cột chỉ một trường
         Map<FieldKey, Double> best = new EnumMap<>(FieldKey.class);
         for (int i = 0; i < free.size(); i++) {
-            if (!(answers.get().get(keys.get(i)) instanceof Answer.Choice c)) {
+            if (!(answers.get().byName().get(keys.get(i)) instanceof DecisionClient.ChoiceAnswer c)) {
                 continue;
             }
-            Optional<String> picked = c.confident(MIN);
+            Optional<String> picked = Decisions.confident(c, MIN);
             if (picked.isEmpty() || OTHER.equals(picked.get())) {
                 continue;
             }
@@ -98,7 +98,7 @@ public class ColumnGuesser {
             if (!missing.contains(field) || FieldKey.isSenderColumn(field, free.get(i))) {
                 continue;
             }
-            double p = c.probabilityOfChoice();
+            double p = Decisions.probabilityOfChoice(c);
             if (p > best.getOrDefault(field, 0.0)) {
                 best.put(field, p);
                 out.put(field, free.get(i));

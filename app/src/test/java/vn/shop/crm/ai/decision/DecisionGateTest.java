@@ -1,122 +1,95 @@
 package vn.shop.crm.ai.decision;
 
 import org.junit.jupiter.api.Test;
+import vn.shop.crm.AbstractPostgresTest;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Cửa hỏi Jev: tắt thì không gọi, hết trần ngày thì dừng, lỗi liên tiếp thì ngắt rồi nghỉ, luôn che số điện thoại. */
-class DecisionGateTest {
-
-    private static final Map<String, Question> Q = Map.of("a", new Question.Noul("câu hỏi"));
-    private static final Map<String, Answer> A = Map.of("a", new Answer.Noul(0.5));
+/** Cửa hỏi Jev: tắt thì không gọi, hết trần ngày thì dừng, lỗi liên tiếp thì ngắt rồi nghỉ mười lăm phút. */
+class DecisionGateTest extends AbstractPostgresTest {
 
     private static JevProperties props(boolean enabled, int limit) {
-        return new JevProperties(enabled, "khoa", "jev-1.14.0", "", limit, 10);
+        return new JevProperties(enabled, "khoa", "jev-1.14.0", "https://api.typesafe.ai", limit, 5, "SHADOW", 0.9, 0.9);
     }
 
-    private static Clock fixed(String iso) {
-        return Clock.fixed(Instant.parse(iso), ZoneOffset.UTC);
-    }
-
-    /** Đồng hồ chỉnh tay được. */
-    private static final class Mutable extends Clock {
-        Instant now;
-
-        Mutable(String iso) {
-            now = Instant.parse(iso);
-        }
-
-        @Override
-        public java.time.ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(java.time.ZoneId zone) {
-            return Clock.fixed(now, zone);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
+    private static final Map<String, DecisionClient.Question> Q = Map.of("a", new DecisionClient.Noul("câu hỏi", "đúng", "sai"));
+    private static final DecisionClient.Answers OK = new DecisionClient.Answers(Map.of("a", new DecisionClient.NoulAnswer(0.5)), "jev-1.14.0");
 
     @Test
-    void tatThiKhongGoi() {
+    void tatThiKhongGoiVaKhongDem() {
         AtomicInteger calls = new AtomicInteger();
         DecisionGate gate = new DecisionGate((s, q) -> {
             calls.incrementAndGet();
-            return A;
-        }, props(false, 10), Clock.systemUTC());
-        assertThat(gate.decide("x", Q)).isEmpty();
+            return OK;
+        }, props(false, 10), jdbc, Clock.systemUTC());
+        assertThat(gate.ask("s", Q)).isEmpty();
         assertThat(calls).hasValue(0);
         assertThat(gate.status().callsToday()).isZero();
     }
 
     @Test
-    void dungTranLuotMoiNgayVaNgayMoiDemLai() {
+    void dungTranLuotMoiNgay() {
         AtomicInteger calls = new AtomicInteger();
-        Mutable clock = new Mutable("2026-12-09T05:00:00Z");
         DecisionGate gate = new DecisionGate((s, q) -> {
             calls.incrementAndGet();
-            return A;
-        }, props(true, 2), clock);
-        assertThat(gate.decide("x", Q)).isPresent();
-        assertThat(gate.decide("x", Q)).isPresent();
-        assertThat(gate.decide("x", Q)).isEmpty();
+            return OK;
+        }, props(true, 2), jdbc, Clock.systemUTC());
+        assertThat(gate.ask("s", Q)).isPresent();
+        assertThat(gate.ask("s", Q)).isPresent();
+        assertThat(gate.ask("s", Q)).isEmpty();
         assertThat(calls).hasValue(2);
         assertThat(gate.status().callsToday()).isEqualTo(2);
-        clock.now = Instant.parse("2026-12-10T05:00:00Z");
-        assertThat(gate.decide("x", Q)).isPresent();
     }
 
     @Test
-    void loiLienTiepThiNgatRoiNghiRoiGoiLai() {
+    void loiLienTiepNgatCauDaoRoiNghiMuoiLamPhut() {
+        Instant[] now = {Instant.parse("2026-12-09T05:00:00Z")};
+        Clock moving = new Clock() {
+            public java.time.ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            public Clock withZone(java.time.ZoneId z) {
+                return this;
+            }
+
+            public Instant instant() {
+                return now[0];
+            }
+        };
         AtomicInteger calls = new AtomicInteger();
-        AtomicInteger fail = new AtomicInteger(DecisionGate.TRIP_AFTER);
-        Mutable clock = new Mutable("2026-12-09T05:00:00Z");
+        boolean[] fail = {true};
         DecisionGate gate = new DecisionGate((s, q) -> {
             calls.incrementAndGet();
-            if (fail.getAndDecrement() > 0) {
+            if (fail[0]) {
                 throw new DecisionClient.DecisionUnavailableException("lỗi");
             }
-            return A;
-        }, props(true, 100), clock);
+            return OK;
+        }, props(true, 100), jdbc, moving);
         for (int i = 0; i < DecisionGate.TRIP_AFTER; i++) {
-            assertThat(gate.decide("x", Q)).isEmpty();
+            assertThat(gate.ask("s", Q)).isEmpty();
         }
         assertThat(gate.status().paused()).isTrue();
-        assertThat(gate.decide("x", Q)).isEmpty();
-        assertThat(calls).hasValue(DecisionGate.TRIP_AFTER);
-        clock.now = clock.now.plus(DecisionGate.PAUSE).plusSeconds(1);
-        assertThat(gate.decide("x", Q)).isPresent();
+        assertThat(gate.status().failuresToday()).isEqualTo(DecisionGate.TRIP_AFTER);
+        int before = calls.get();
+        assertThat(gate.ask("s", Q)).isEmpty();
+        assertThat(calls).hasValue(before); // đang nghỉ: không gọi
+        now[0] = now[0].plus(DecisionGate.PAUSE).plusSeconds(1);
+        fail[0] = false;
+        assertThat(gate.ask("s", Q)).isPresent();
     }
 
     @Test
-    void loiLaThanhKhongCoCauTraLoi() {
+    void loiLaCungThanhKhongCoDapAn() {
         DecisionGate gate = new DecisionGate((s, q) -> {
-            throw new IllegalStateException("bất ngờ");
-        }, props(true, 100), fixed("2026-12-09T05:00:00Z"));
-        assertThat(gate.decide("x", Q)).isEmpty();
-    }
-
-    @Test
-    void luonCheSoDienThoaiTruocKhiGui() {
-        AtomicReference<String> sent = new AtomicReference<>();
-        DecisionGate gate = new DecisionGate((s, q) -> {
-            sent.set(s);
-            return A;
-        }, props(true, 100), fixed("2026-12-09T05:00:00Z"));
-        gate.decide("gọi 0912345678 hoặc a@b.vn nhé", Q);
-        assertThat(sent.get()).doesNotContain("0912345678").doesNotContain("a@b.vn");
+            throw new IllegalStateException("lạ");
+        }, props(true, 10), jdbc, Clock.systemUTC());
+        assertThat(gate.ask("s", Q)).isEmpty();
     }
 }

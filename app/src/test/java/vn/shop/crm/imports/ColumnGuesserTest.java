@@ -5,11 +5,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import vn.shop.crm.AbstractPostgresTest;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.DecisionGate;
 import vn.shop.crm.ai.decision.JevProperties;
 import vn.shop.crm.ai.decision.JevTestConfig;
-import vn.shop.crm.ai.decision.Question;
 import vn.shop.crm.shipping.Carrier;
 
 import java.nio.charset.StandardCharsets;
@@ -30,23 +29,23 @@ class ColumnGuesserTest extends AbstractPostgresTest {
     @Autowired ImportService imports;
     @Autowired JevTestConfig.FakeDecisionClient fake;
 
-    private static Answer.Choice pick(String c, double p) {
-        return new Answer.Choice(c, p, Map.of(c, p));
+    private static DecisionClient.ChoiceAnswer pick(String c, double p) {
+        return new DecisionClient.ChoiceAnswer(c, p, Map.of(c, p));
     }
 
-    private static ColumnGuesser guesser(java.util.function.BiFunction<String, Map<String, Question>, Map<String, Answer>> reply, AtomicReference<String> seen) {
+    private ColumnGuesser guesser(java.util.function.BiFunction<String, Map<String, DecisionClient.Question>, Map<String, DecisionClient.Answer>> reply, AtomicReference<String> seen) {
         return new ColumnGuesser(new DecisionGate((state, qs) -> {
             if (seen != null) {
                 seen.set(state);
             }
-            return reply.apply(state, qs);
-        }, new JevProperties(true, "k", "jev-1.14.0", "", 100, 5), Clock.systemUTC()));
+            return new DecisionClient.Answers(reply.apply(state, qs), "m");
+        }, new JevProperties(true, "k", "jev-1.14.0", "", 100, 5, "OFF", 0.9, 0.9), jdbc, Clock.systemUTC()));
     }
 
-    private static Map<String, Answer> byTitle(Map<String, Question> qs, Map<String, Answer> byHeader) {
-        Map<String, Answer> out = new LinkedHashMap<>();
+    private static Map<String, DecisionClient.Answer> byTitle(Map<String, DecisionClient.Question> qs, Map<String, DecisionClient.Answer> byHeader) {
+        Map<String, DecisionClient.Answer> out = new LinkedHashMap<>();
         qs.forEach((k, q) -> {
-            String t = q.instructions();
+            String t = JevTestConfig.text(q);
             byHeader.forEach((h, a) -> {
                 if (t.contains("«" + h + "»")) {
                     out.put(k, a);
@@ -104,7 +103,7 @@ class ColumnGuesserTest extends AbstractPostgresTest {
         Map<FieldKey, String> already = new EnumMap<>(FieldKey.class);
         already.put(FieldKey.TRACKING_NO, "Mã vận đơn");
         assertThat(g.guess(List.of("Mã vận đơn", "Cột A"), already)).doesNotContainKey(FieldKey.TRACKING_NO);
-        ColumnGuesser off = new ColumnGuesser(new DecisionGate((s, q) -> Map.of(), new JevProperties(false, "k", "jev-1.14.0", "", 100, 5), Clock.systemUTC()));
+        ColumnGuesser off = new ColumnGuesser(new DecisionGate((s, q) -> new DecisionClient.Answers(Map.of(), "m"), new JevProperties(false, "k", "jev-1.14.0", "", 100, 5, "OFF", 0.9, 0.9), jdbc, Clock.systemUTC()));
         assertThat(off.guess(List.of("Cột A"), new EnumMap<>(FieldKey.class))).isEmpty();
     }
 

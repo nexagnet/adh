@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import vn.shop.crm.AbstractPostgresTest;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.JevTestConfig;
 import vn.shop.crm.imports.ImportService;
 import vn.shop.crm.shipping.Carrier;
@@ -43,7 +43,7 @@ class ExchangeSuggesterTest extends AbstractPostgresTest {
         imports.commit(id, new ImportService.Mapping(view.headerRow(), view.suggested()));
         // AI nói "có" với mọi từ khóa chứa doi/đổi, "không" với phần còn lại
         fake.handler = (state, qs) -> qs.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
-                e -> (Answer) new Answer.Noul(e.getValue().instructions().contains("«doi»") || e.getValue().instructions().contains("«đổi»") ? 0.97 : 0.05)));
+                e -> (DecisionClient.Answer) new DecisionClient.NoulAnswer(JevTestConfig.text(e.getValue()).contains("«doi»") || JevTestConfig.text(e.getValue()).contains("«đổi»") ? 0.97 : 0.05)));
     }
 
     @Test
@@ -65,7 +65,7 @@ class ExchangeSuggesterTest extends AbstractPostgresTest {
 
     @Test
     void duoiNguongThiKhongGoiY() {
-        fake.handler = (state, qs) -> qs.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> (Answer) new Answer.Noul(0.85)));
+        fake.handler = (state, qs) -> qs.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> (DecisionClient.Answer) new DecisionClient.NoulAnswer(0.85)));
         assertThat(suggester.suggest()).isEmpty();
     }
 

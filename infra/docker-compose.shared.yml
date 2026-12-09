@@ -90,6 +90,14 @@ services:
       # Mô hình mạnh hơn và suy nghĩ sâu riêng cho lượt đề xuất chiến dịch (rỗng = dùng APP_AI_MODEL).
       APP_AI_ADVISOR_MODEL: ${APP_AI_ADVISOR_MODEL:-deepseek-v4-pro}
       APP_AI_ADVISOR_THINKING: ${APP_AI_ADVISOR_THINKING:-true}
+      # Jev (TypeSafe AI) làm người đọc thứ hai cho tin riêng của khách (D24). MẶC ĐỊNH TẮT. Khóa nằm ở .env (JEV_API_KEY hoặc APP_JEV_API_KEY).
+      APP_JEV_ENABLED: ${APP_JEV_ENABLED:-false}
+      APP_JEV_API_KEY: ${APP_JEV_API_KEY:-${JEV_API_KEY:-}}
+      APP_JEV_MODEL: ${APP_JEV_MODEL:-}
+      APP_JEV_DAILY_LIMIT: ${APP_JEV_DAILY_LIMIT:-3000}
+      APP_JEV_INBOX_MODE: ${APP_JEV_INBOX_MODE:-OFF}
+      APP_JEV_STOP_THRESHOLD: ${APP_JEV_STOP_THRESHOLD:-0.9}
+      APP_JEV_SAFETY_THRESHOLD: ${APP_JEV_SAFETY_THRESHOLD:-0.9}
       # "Nhóm hàng": AI đề xuất nhóm cho tên sản phẩm TikTok (chỉ gửi tên sản phẩm, người duyệt). llm = DeepSeek ở trên (cần APP_AI_ENABLED);
       # jev = Jev của TypeSafe AI (khóa lấy từ JEV_API_KEY trong .env trên máy chủ; khóa TypeSafe gọi api.typesafe.ai, khóa OpenRouter sk-or-... gọi openrouter.ai).
       # Trang "Nhóm hàng" cho chọn giữa các nhà cung cấp đang bật; provider chỉ là mặc định.

@@ -4,8 +4,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
-import java.util.function.BiFunction;
 import java.util.Map;
+import java.util.function.BiFunction;
 
 /**
  * Jev giả cho test tích hợp: dùng cùng với {@code @TestPropertySource(properties = JevTestConfig.ENABLE)} để {@link DecisionGate} bật,
@@ -14,16 +14,25 @@ import java.util.Map;
 @TestConfiguration
 public class JevTestConfig {
 
-    public static final String[] ENABLE = {"app.jev.enabled=true", "app.jev.api-key=khoa-thu", "app.jev.model=jev-1.14.0"};
+    public static final String[] ENABLE = {"app.jev.enabled=true", "app.jev.api-key=khoa-thu", "app.jev.model=jev-1.14.0", "app.jev.daily-limit=100000"};
+
+    /** Nội dung câu hỏi (để test nhận ra từ khóa nào đang được hỏi). */
+    public static String text(DecisionClient.Question q) {
+        return switch (q) {
+            case DecisionClient.Choice c -> c.instructions();
+            case DecisionClient.Noul n -> n.instructions();
+            case DecisionClient.Score s -> s.instructions();
+        };
+    }
 
     public static class FakeDecisionClient implements DecisionClient {
         /** Mặc định: câu nào cũng "không rõ" / xác suất 0. */
-        public volatile BiFunction<String, Map<String, Question>, Map<String, Answer>> handler = DEFAULT;
+        public volatile BiFunction<String, Map<String, DecisionClient.Question>, Map<String, DecisionClient.Answer>> handler = DEFAULT;
 
-        static final BiFunction<String, Map<String, Question>, Map<String, Answer>> DEFAULT = (state, qs) -> {
-            Map<String, Answer> out = new java.util.LinkedHashMap<>();
-            qs.forEach((k, q) -> out.put(k, q instanceof Question.Choice
-                    ? new Answer.Choice(Question.UNSURE, 1, Map.of(Question.UNSURE, 1.0)) : new Answer.Noul(0)));
+        static final BiFunction<String, Map<String, DecisionClient.Question>, Map<String, DecisionClient.Answer>> DEFAULT = (state, qs) -> {
+            Map<String, DecisionClient.Answer> out = new java.util.LinkedHashMap<>();
+            qs.forEach((k, q) -> out.put(k, q instanceof DecisionClient.Choice
+                    ? new DecisionClient.ChoiceAnswer(Decisions.UNSURE, 1, Map.of(Decisions.UNSURE, 1.0)) : new DecisionClient.NoulAnswer(0)));
             return out;
         };
 
@@ -35,9 +44,9 @@ public class JevTestConfig {
         public final java.util.List<String> states = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
 
         @Override
-        public Map<String, Answer> decide(String state, Map<String, Question> questions) {
+        public Answers decide(String state, Map<String, Question> questions) {
             states.add(state);
-            return handler.apply(state, questions);
+            return new Answers(handler.apply(state, questions), "fake");
         }
     }
 

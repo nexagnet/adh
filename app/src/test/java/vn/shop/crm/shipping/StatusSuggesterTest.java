@@ -1,10 +1,9 @@
 package vn.shop.crm.shipping;
 
 import org.junit.jupiter.api.Test;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.DecisionGate;
 import vn.shop.crm.ai.decision.JevProperties;
-import vn.shop.crm.ai.decision.Question;
 
 import java.time.Clock;
 import java.util.List;
@@ -15,19 +14,19 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Gợi ý nghĩa trạng thái lạ: chỉ nhận khi đủ chắc, "giao thành công" bị chặn thêm bằng chữ, và chỉ gửi chữ trạng thái của hãng. */
-class StatusSuggesterTest {
+class StatusSuggesterTest extends vn.shop.crm.AbstractPostgresTest {
 
-    private static Answer.Choice pick(String choice, double p) {
-        return new Answer.Choice(choice, p, choice.equals("KHONG_RO") ? Map.of(choice, p) : Map.of(choice, p, "KHONG_RO", 1 - p));
+    private static DecisionClient.ChoiceAnswer pick(String choice, double p) {
+        return new DecisionClient.ChoiceAnswer(choice, p, choice.equals("KHONG_RO") ? Map.of(choice, p) : Map.of(choice, p, "KHONG_RO", 1 - p));
     }
 
-    private static StatusSuggester suggester(java.util.function.Function<String, Answer> reply, AtomicReference<String> seen, boolean on) {
+    private StatusSuggester suggester(java.util.function.Function<String, DecisionClient.Answer> reply, AtomicReference<String> seen, boolean on) {
         DecisionGate gate = new DecisionGate((state, qs) -> {
             if (seen != null) {
                 seen.set(state);
             }
-            return Map.of("nghia", reply.apply(state));
-        }, new JevProperties(on, "k", "jev-1.14.0", "", 100, 5), Clock.systemUTC());
+            return new DecisionClient.Answers(Map.of("nghia", reply.apply(state)), "m");
+        }, new JevProperties(on, "k", "jev-1.14.0", "", 100, 5, "OFF", 0.9, 0.9), jdbc, Clock.systemUTC());
         return new StatusSuggester(gate);
     }
 
@@ -37,7 +36,6 @@ class StatusSuggesterTest {
                 .extracting(StatusSuggester.Suggestion::status).isEqualTo(CanonicalStatus.RETURNING);
         assertThat(StatusSuggester.accept("Đang chuyển hoàn", pick("RETURNING", 0.7))).isEmpty();
         assertThat(StatusSuggester.accept("Ghi chú nội bộ", pick("KHONG_RO", 0.99))).isEmpty();
-        assertThat(StatusSuggester.accept("x", new Answer.Noul(0.99))).isEmpty();
     }
 
     @Test
@@ -87,13 +85,13 @@ class StatusSuggesterTest {
 
     @Test
     void cauHoiCoDayDuPhuongAnVaKhongRo() {
-        AtomicReference<Map<String, Question>> asked = new AtomicReference<>();
+        AtomicReference<Map<String, DecisionClient.Question>> asked = new AtomicReference<>();
         DecisionGate gate = new DecisionGate((state, qs) -> {
             asked.set(qs);
-            return Map.of("nghia", pick("KHONG_RO", 1));
-        }, new JevProperties(true, "k", "jev-1.14.0", "", 100, 5), Clock.systemUTC());
+            return new DecisionClient.Answers(Map.of("nghia", pick("KHONG_RO", 1)), "m");
+        }, new JevProperties(true, "k", "jev-1.14.0", "", 100, 5, "OFF", 0.9, 0.9), jdbc, Clock.systemUTC());
         new StatusSuggester(gate).one(Carrier.JT_EXPRESS, "Đang hoàn");
-        Question.Choice q = (Question.Choice) asked.get().get("nghia");
+        DecisionClient.Choice q = (DecisionClient.Choice) asked.get().get("nghia");
         assertThat(q.options()).containsKeys("CREATED", "IN_TRANSIT", "DELIVERED", "CANCELLED", "RETURNING", "RETURNED", "KHONG_RO")
                 .doesNotContainKey("UNKNOWN");
     }

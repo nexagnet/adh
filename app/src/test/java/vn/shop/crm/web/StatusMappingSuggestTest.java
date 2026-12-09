@@ -9,7 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import vn.shop.crm.AbstractPostgresTest;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.JevTestConfig;
 import vn.shop.crm.imports.ImportService;
 import vn.shop.crm.shipping.Carrier;
@@ -50,7 +50,7 @@ class StatusMappingSuggestTest extends AbstractPostgresTest {
 
     @Test
     void goiYChiDienSanKhongTuLuu() throws Exception {
-        fake.handler = (state, qs) -> Map.of("nghia", new Answer.Choice("RETURNING", 0.9, Map.of("RETURNING", 0.92, "KHONG_RO", 0.08)));
+        fake.handler = (state, qs) -> Map.of("nghia", new DecisionClient.ChoiceAnswer("RETURNING", 0.9, Map.of("RETURNING", 0.92, "KHONG_RO", 0.08)));
         mvc.perform(get("/status-mappings").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Nhờ trợ lý AI gợi ý nghĩa")))

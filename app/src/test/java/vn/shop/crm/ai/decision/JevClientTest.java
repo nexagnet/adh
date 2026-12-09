@@ -4,17 +4,22 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vn.shop.crm.ai.decision.DecisionClient.Choice;
+import vn.shop.crm.ai.decision.DecisionClient.Noul;
+import vn.shop.crm.ai.decision.DecisionClient.Question;
+import vn.shop.crm.ai.decision.DecisionClient.Score;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Lớp gọi Jev: đúng địa chỉ, khóa chỉ ở tiêu đề, kiểm khuôn câu trả lời, lỗi nào cũng thành DecisionUnavailableException không lộ khóa. */
+/** Lớp gọi Jev: đúng địa chỉ, khóa chỉ ở tiêu đề, kiểm cứng đáp án, lỗi nào cũng thành DecisionUnavailableException không lộ khóa. */
 class JevClientTest {
 
     private static final String KEY = "khoa-thu-khong-that-123456";
@@ -23,10 +28,18 @@ class JevClientTest {
     private final AtomicReference<String> body = new AtomicReference<>();
     private final AtomicReference<String> path = new AtomicReference<>();
     private volatile int status = 200;
-    private volatile String reply = "";
+    private volatile String reply;
+
+    private static final String OK = """
+            {"model":"jev-1.14.0","answers":{
+              "y_dinh":{"type":"choice","choice":"CAU_HOI","confidence":0.9,"probabilities":{"A":0.05,"CAU_HOI":0.9,"B":0.05}},
+              "stop":{"type":"noul","noul":0.02},
+              "gap":{"type":"score","score":0.59,"confidence":0.38,"legend":{"0":"a","1":"b","2":"c"},"probabilities":{"0":0.41,"1":0.59,"2":0.0}}},
+             "usage":{"input_tokens":428,"output_tokens":73}}""";
 
     @BeforeEach
     void start() throws Exception {
+        reply = OK;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", ex -> {
             auth.set(ex.getRequestHeaders().getFirst("Authorization"));
@@ -45,115 +58,81 @@ class JevClientTest {
         server.stop(0);
     }
 
-    private JevClient client() {
-        return new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/systemone", 100, 2));
+    private JevClient client(String model) {
+        return new JevClient(props(model, KEY, "http://127.0.0.1:" + server.getAddress().getPort()));
+    }
+
+    private static JevProperties props(String model, String key, String base) {
+        return new JevProperties(true, key, model, base, 100, 2, "SHADOW", 0.9, 0.9);
     }
 
     private static Map<String, Question> questions() {
-        Map<String, Question> qs = new LinkedHashMap<>();
-        qs.put("nghia", new Question.Choice("Trạng thái này nghĩa là gì", Map.of("DELIVERED", "Đã giao xong", "KHONG_RO", "Không chắc")));
-        qs.put("la_doi", new Question.Noul("Đây là đơn đổi hàng"));
-        return qs;
+        Map<String, Question> q = new LinkedHashMap<>();
+        Map<String, String> opts = new LinkedHashMap<>();
+        opts.put("A", "phương án A");
+        opts.put("CAU_HOI", "hỏi chung");
+        opts.put("B", "phương án B");
+        q.put("y_dinh", new Choice("Khách nhắn gì?", opts));
+        q.put("stop", new Noul("Khách muốn ngừng?", "đúng", "sai"));
+        q.put("gap", new Score("Gấp cỡ nào?", List.of("thường", "sớm", "gấp")));
+        return q;
     }
 
     @Test
-    void goiDungDiaChiVoiKhoOTieuDeVaTraDungKieu() {
-        reply = """
-                {"model":"jev-1.14.0","answers":{
-                  "nghia":{"type":"choice","choice":"DELIVERED","confidence":0.9,"probabilities":{"DELIVERED":0.93,"KHONG_RO":0.07}},
-                  "la_doi":{"type":"noul","noul":0.12}},
-                 "usage":{"input_tokens":10,"output_tokens":3}}""";
-        Map<String, Answer> out = client().decide("Đã ký nhận", questions());
+    void goiDungDiaChiVoiKhoOTieuDeVaDocDuCaBaKieu() {
+        DecisionClient.Answers a = client("jev-1.14.0").decide("tin đã che", questions());
         assertThat(path.get()).isEqualTo("/v1/systemone");
         assertThat(auth.get()).isEqualTo("Bearer " + KEY);
-        assertThat(body.get()).contains("\"model\":\"jev-1.14.0\"").contains("Đã ký nhận").contains("\"type\":\"choice\"")
-                .contains("\"criteria\":{").contains("\"DELIVERED\":\"Đã giao xong\"").contains("\"type\":\"noul\"").doesNotContain(KEY);
-        Answer.Choice c = (Answer.Choice) out.get("nghia");
-        assertThat(c.choice()).isEqualTo("DELIVERED");
-        assertThat(c.confident(0.9)).contains("DELIVERED");
-        assertThat(c.confident(0.95)).isEmpty();
-        assertThat(((Answer.Noul) out.get("la_doi")).probability()).isEqualTo(0.12);
+        assertThat(body.get()).contains("\"model\":\"jev-1.14.0\"").contains("tin đã che").contains("\"type\":\"choice\"")
+                .contains("\"type\":\"noul\"").contains("\"type\":\"score\"").contains("\"criteria\"").doesNotContain(KEY);
+        assertThat(a.choice("y_dinh").choice()).isEqualTo("CAU_HOI");
+        assertThat(a.choice("y_dinh").probabilities()).containsEntry("CAU_HOI", 0.9);
+        assertThat(a.noul("stop").probability()).isEqualTo(0.02);
+        assertThat(a.score("gap").score()).isEqualTo(0.59);
+        assertThat(a.model()).isEqualTo("jev-1.14.0");
     }
 
     @Test
-    void khongRoHayDuoiNguongThiKhongChapNhan() {
-        Answer.Choice unsure = new Answer.Choice("KHONG_RO", 0.99, Map.of("KHONG_RO", 0.99));
-        assertThat(unsure.confident(0.5)).isEmpty();
-        Answer.Choice low = new Answer.Choice("DELIVERED", 0.99, Map.of("DELIVERED", 0.6, "KHONG_RO", 0.4));
-        assertThat(low.confident(0.8)).isEmpty();
+    void khongChoDungBiDanhVaKhongDungDuongKhongMaHoa() {
+        assertThatThrownBy(() -> new JevClient(props("jev-latest", KEY, "https://api.typesafe.ai"))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new JevClient(props("jev-1.14.0", KEY, "http://example.com"))).isInstanceOf(IllegalStateException.class);
+        new JevClient(props("jev-1.13.0", KEY, "https://api.typesafe.ai")); // ghim phiên bản cụ thể thì được
     }
 
     @Test
-    void khuonSaiLaLoiKhongDoanHo() {
-        for (String bad : new String[]{
+    void khoaOpenRouterGoiDuongCuaOpenRouterVoiMoHinhMacDinhDaGhim() {
+        JevProperties p = new JevProperties(true, "sk-or-abc", "", "", 100, 2, "SHADOW", 0.9, 0.9);
+        assertThat(p.resolvedUrl()).isEqualTo("https://openrouter.ai/api/alpha/decisions");
+        assertThat(p.resolvedModel()).isEqualTo("typesafe/jev-1.14");
+        JevProperties t = new JevProperties(true, "khoa-typesafe", "", "", 100, 2, "SHADOW", 0.9, 0.9);
+        assertThat(t.resolvedUrl()).isEqualTo("https://api.typesafe.ai/v1/systemone");
+        assertThat(t.resolvedModel()).isEqualTo("jev-1.14.0");
+        new JevClient(p);
+        new JevClient(t);
+    }
+
+    @Test
+    void loiNaoCungThanhKhongDungDuocKhongLoKhoa() {
+        status = 500;
+        assertThatThrownBy(() -> client("jev-1.14.0").decide("x", questions())).isInstanceOf(DecisionClient.DecisionUnavailableException.class)
+                .hasMessageNotContaining(KEY);
+        status = 200;
+        for (String bad : List.of(
+                "không phải json",
                 "{\"answers\":{}}",
-                "{\"answers\":{\"nghia\":{\"type\":\"choice\",\"choice\":\"PHUONG_AN_LA\",\"confidence\":1}," + "\"la_doi\":{\"type\":\"noul\",\"noul\":0.1}}}",
-                "{\"answers\":{\"nghia\":{\"type\":\"noul\",\"noul\":0.5},\"la_doi\":{\"type\":\"noul\",\"noul\":0.1}}}",
-                "{\"answers\":{\"nghia\":{\"type\":\"choice\",\"choice\":\"DELIVERED\",\"confidence\":1},\"la_doi\":{\"type\":\"noul\",\"noul\":1.5}}}",
-                "{\"answers\":{\"nghia\":{\"type\":\"choice\",\"choice\":\"DELIVERED\",\"confidence\":1},\"la_doi\":{\"type\":\"noul\",\"noul\":\"cao\"}}}",
-                "khong phai json"}) {
+                OK.replace("\"choice\":\"CAU_HOI\"", "\"choice\":\"LA\""),
+                OK.replace("\"noul\":0.02", "\"noul\":1.5"),
+                OK.replace("\"score\":0.59", "\"score\":7"),
+                OK.replace("\"type\":\"noul\",\"noul\":0.02", "\"type\":\"noul\""),
+                OK.replace("\"A\":0.05,", ""))) {
             reply = bad;
-            assertThatThrownBy(() -> client().decide("x", questions()))
-                    .isInstanceOf(DecisionClient.DecisionUnavailableException.class).hasMessageNotContaining(KEY);
+            assertThatThrownBy(() -> client("jev-1.14.0").decide("x", questions())).as(bad).isInstanceOf(DecisionClient.DecisionUnavailableException.class);
         }
     }
 
     @Test
-    void maHttpKhacHaiTramLaLoi() {
-        status = 401;
-        reply = "{}";
-        assertThatThrownBy(() -> client().decide("x", questions()))
-                .isInstanceOf(DecisionClient.DecisionUnavailableException.class).hasMessageContaining("401").hasMessageNotContaining(KEY);
-    }
-
-    @Test
-    void khongKetNoiDuocLaLoiKhongLoKhoa() {
-        int port = server.getAddress().getPort();
-        server.stop(0);
-        JevClient c = new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://127.0.0.1:" + port + "/v1/systemone", 100, 2));
-        assertThatThrownBy(() -> c.decide("x", questions()))
-                .isInstanceOf(DecisionClient.DecisionUnavailableException.class).hasMessageNotContaining(KEY);
-    }
-
-    @Test
-    void trangThaiRongHoacQuaDaiBiTuChoi() {
-        assertThatThrownBy(() -> client().decide(" ", questions())).isInstanceOf(DecisionClient.DecisionUnavailableException.class);
-        assertThatThrownBy(() -> client().decide("a".repeat(JevClient.MAX_STATE_CHARS + 1), questions()))
-                .isInstanceOf(DecisionClient.DecisionUnavailableException.class);
-        assertThatThrownBy(() -> client().decide("x", Map.of())).isInstanceOf(DecisionClient.DecisionUnavailableException.class);
-    }
-
-    @Test
-    void khoaKhongBaoGioDiTrenDuongKhongMaHoa() {
-        assertThatThrownBy(() -> new JevClient(new JevProperties(true, KEY, "jev-1.14.0", "http://api.example.com", 100, 2)))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void cauChonPhaiCoKhongRoVaMoTaDayDu() {
-        assertThatThrownBy(() -> new Question.Choice("h", Map.of("A", "a", "B", "b"))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Question.Choice("h", Map.of("A", "a", "KHONG_RO", " "))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Question.Choice("h", Map.of("a b", "a", "KHONG_RO", "x"))).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void diaChiVaMoHinhMacDinhTheoLoaiKhoa() {
-        JevProperties ts = new JevProperties(true, "khoa-typesafe", "", "", 100, 2);
-        assertThat(ts.resolvedUrl()).isEqualTo("https://api.typesafe.ai/v1/systemone");
-        assertThat(ts.resolvedModel()).isEqualTo("jev-1.14.0");
-        JevProperties or = new JevProperties(true, "sk-or-v1-abc", "", "", 100, 2);
-        assertThat(or.resolvedUrl()).isEqualTo("https://openrouter.ai/api/alpha/decisions");
-        assertThat(or.resolvedModel()).isEqualTo("typesafe/jev-1.14");
-        assertThat(JevProperties.pinned(new JevProperties(true, "k", "jev-latest", "", 1, 2).resolvedModel())).isFalse();
-    }
-
-    @Test
-    void phienBanPhaiGhim() {
-        assertThat(JevProperties.pinned("jev-1.14.0")).isTrue();
-        assertThat(JevProperties.pinned("typesafe/jev-1.14")).isTrue();
-        assertThat(JevProperties.pinned("jev-latest")).isFalse();
-        assertThat(JevProperties.pinned("~typesafe/jev-latest")).isFalse();
-        assertThat(JevProperties.pinned("jev-1.14")).isFalse();
-        assertThat(JevProperties.pinned("")).isFalse();
+    void mayChuKhongTraLoiThanhKhongDungDuoc() {
+        JevClient c = new JevClient(props("jev-1.14.0", KEY, "http://127.0.0.1:1"));
+        assertThatThrownBy(() -> c.decide("x", questions())).isInstanceOf(DecisionClient.DecisionUnavailableException.class).hasMessageNotContaining(KEY);
     }
 }

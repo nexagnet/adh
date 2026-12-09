@@ -2,9 +2,8 @@ package vn.shop.crm.contact;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import vn.shop.crm.ai.decision.Answer;
+import vn.shop.crm.ai.decision.DecisionClient;
 import vn.shop.crm.ai.decision.DecisionGate;
-import vn.shop.crm.ai.decision.Question;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -122,28 +121,28 @@ public class ExchangeSuggester {
         List<Candidate> out = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
-            record Job(Source source, Map<String, Question> questions, Map<String, String> keyToWord, Future<Optional<Map<String, Answer>>> result) {
+            record Job(Source source, Map<String, DecisionClient.Question> questions, Map<String, String> keyToWord, Future<Optional<DecisionClient.Answers>> result) {
             }
             List<Job> jobs = new ArrayList<>();
             for (var e : candidates().entrySet()) {
                 List<String> words = new ArrayList<>(e.getValue().keySet());
                 for (int from = 0; from < words.size(); from += BATCH) {
                     List<String> part = words.subList(from, Math.min(words.size(), from + BATCH));
-                    Map<String, Question> qs = new LinkedHashMap<>();
+                    Map<String, DecisionClient.Question> qs = new LinkedHashMap<>();
                     Map<String, String> keyToWord = new LinkedHashMap<>();
                     for (int i = 0; i < part.size(); i++) {
                         String key = "t" + i;
-                        qs.put(key, new Question.Noul("Từ khóa «" + part.get(i) + "» có trong " + e.getKey().describe
-                                + " của một đơn. Đơn chứa từ khóa này có phải là đơn ĐỔI hoặc GỬI LẠI hàng (không phải khách mua mới) không?"));
+                        qs.put(key, new DecisionClient.Noul("Từ khóa «" + part.get(i) + "» có trong " + e.getKey().describe
+                                + " của một đơn. Đơn chứa từ khóa này có phải là đơn ĐỔI hoặc GỬI LẠI hàng (không phải khách mua mới) không?", null, null));
                         keyToWord.put(key, part.get(i));
                     }
                     String state = "Cửa hàng bán áo điều hòa và phụ kiện. Dữ liệu là " + e.getKey().describe + ". Đơn đổi hoặc gửi lại hàng là đơn "
                             + "gửi bù, đổi size, đổi hàng lỗi, bảo hành. Đơn mua mới là đơn khách đặt mua lần đầu hoặc mua thêm.";
-                    jobs.add(new Job(e.getKey(), qs, keyToWord, pool.submit(() -> gate.decide(state, qs))));
+                    jobs.add(new Job(e.getKey(), qs, keyToWord, pool.submit(() -> gate.ask(state, qs))));
                 }
             }
             for (Job j : jobs) {
-                Optional<Map<String, Answer>> answers;
+                Optional<DecisionClient.Answers> answers;
                 try {
                     answers = j.result().get();
                 } catch (InterruptedException ex) {
@@ -153,7 +152,7 @@ public class ExchangeSuggester {
                     continue;
                 }
                 answers.ifPresent(a -> j.keyToWord().forEach((key, word) -> {
-                    if (a.get(key) instanceof Answer.Noul n && n.probability() >= MIN) {
+                    if (a.byName().get(key) instanceof DecisionClient.NoulAnswer n && n.probability() >= MIN) {
                         long[] c = matches(j.source(), word);
                         if (c[0] > 0) {
                             out.add(new Candidate(j.source(), word, n.probability(), c[0], c[1]));
