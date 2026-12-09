@@ -129,4 +129,21 @@ class VnGeoTest {
         assertThat(code("H.Hải Hậu, T.Nam \u00D0ịnh")).isEqualTo("nam-dinh");
         assertThat(code("H.Đức Trọng, T.Lâm \u00D0ồng")).isEqualTo("lam-dong");
     }
+
+    @Test
+    void nhanThanhPhoLonKhiDiaChiKhongCoTenTinh() {
+        // 09/12/2026 (VERSION 4): thành phố/đô thị nổi tiếng chỉ thuộc một tỉnh; địa chỉ thiếu tên tỉnh vẫn ra tỉnh
+        assertThat(code("Phường Linh Xuân, TP Thủ Đức")).isEqualTo("tphcm");
+        assertThat(code("TP Biên Hòa")).isEqualTo("dong-nai");
+        assertThat(code("12 Trần Phú, Nha Trang")).isEqualTo("khanh-hoa");
+        assertThat(code("Hạ Long")).isEqualTo("quang-ninh");
+        assertThat(code("Buôn Ma Thuột")).isEqualTo("dak-lak");
+        assertThat(code("Long Xuyên")).isEqualTo("an-giang");
+        assertThat(code("KP2, Dĩ An")).isEqualTo("binh-duong");
+        assertThat(code("Sa Pa")).isEqualTo("lao-cai");
+        // tên tỉnh viết rõ vẫn thắng tên thành phố nằm trước nó
+        assertThat(code("Biên Hòa, Bình Dương")).isEqualTo("binh-duong");
+        // tên xã trùng tên thành phố (có chữ xã/phường đứng trước) không bị nhận nhầm
+        assertThat(code("xã Hạ Long")).isNull();
+    }
 }

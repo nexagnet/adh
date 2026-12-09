@@ -21,7 +21,7 @@ import java.util.Set;
 public final class VnGeo {
 
     /** Tăng số này khi sửa cách đoán để hệ thống tự tính lại cho khách cũ. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     // mã | tên | vùng | vĩ độ | kinh độ | tên gọi khác (cách nhau bằng ; , dấu = đầu: chỉ khớp khi có dấu tiếng Việt)
     private static final String TABLE = """
@@ -37,8 +37,8 @@ public final class VnGeo {
             thai-nguyen|Thái Nguyên|DONG_BAC|21.59|105.85|
             phu-tho|Phú Thọ|DONG_BAC|21.32|105.40|
             bac-giang|Bắc Giang|DONG_BAC|21.27|106.19|
-            quang-ninh|Quảng Ninh|DONG_BAC|21.01|107.30|
-            lao-cai|Lào Cai|DONG_BAC|22.48|103.97|
+            quang-ninh|Quảng Ninh|DONG_BAC|21.01|107.30|ha long;cam pha;uong bi
+            lao-cai|Lào Cai|DONG_BAC|22.48|103.97|sa pa
             yen-bai|Yên Bái|DONG_BAC|21.72|104.91|
             ha-noi|Hà Nội|DB_SONG_HONG|21.03|105.85|hn;thu do ha noi
             hai-phong|Hải Phòng|DB_SONG_HONG|20.86|106.68|
@@ -57,32 +57,32 @@ public final class VnGeo {
             quang-tri|Quảng Trị|BAC_TRUNG_BO|16.75|107.19|
             hue|Huế|BAC_TRUNG_BO|16.46|107.59|thua thien hue
             da-nang|Đà Nẵng|NAM_TRUNG_BO|16.05|108.20|
-            quang-nam|Quảng Nam|NAM_TRUNG_BO|15.57|108.47|
+            quang-nam|Quảng Nam|NAM_TRUNG_BO|15.57|108.47|hoi an;tam ky
             quang-ngai|Quảng Ngãi|NAM_TRUNG_BO|15.12|108.80|
-            binh-dinh|Bình Định|NAM_TRUNG_BO|13.78|109.22|
-            phu-yen|Phú Yên|NAM_TRUNG_BO|13.09|109.31|
-            khanh-hoa|Khánh Hòa|NAM_TRUNG_BO|12.24|109.19|
-            ninh-thuan|Ninh Thuận|NAM_TRUNG_BO|11.56|108.99|
-            binh-thuan|Bình Thuận|NAM_TRUNG_BO|10.93|108.10|
+            binh-dinh|Bình Định|NAM_TRUNG_BO|13.78|109.22|quy nhon
+            phu-yen|Phú Yên|NAM_TRUNG_BO|13.09|109.31|tuy hoa
+            khanh-hoa|Khánh Hòa|NAM_TRUNG_BO|12.24|109.19|nha trang;cam ranh
+            ninh-thuan|Ninh Thuận|NAM_TRUNG_BO|11.56|108.99|phan rang
+            binh-thuan|Bình Thuận|NAM_TRUNG_BO|10.93|108.10|phan thiet
             kon-tum|Kon Tum|TAY_NGUYEN|14.35|108.00|
-            gia-lai|Gia Lai|TAY_NGUYEN|13.98|108.00|
-            dak-lak|Đắk Lắk|TAY_NGUYEN|12.67|108.04|dac lac;daklak
+            gia-lai|Gia Lai|TAY_NGUYEN|13.98|108.00|pleiku
+            dak-lak|Đắk Lắk|TAY_NGUYEN|12.67|108.04|dac lac;daklak;buon ma thuot
             dak-nong|Đắk Nông|TAY_NGUYEN|12.00|107.69|dac nong;daknong
-            lam-dong|Lâm Đồng|TAY_NGUYEN|11.94|108.44|
+            lam-dong|Lâm Đồng|TAY_NGUYEN|11.94|108.44|da lat;bao loc
             binh-phuoc|Bình Phước|DONG_NAM_BO|11.75|106.72|
             tay-ninh|Tây Ninh|DONG_NAM_BO|11.31|106.10|
-            binh-duong|Bình Dương|DONG_NAM_BO|10.97|106.65|
-            dong-nai|Đồng Nai|DONG_NAM_BO|10.95|106.82|
+            binh-duong|Bình Dương|DONG_NAM_BO|10.97|106.65|thu dau mot;di an;thuan an
+            dong-nai|Đồng Nai|DONG_NAM_BO|10.95|106.82|bien hoa
             ba-ria-vung-tau|Bà Rịa - Vũng Tàu|DONG_NAM_BO|10.35|107.08|ba ria;vung tau;brvt;br vt
-            tphcm|TP. Hồ Chí Minh|DONG_NAM_BO|10.78|106.70|ho chi minh;tp hcm;tphcm;hcm;hcmc;sai gon;saigon
+            tphcm|TP. Hồ Chí Minh|DONG_NAM_BO|10.78|106.70|ho chi minh;tp hcm;tphcm;hcm;hcmc;sai gon;saigon;thu duc;cu chi;hoc mon;go vap;can gio
             long-an|Long An|DB_SONG_CUU_LONG|10.54|106.41|
-            tien-giang|Tiền Giang|DB_SONG_CUU_LONG|10.36|106.36|
+            tien-giang|Tiền Giang|DB_SONG_CUU_LONG|10.36|106.36|my tho
             ben-tre|Bến Tre|DB_SONG_CUU_LONG|10.24|106.38|
             tra-vinh|Trà Vinh|DB_SONG_CUU_LONG|9.93|106.34|
             vinh-long|Vĩnh Long|DB_SONG_CUU_LONG|10.25|105.97|
-            dong-thap|Đồng Tháp|DB_SONG_CUU_LONG|10.46|105.63|
-            an-giang|An Giang|DB_SONG_CUU_LONG|10.38|105.43|
-            kien-giang|Kiên Giang|DB_SONG_CUU_LONG|10.01|105.08|
+            dong-thap|Đồng Tháp|DB_SONG_CUU_LONG|10.46|105.63|sa dec;cao lanh
+            an-giang|An Giang|DB_SONG_CUU_LONG|10.38|105.43|long xuyen;chau doc
+            kien-giang|Kiên Giang|DB_SONG_CUU_LONG|10.01|105.08|rach gia;phu quoc;ha tien
             can-tho|Cần Thơ|DB_SONG_CUU_LONG|10.03|105.78|
             hau-giang|Hậu Giang|DB_SONG_CUU_LONG|9.78|105.47|
             soc-trang|Sóc Trăng|DB_SONG_CUU_LONG|9.60|105.97|
