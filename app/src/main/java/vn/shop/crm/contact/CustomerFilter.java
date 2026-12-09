@@ -368,6 +368,10 @@ public record CustomerFilter(
 
     /** Gộp hai bộ lọc (điều kiện của {@code b} được thêm vào {@code a}); dùng để cộng dồn từng điều kiện. Thứ tự lấy lấy của {@code a}. */
     public static CustomerFilter and(CustomerFilter a, CustomerFilter b) {
+        if (!a.anyOf.isEmpty() && !b.anyOf.isEmpty()) {
+            // Một nút chỉ có MỘT nhóm "hoặc"; gộp hai nhóm sẽ phải bỏ một bên và làm rộng tập khách. Không bao giờ nới: từ chối rõ ràng.
+            throw new IllegalArgumentException("Không gộp được hai bộ lọc cùng có nhóm \"hoặc\".");
+        }
         List<CustomerFilter> nots = new ArrayList<>(a.not);
         nots.addAll(b.not);
         return new CustomerFilter(

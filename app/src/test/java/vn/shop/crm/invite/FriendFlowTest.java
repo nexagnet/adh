@@ -98,6 +98,19 @@ class FriendFlowTest extends AbstractPostgresTest {
     }
 
     @Test
+    void chienDichGhimNhomThiNguoiBamTayCungChiVaoDungNhomDo() {
+        long inv = invitationOf("0900000001"); // khách này thường được xếp nhóm miền Bắc
+        groups.setZaloGroupId(south, "3003");
+        invites.pinGroup(campaign, south);
+        markSent(inv);
+        invites.markFriended(inv);
+        invites.markJoined(inv);
+        assertThat(jdbc.sql("SELECT group_id FROM invitation WHERE id = :id").param("id", inv).query(Long.class).single())
+                .isEqualTo(south);
+        assertThat(groups.find(north).orElseThrow().actual()).isZero();
+    }
+
+    @Test
     void nhanTayRoiKetBanRoiVaoNhomThiTangSoKhachThatCuaNhom() {
         long inv = invitationOf("0900000001");
         // chưa nhắn thì chưa đánh dấu được kết bạn hay vào nhóm

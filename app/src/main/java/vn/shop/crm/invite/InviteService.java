@@ -801,6 +801,17 @@ public class InviteService {
             throw new ImportException("Nhóm đã gắn hoặc giữ chỗ hiện chưa dùng được. Hãy kiểm tra nhóm trước khi xác nhận.");
         }
         if (group == null) {
+            // chiến dịch ghim nhóm cố định: người bấm tay cũng chỉ được vào đúng nhóm đó, không xếp theo khu vực
+            Long pinned = groups.pinnedGroupOf(invitationId).orElse(null);
+            if (pinned != null) {
+                group = groups.findOfAccount(pinned, r.accountId())
+                        .filter(g -> g.hasLink() && g.status() == GroupStatus.OPEN && !g.full()).orElse(null);
+                if (group == null) {
+                    throw new ImportException("Nhóm cố định của chiến dịch chưa dùng được (đã đầy, tạm dừng hoặc thiếu link). Hãy kiểm tra ở mục Nhóm Zalo.");
+                }
+            }
+        }
+        if (group == null) {
             group = groups.pickGroupOfAccount(vn.shop.crm.geo.VnGeo.byCode(r.province()).orElse(null), r.accountId()).orElse(null);
         }
         if (group == null) {

@@ -314,4 +314,12 @@ class CustomerFilterTreeTest extends AbstractPostgresTest {
         invites.pinGroup(id, null);
         assertThat(invites.pinnedGroup(id)).isEmpty();
     }
+
+    @Test
+    void gopHaiBoLocCungCoNhomHoacThiTuChoiThayVaoLamRong() {
+        var a = CustomerFilter.builder().anyOf(CustomerFilter.builder().returned(CustomerFilter.Tri.YES).build()).build();
+        var b = CustomerFilter.builder().anyOf(CustomerFilter.builder().cancelled(CustomerFilter.Tri.YES).build()).build();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> CustomerFilter.and(a, b)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(CustomerFilter.and(a, CustomerFilter.NONE).anyOf()).hasSize(1);
+    }
 }
