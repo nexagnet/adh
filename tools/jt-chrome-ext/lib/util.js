@@ -169,3 +169,18 @@ export function nextRunAt(hhmm, now = Date.now()) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** J&T đá về trang đăng nhập giữa chừng (phiên cũ: trang vẫn hiện như đã đăng nhập tới khi tra cứu). */
+export class JtLoggedOut extends Error {}
+
+/** Chạy step(); nếu bị J&T đăng xuất giữa chừng thì đăng nhập lại rồi chạy lại, tối đa `max` lần. */
+export async function retryAfterLogout(step, relogin, max = 2) {
+  for (let tried = 0; ; tried++) {
+    try {
+      return await step();
+    } catch (e) {
+      if (!(e instanceof JtLoggedOut) || !relogin || tried >= max) throw e;
+      await relogin();
+    }
+  }
+}

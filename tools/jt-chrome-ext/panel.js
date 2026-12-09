@@ -6,6 +6,7 @@ import * as gm from './lib/gmail.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
   fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, extractOtp, isJtOtpMail,autoCommitVerdict, nextRunAt,
+  JtLoggedOut, retryAfterLogout,
 } from './lib/util.js';
 
 const AUTO = new URLSearchParams(location.search).get('auto') === '1';
@@ -142,7 +143,7 @@ async function jtTab({ needOrders }) {
 async function ordersPageReady(tabId) {
   for (let i = 0; i < 40; i++) {
     const s = await run(tabId, jt.jtState);
-    if (s.loginPage) throw new Error('J&T đang ở trang đăng nhập. Hãy đăng nhập J&T trong tab đó (kể cả OTP) rồi bấm lại.');
+    if (s.loginPage) throw new JtLoggedOut('J&T đang ở trang đăng nhập. Hãy đăng nhập J&T trong tab đó (kể cả OTP) rồi bấm lại.');
     if (s.hasFilter) {
       if (s.filterLabel && !/Thời gian tạo/.test(s.filterLabel)) {
         throw new Error(`Bộ lọc ngày của J&T đang là "${s.filterLabel}", không phải "Thời gian tạo". Hãy đổi lại rồi bấm lại.`);
@@ -163,7 +164,7 @@ async function readStable(tabId, from, to) {
     checkCancel();
     await sleep(800);
     const s = await run(tabId, jt.jtState);
-    if (s.loginPage) throw new Error('J&T đã đưa về trang đăng nhập. Hãy đăng nhập lại rồi chạy lại.');
+    if (s.loginPage) throw new JtLoggedOut('J&T đã đưa về trang đăng nhập. Hãy đăng nhập lại rồi chạy lại.');
     const ok = s.d0 === f && s.d1 === t && s.count !== null;
     if (ok && last && last.count === s.count) return s;
     last = ok ? s : null;
@@ -348,8 +349,19 @@ async function syncOrders({ ensureLogin = false, useManualRange = true } = {}) {
     }
     const tabId = await jtTab({ needOrders: true });
     if (ensureLogin) await ensureJtLogin(tabId);
-    await ordersPageReady(tabId);
-    for (const r of ranges) await exportRange(tabId, r.from, r.to, files);
+    // Phiên từ hôm trước vẫn hiện trang đơn hàng, J&T chỉ đá ra khi tra cứu: đăng nhập lại rồi làm lại khoảng đó.
+    const relogin = ensureLogin ? async () => {
+      log('J&T vừa đăng xuất phiên cũ, đăng nhập lại...');
+      await ensureJtLogin(tabId);
+    } : null;
+    for (const r of ranges) {
+      const done = files.length;
+      await retryAfterLogout(async () => {
+        files.length = done; // bỏ file dở của lần bị đá ra, tránh trùng
+        await ordersPageReady(tabId);
+        await exportRange(tabId, r.from, r.to, files);
+      }, relogin);
+    }
     if (!files.length) { log('J&T không có đơn nào trong khoảng này, không cần nhập gì.'); return null; }
     log(`Tải ${files.length} file lên adh (chỉ xem trước, chưa lưu gì)...`);
     return await client.uploadOrders(files);
