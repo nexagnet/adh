@@ -34,9 +34,15 @@ public class CampaignPreview {
      * @param willInvite số khách chiến dịch sẽ lấy: nhỏ hơn của {@code matched} và số khách tối đa
      * @param base       số khách đủ điều kiện mời (chưa lọc, trong khu vực đã chọn)
      * @param error      lỗi bằng chữ tiếng Việt (ví dụ chưa cài đơn đổi); khi có lỗi các số khác bằng 0
+     * @param heldForReview số khách khớp bộ lọc nhưng đang bị gắn "Cần kiểm tra" nên không được mời (đơn mới nhất còn kẹt hoặc có trạng thái lạ); cho người
+     *                   dùng biết trước, ví dụ khách có đơn hoàn mà rơi khỏi chiến dịch vì cờ này
      */
     public record Result(long matched, long willInvite, long base, List<Step> steps, List<AreaCount> byArea, List<ProvinceCount> byProvince,
-                         String error) {
+                         String error, long heldForReview) {
+        public Result(long matched, long willInvite, long base, List<Step> steps, List<AreaCount> byArea, List<ProvinceCount> byProvince, String error) {
+            this(matched, willInvite, base, steps, byArea, byProvince, error, 0);
+        }
+
         public boolean ok() {
             return error == null;
         }
@@ -63,7 +69,7 @@ public class CampaignPreview {
         }
 
         public static Result failed(String error) {
-            return new Result(0, 0, 0, List.of(), List.of(), List.of(), error);
+            return new Result(0, 0, 0, List.of(), List.of(), List.of(), error, 0);
         }
     }
 
@@ -106,7 +112,7 @@ public class CampaignPreview {
             });
             byProvince.sort(java.util.Comparator.comparingLong(ProvinceCount::count).reversed().thenComparing(ProvinceCount::name));
             return new Result(matched, Math.min(matched, Math.max(0, maxCount)), base, List.copyOf(steps), List.copyOf(byArea),
-                    List.copyOf(byProvince), null);
+                    List.copyOf(byProvince), null, contacts.countHeldForReview(scope, filter));
         } catch (ImportException e) {
             return Result.failed(e.getMessage());
         }

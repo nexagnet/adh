@@ -48,6 +48,7 @@ class ZaloAutoTest extends AbstractPostgresTest {
     @Autowired ZaloAutoService zalo;
     @Autowired ZaloAutoSettings cfg;
     @Autowired ZaloGroupSettings groupSettings;
+    @Autowired ZaloGroupCreationService groupCreation;
     @Autowired FakeZaloGateway fake;
     @Autowired ZaloTestClock clock;
 
@@ -137,6 +138,79 @@ class ZaloAutoTest extends AbstractPostgresTest {
         hold(1, noId);
         assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.NO_GROUP);
         assertThat(fake.adds).isEmpty();
+    }
+
+    // ---------- 09/12/2026: chiến dịch ghim MỘT nhóm Zalo cố định ----------
+
+    /** Nhóm chung (không khu vực) có mã Zalo 3003; chiến dịch "Đợt 1" ghim nhóm này. Hai nhóm khu vực Bắc và Nam vẫn còn chỗ. */
+    private long pinnedGroup(int target) {
+        long g = groups.create("Nhóm cố định", "https://zalo.me/g/codinh", target, null);
+        groups.setStatus(g, GroupStatus.OPEN);
+        groups.setZaloGroupId(g, "3003");
+        long campaign = jdbc.sql("SELECT id FROM invitation_campaign ORDER BY id LIMIT 1").query(Long.class).single();
+        invites.pinGroup(campaign, g);
+        return g;
+    }
+
+    @Test
+    void khachCuaChienDichGhimNhomChiVaoDungNhomDoDuCoNhomKhuVucConCho() {
+        mode(ZaloMode.AUTO);
+        long pinned = pinnedGroup(10);
+        sent(1); // Hà Nội: nếu không ghim sẽ vào nhóm miền Bắc
+        sent(9); // Cần Thơ: nếu không ghim sẽ vào nhóm miền Nam
+        friend(1, 1);
+        friend(9, 2);
+        zalo.poll();
+        assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.ADDED);
+        clock.advance(Duration.ofMinutes(10));
+        assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.ADDED);
+        assertThat(fake.adds).hasSize(2).allSatisfy(a -> assertThat(a[1]).isEqualTo("3003"));
+        assertThat(jdbc.sql("SELECT count(*) FROM invitation WHERE group_id = :g").param("g", pinned).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM invitation WHERE group_id IN (:a, :b)").param("a", north).param("b", south).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void nhomGhimDayThiKhachChoKhongTranSangNhomKhuVuc() {
+        mode(ZaloMode.AUTO);
+        pinnedGroup(1); // chỉ còn chỗ cho một khách
+        sent(1);
+        sent(9);
+        friend(1, 1);
+        friend(9, 2);
+        zalo.poll();
+        assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.ADDED);
+        clock.advance(Duration.ofMinutes(10));
+        assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.NO_GROUP);
+        assertThat(fake.adds).singleElement().satisfies(a -> assertThat(a[1]).isEqualTo("3003"));
+        assertThat(addState(9)).isNotEqualTo("ADDED");
+    }
+
+    @Test
+    void nhomGhimTamDungThiKhachChoVaKhongBaoGioSangNhomKhac() {
+        mode(ZaloMode.AUTO);
+        long pinned = pinnedGroup(10);
+        groups.setStatus(pinned, GroupStatus.PAUSED);
+        sent(1);
+        friend(1, 1);
+        zalo.poll();
+        assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.NO_GROUP);
+        assertThat(fake.adds).isEmpty();
+    }
+
+    @Test
+    void chienDichGhimNhomKhongKeoTheoTaoNhomMoiTheoKhuVuc() {
+        mode(ZaloMode.AUTO);
+        groups.setStatus(north, GroupStatus.PAUSED);
+        groups.setStatus(south, GroupStatus.PAUSED);
+        for (int n = 1; n <= 6; n++) {
+            sent(n);
+            friend(n, n);
+        }
+        zalo.poll();
+        assertThat(groupCreation.waitingCustomers()).hasSize(6); // không ghim: cả 6 khách Hà Nội đang chờ một nhóm khu vực mới
+        long pinned = pinnedGroup(10);
+        groups.setStatus(pinned, GroupStatus.PAUSED); // nhóm ghim chưa dùng được
+        assertThat(groupCreation.waitingCustomers()).isEmpty(); // có ghim: không ai kích hoạt việc tạo nhóm mới
     }
 
     // ---------- 24/11/2026: nhóm khoảng 5 khách, trần mềm 8 cho khách dư lẻ ----------

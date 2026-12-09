@@ -9,6 +9,10 @@
             <span th:if="${preview.matched > 0}">&rarr; chiến dịch sẽ mời <strong th:text="${preview.willInvite}">30</strong> khách (theo số khách tối đa đã nhập).</span>
             <span th:if="${preview.matched == 0}">&mdash; chưa có khách nào, hãy nới bớt điều kiện (xem bảng bên dưới điều kiện nào làm hết khách).</span>
         </p>
+        <p class="notice warn" th:if="${preview.heldForReview > 0}">
+            Có <strong th:text="${preview.heldForReview}">3</strong> khách khớp điều kiện nhưng đang bị gắn <strong>"Cần kiểm tra"</strong> (đơn mới nhất còn kẹt hoặc có trạng thái lạ)
+            nên chiến dịch sẽ KHÔNG mời họ. Xem và xử lý ở <a th:href="@{/customers(approval='REVIEW')}">danh sách khách cần kiểm tra</a>; khi hết cờ họ mới có thể được duyệt và mời.
+        </p>
         <p class="muted" th:if="${!preview.byArea.isEmpty()}">Theo khu vực:
             <span th:each="a, st : ${preview.byArea}"><span th:text="${a.label}">Miền Nam</span> <strong th:text="${a.count}">3</strong><span th:if="${!st.last}"> · </span></span></p>
         <th:block th:replace="~{campaign-summary :: breakdown(${preview}, 'khu vực đã chọn')}"></th:block>

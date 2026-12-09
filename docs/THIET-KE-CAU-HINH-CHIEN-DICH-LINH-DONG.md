@@ -87,7 +87,7 @@ Giữ ba kiểu hiện có (duyệt sớm nhất; mua gần đây nhất; mua l�
 - Các bộ lọc **kết hợp bằng "và"**: khách phải thỏa **tất cả** điều kiện đã điền. Ví dụ **"mua từ 1 đến 3 lần **và** không có đơn đổi **và** không có đơn hủy"** = khách mua 1, 2 hoặc 3 lần, trong tất cả đơn của họ không có đơn đổi, không có đơn hủy.
 - Trong một ô nhiều lựa chọn (khu vực, nhóm hàng): chọn "**bất kỳ** trong số này" hoặc "**tất cả**" (chỉ nhóm hàng có lựa chọn này).
 - **Loại trừ** có ô riêng (không có đơn đổi, chưa mua nhóm hàng, trừ khu vực), không phải gõ biểu thức.
-- **"Hoặc"** không có trong một chiến dịch (dễ nhầm, khó đọc lại). Muốn "hoặc" thì tạo **hai chiến dịch**. Vì mỗi khách chỉ được mời một lần, khách khớp cả hai chiến dịch chỉ nhận ở chiến dịch tạo trước; không bao giờ nhắn hai lần.
+- **"Hoặc" và "không" (09/12/2026, chủ dự án duyệt: thay quy tắc cũ "muốn hoặc thì tạo hai chiến dịch").** Bộ lọc là một cây điều kiện, xem `docs/THIET-KE-BO-LOC-CAY-VA-NHOM-CO-DINH.md`. Khi điều kiện "hoặc" quá rối thì vẫn có thể tạo hai chiến dịch; vì mỗi khách chỉ được mời một lần, khách khớp cả hai chiến dịch chỉ nhận ở chiến dịch tạo trước; không bao giờ nhắn hai lần.
 - Cách đếm "có đơn X" tính **trên tất cả đơn của khách** (không chỉ lần mua gần nhất).
 
 ## 4. Màn hình tạo chiến dịch (phác thảo chữ)
@@ -214,7 +214,7 @@ Số migration chỉ là dự kiến: trước khi mở mỗi PR phải gộp `m
 
 ## 10. Việc cố ý chưa làm
 
-Bộ lọc "hoặc" trong một chiến dịch; lọc theo lý do đổi hàng (không có dữ liệu); lọc theo nguồn khách TikTok (hệ thống không có đơn TikTok); thử A/B giữa hai bộ lọc; AI tự đề xuất sửa bộ lọc của chiến dịch đang chạy; thêm chỗ điền `{so_lan_mua}` vào mẫu tin.
+(Bộ lọc "hoặc" trong một chiến dịch: ĐÃ LÀM 09/12/2026.) Lọc theo lý do đổi hàng (không có dữ liệu); lọc theo nguồn khách TikTok (hệ thống không có đơn TikTok); thử A/B giữa hai bộ lọc; AI tự đề xuất sửa bộ lọc của chiến dịch đang chạy; thêm chỗ điền `{so_lan_mua}` vào mẫu tin.
 
 ## 8. Đã làm ở PR 4 (AI dùng cùng bộ lọc)
 

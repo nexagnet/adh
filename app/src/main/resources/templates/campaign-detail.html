@@ -279,6 +279,31 @@
         <h2>Nhóm Zalo</h2>
         <p class="hint">Việc thêm khách vào nhóm theo khách, không theo chiến dịch: khách đồng ý kết bạn được tự thêm vào nhóm Zalo cùng khu vực, hoặc vào nhóm mới do hệ thống tự tạo theo cài đặt ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>. Lỗi riêng người thì khách ở trạng thái lỗi để người thật xử lý, hệ thống không tự gửi link.</p>
     </div>
+    <div class="panel stack" th:if="${tab == 'nhom'}" data-sub="Nhóm cố định">
+        <h2>Nhóm cố định của chiến dịch</h2>
+        <p class="hint" th:if="${pinnedGroup == null}">Chiến dịch này <strong>không ghim nhóm</strong>: khách được xếp nhóm theo khu vực như bình thường.</p>
+        <div class="notice ok" th:if="${pinnedGroup != null}">
+            Đang ghim nhóm <strong th:text="${pinnedGroup.name}">Nhóm A</strong> (<span th:text="${pinnedGroup.status.label}">Đang nhận khách</span>,
+            khoảng <strong th:text="${pinnedGroup.spotsLeft}">3</strong> chỗ còn lại theo mục tiêu của nhóm).
+            Mọi khách chưa được xếp nhóm của chiến dịch chỉ được thêm vào nhóm này.
+            <span th:if="${pinnedWaiting > 0}"><strong th:text="${pinnedWaiting}">2</strong> khách đã kết bạn đang chờ vào nhóm này.</span>
+        </div>
+        <div class="notice warn" th:if="${pinnedGroup != null and (pinnedGroup.status.name() != 'OPEN' or !pinnedGroup.hasZaloId() or !pinnedGroup.hasLink() or pinnedGroup.spotsLeft == 0)}">
+            Nhóm cố định hiện chưa nhận thêm được khách (chưa mở nhận khách, thiếu mã Zalo hoặc link, hoặc đã đủ số khách mục tiêu). Khách của chiến dịch sẽ chờ, không vào nhóm khác.
+            Hãy mở nhóm hoặc nâng "số khách mục tiêu" ở trang <a th:href="@{/groups}">Nhóm Zalo</a>.
+        </div>
+        <form th:action="@{/campaigns/{id}/pinned-group(id=${campaign.id})}" method="post" class="stack" th:unless="${campaign.archived()}">
+            <label class="field">Nhóm cố định
+                <select name="groupId">
+                    <option value="" th:selected="${pinnedGroup == null}">Không ghim: hệ thống tự xếp nhóm theo khu vực</option>
+                    <option th:each="g : ${pinnableGroups}" th:value="${g.id}" th:selected="${pinnedGroup != null and pinnedGroup.id == g.id}"
+                            th:text="${g.name + ' (' + g.scopeLabel + ', còn khoảng ' + g.spotsLeft + ' chỗ)'}">Nhóm A</option>
+                </select></label>
+            <p class="hint">Chỉ đổi nơi xếp khách chưa được xếp nhóm; khách đã vào hay đang giữ chỗ ở nhóm khác giữ nguyên. Không đổi hạn mức, khoảng nghỉ, khung giờ hay cầu dao.
+                Ghim nhóm không kéo theo tạo nhóm mới. Có hai tài khoản phụ thì khách của tài khoản không sở hữu nhóm chỉ vào được khi nhóm đã bật dùng chung ở trang <a th:href="@{/zalo}">Zalo</a>; nếu chưa thì họ chờ.</p>
+            <div class="actions"><button type="submit" class="btn">Lưu nhóm cố định</button></div>
+        </form>
+    </div>
     <div class="panel stack" th:if="${tab == 'nhom'}" data-sub="Khách quay lại">
         <h2>Khách từng từ chối nhưng nhắn lại muốn mua</h2>
         <p class="hint">Nấc chung của hệ thống hiện là <strong th:text="${comebackSystem.label}">Tắt</strong> (đổi ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>).

@@ -88,6 +88,7 @@ public class CampaignController {
                         contacts.countEligibleNotInvited(vn.shop.crm.geo.GeoArea.region(r).code()))).toList());
         model.addAttribute("unknownAvailable", contacts.countEligibleNotInvited(vn.shop.crm.geo.GeoArea.UNKNOWN));
         model.addAttribute("defaultTemplate", invites.defaultTemplate());
+        model.addAttribute("pinnableGroups", invites.pinnableGroups());
         filterForm.addOptions(model);
         model.addAttribute("prefill", "moi".equals(tab) && proposal != null ? prefill(proposal) : null);
         return "campaigns";
@@ -118,10 +119,11 @@ public class CampaignController {
                          @RequestParam(defaultValue = "14") int expiresDays, @RequestParam int count,
                          @RequestParam(required = false) String area,
                          @RequestParam(required = false) Long proposalId,
+                         @RequestParam(required = false) Long pinnedGroupId,
                          @RequestParam org.springframework.util.MultiValueMap<String, String> all, RedirectAttributes redirect) {
         var filter = filterForm.parse(all);
         long id = proposalId == null
-                ? invites.createCampaign(name, template, expiresDays, count, area, filter)
+                ? invites.createCampaign(name, template, expiresDays, count, area, filter, pinnedGroupId)
                 : proposals.approveEdited(proposalId, ContactService.actor(), new vn.shop.crm.advisor.ProposalService.Edit(name.strip(), template, expiresDays, count, area, filter));
         redirect.addFlashAttribute("flash", "Đã tạo chiến dịch. Chưa có tin nào được gửi: hãy xem lại lịch và số lần gửi, "
                 + "rồi duyệt cho hệ thống tự gửi ở tab \"Tổng quan và lời mời\".");
@@ -205,6 +207,9 @@ public class CampaignController {
         model.addAttribute("rows", invites.invitations(id, campaign.template()));
         model.addAttribute("paused", settings.paused());
         model.addAttribute("joinGroups", invites.joinableGroups());
+        model.addAttribute("pinnedGroup", invites.pinnedGroup(id).orElse(null));
+        model.addAttribute("pinnableGroups", invites.pinnableGroups());
+        model.addAttribute("pinnedWaiting", invites.waitingForGroup(id));
         model.addAttribute("autoApproved", autoSender.approved(id));
         model.addAttribute("autoSwitch", messages.enabled());
         model.addAttribute("queue", queueView.preview());
@@ -309,6 +314,18 @@ public class CampaignController {
         redirect.addFlashAttribute("flash", reset
                 ? "Đã bỏ điều kiện gửi riêng: chiến dịch theo cài đặt chung của hệ thống."
                 : "Đã lưu điều kiện gửi riêng. Các giới hạn chung của hệ thống vẫn áp dụng thêm.");
+        return "redirect:/campaigns/" + id;
+    }
+
+    /** Ghim một nhóm Zalo cố định cho chiến dịch (hoặc bỏ ghim khi để trống): khách của chiến dịch chỉ được thêm vào đúng nhóm đó. */
+    @PostMapping("/campaigns/{id}/pinned-group")
+    public String savePinnedGroup(@PathVariable long id, @RequestParam(required = false) Long groupId, RedirectAttributes redirect) {
+        invites.pinGroup(id, groupId);
+        messages.audit("NHOM_CO_DINH_CHIEN_DICH", id, ContactService.actor());
+        redirect.addFlashAttribute("tab", "nhom");
+        redirect.addFlashAttribute("flash", groupId == null
+                ? "Đã bỏ nhóm cố định: khách chưa được xếp nhóm của chiến dịch này sẽ được xếp theo khu vực như thường."
+                : "Đã ghim nhóm cố định. Khách chưa được xếp nhóm của chiến dịch này chỉ được thêm vào đúng nhóm đó; khách đã vào nhóm khác giữ nguyên.");
         return "redirect:/campaigns/" + id;
     }
 

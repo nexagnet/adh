@@ -60,6 +60,14 @@
                     <input type="number" name="count" min="1" th:max="${maxCampaign}" required th:value="${prefill != null ? prefill.count : 30}"></label>
                 <label class="field grow">Link có hiệu lực (ngày) <input type="number" name="expiresDays" min="1" max="90" required th:value="${prefill != null ? prefill.expiresDays : 14}"></label>
             </div>
+            <label class="field">Nhóm Zalo cố định (không bắt buộc)
+                <select name="pinnedGroupId">
+                    <option value="">Không ghim: hệ thống tự xếp nhóm theo khu vực</option>
+                    <option th:each="g : ${pinnableGroups}" th:value="${g.id}" th:text="${g.name + ' (' + g.scopeLabel + ', còn khoảng ' + g.spotsLeft + ' chỗ)'}">Nhóm A</option>
+                </select></label>
+            <p class="hint">Chọn một nhóm ở đây là <strong>mọi khách của chiến dịch này chỉ được thêm vào đúng nhóm đó</strong>: không xếp theo khu vực, không tràn sang nhóm khác
+                và không kéo theo tạo nhóm mới. Nhóm hết chỗ (theo "số khách mục tiêu" của nhóm ở trang <a th:href="@{/groups}">Nhóm Zalo</a>, hãy đặt đủ lớn) thì khách chờ, không vào nhóm khác.
+                Chỉ chọn được nhóm đang nhận khách và đã có mã nhóm Zalo cùng link mời. Có hai tài khoản phụ thì khách của tài khoản kia chỉ vào được nhóm này khi nhóm đã bật dùng chung ở trang Zalo.</p>
             <p class="hint"><strong th:text="${contact.eligible}">3</strong> khách đã duyệt và đủ điều kiện mời.
                 ADH ưu tiên khách được duyệt sớm nhất trong khu vực bạn chọn.</p>
             <details>
@@ -100,8 +108,9 @@
 
         <details class="panel stack more" data-sub="1. Chọn khách">
             <summary><strong>Lọc khách kỹ hơn (không bắt buộc)</strong></summary>
-            <p class="muted">Mọi điều kiện kết hợp bằng "và": khách phải thỏa tất cả điều kiện đã chọn. Bộ lọc chỉ làm hẹp danh sách khách đã duyệt, không bao giờ mở rộng:
-                khách từ chối, bị chặn, cần kiểm tra hay đã từng được mời vẫn không được nhắn. Để trống là không lọc. Muốn "hoặc" thì tạo hai chiến dịch.</p>
+            <p class="muted">Các điều kiện ngay bên dưới kết hợp bằng "và": khách phải thỏa tất cả điều kiện đã chọn. Muốn "hoặc" hay "trừ" thì dùng hai mục
+                <strong>"Trừ khách"</strong> và <strong>"Hoặc"</strong> ở cuối. Bộ lọc chỉ làm hẹp danh sách khách đã duyệt, không bao giờ mở rộng:
+                khách từ chối, bị chặn, cần kiểm tra hay đã từng được mời vẫn không được nhắn. Để trống là không lọc.</p>
 
             <h3>Số lần mua</h3>
             <div class="formrow">
@@ -155,6 +164,19 @@
             <p class="hint">Tiền đã thu chỉ tính từ file đối soát J&amp;T đã nhập; khách chưa có đối soát sẽ không được chọn khi đặt điều kiện này.</p>
 
             <h3>Khu vực và an toàn</h3>
+            <fieldset class="field"><legend>Chỉ gồm khu vực (chọn nhiều được; để trống là mọi nơi)</legend>
+                <label class="check" th:each="o : ${areaGroups[0].options}"><input type="checkbox" name="includeAreas" th:value="${o.code}"> <span th:text="${o.label}">Miền Nam</span></label>
+                <label class="check"><input type="checkbox" name="includeAreas" value="U"> <span>Chưa rõ khu vực</span></label>
+                <details>
+                    <summary>Chọn theo vùng hoặc tỉnh (giữ Ctrl để chọn nhiều)</summary>
+                    <select name="includeAreas" multiple size="6">
+                        <optgroup th:each="g, st : ${areaGroups}" th:if="${!st.first}" th:label="${g.label}">
+                            <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}">Đồng bằng sông Cửu Long</option>
+                        </optgroup>
+                    </select>
+                </details>
+                <span class="hint">Khách chưa rõ tỉnh chỉ được mời khi bạn chọn "Chưa rõ khu vực". Ô "Khu vực khách" ở bước 1 vẫn dùng được cùng lúc (khách phải thỏa cả hai).</span>
+            </fieldset>
             <label class="field">Loại trừ khu vực (giữ Ctrl để chọn nhiều)
                 <select name="excludeAreas" multiple size="6">
                     <option value="U">Chưa rõ khu vực</option>
@@ -169,6 +191,22 @@
                     <option value="NEWEST_PURCHASE">Khách mua gần đây nhất trước</option>
                     <option value="OLDEST_PURCHASE">Khách mua đã lâu trước</option>
                 </select></label>
+            <h3>Trừ khách (không)</h3>
+            <p class="hint">Mỗi nhóm bên dưới là một tổ hợp điều kiện "và": khách thỏa <strong>tất cả</strong> điều kiện trong nhóm thì bị <strong>loại</strong> khỏi chiến dịch.
+                Ví dụ: mua từ 1 đến 2 lần <em>và</em> có đơn hoàn. Khách chỉ thỏa một nửa (mua ít nhưng không có đơn hoàn) vẫn được mời. Nhóm để trống thì bỏ qua.</p>
+            <details class="stack" th:each="n : ${blockNumbers}">
+                <summary><strong th:text="'Nhóm trừ ' + ${n}">Nhóm trừ 1</strong></summary>
+                <div th:replace="~{campaign-filter-block :: block(${'not' + n + '.'})}"></div>
+            </details>
+
+            <h3>Hoặc (thêm một trong các nhóm)</h3>
+            <p class="hint">Khách phải thỏa <strong>ít nhất một</strong> trong các nhóm dưới đây (và vẫn thỏa mọi điều kiện ở trên). Số lần mua trong nhóm phải nằm trong khoảng "số lần mua" ở trên.
+                Nhóm để trống thì bỏ qua; không điền nhóm nào là không có điều kiện "hoặc".</p>
+            <details class="stack" th:each="n : ${blockNumbers}">
+                <summary><strong th:text="'Nhóm hoặc ' + ${n}">Nhóm hoặc 1</strong></summary>
+                <div th:replace="~{campaign-filter-block :: block(${'any' + n + '.'})}"></div>
+            </details>
+
             <div class="formrow">
                 <label class="field grow2">Lưu các điều kiện trên thành mẫu
                     <input type="text" name="templateName" th:maxlength="${templateMaxName}" placeholder="Tên mẫu, ví dụ: Khách ổn định miền Bắc"></label>

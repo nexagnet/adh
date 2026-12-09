@@ -20,6 +20,12 @@ import java.util.Set;
  * <p>Bộ lọc chỉ LÀM HẸP tập khách đang đủ điều kiện mời (không bao giờ mở rộng): khách từ chối, bị chặn, cần kiểm tra, ngoài số thử, đã từng được
  * mời vẫn bị loại vì các điều kiện đó nằm ngay trong truy vấn gốc ({@link ContactService}). Mọi điều kiện kết hợp bằng "và"; trường null hay danh sách
  * rỗng nghĩa là "không lọc". Cố ý chỉ có số, mã và danh sách trắng: không có chữ tự do nào đi vào truy vấn.
+ *
+ * <p><b>Cây điều kiện "và / hoặc / không" (09/12/2026).</b> Một bộ lọc là một nút "và" của các điều kiện lá ở trên. Hai trường cuối biến nó thành
+ * cây: {@code anyOf} = khách phải thỏa ÍT NHẤT MỘT trong các bộ lọc con (hoặc), {@code not} = khách KHÔNG được thỏa bộ lọc con nào (không; mỗi bộ lọc
+ * con là một nút "và" nên "trừ (mua ít VÀ có đơn hoàn)" là một phần tử của {@code not}). Bộ lọc con lại có thể có {@code anyOf} / {@code not} (sâu tối
+ * đa {@link #MAX_DEPTH} tầng, tổng {@link #MAX_NODES} nút). Bộ lọc cũ (chỉ có điều kiện lá) vẫn đọc và chạy y như trước. Cây chỉ làm HẸP thêm:
+ * điều kiện nằm trong {@code not} chỉ loại bớt khách, điều kiện nằm trong {@code anyOf} vẫn bị "và" với mọi điều kiện ở ngoài.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record CustomerFilter(
@@ -58,7 +64,13 @@ public record CustomerFilter(
         /** true = bỏ khách đang có việc cần người thật (bảo hành, khiếu nại, trả lời chờ người, từ chối đang chờ xem). */
         boolean skipOpenCases,
         /** Thứ tự lấy khách, xem {@link ContactService.Pick}. */
-        String pickOrder) {
+        String pickOrder,
+        /** CHỈ gồm các khu vực này (mã như {@code R:NAM}, {@code S:...}, {@code P:...}, {@code U}); trống = không giới hạn. Khách chưa rõ tỉnh chỉ vào khi có {@code U}. */
+        List<String> includeAreas,
+        /** HOẶC: khách phải thỏa ít nhất một trong các bộ lọc con này (mỗi bộ lọc con là một nút "và"). */
+        List<CustomerFilter> anyOf,
+        /** KHÔNG: khách không được thỏa bộ lọc con nào trong danh sách này (mỗi bộ lọc con là một nút "và"). */
+        List<CustomerFilter> not) {
 
     public enum Tri {
         ANY("Không quan tâm"), YES("Có"), NO("Không có");
@@ -78,6 +90,8 @@ public record CustomerFilter(
         ANY, ALL
     }
 
+    public static final int MAX_DEPTH = 3;
+    public static final int MAX_NODES = 8;
     public static final int MAX_DAYS = 1100;
     public static final int MAX_PURCHASES = 20;
     public static final int MAX_SHIPMENTS = 50;
@@ -89,7 +103,15 @@ public record CustomerFilter(
 
     /** Không lọc gì, thứ tự mặc định (giống hệt hôm nay). */
     public static final CustomerFilter NONE = new CustomerFilter(null, null, null, null, null, null, null, false, null, null, null, null, null, null, null,
-            null, false, null);
+            null, false, null, null, null, null);
+
+    /** Khuôn cũ có 18 thành phần (chưa có khu vực "chỉ gồm", hoặc, không): giữ để mã và test cũ chạy y như trước. */
+    public CustomerFilter(Integer purchasesMin, Integer purchasesMax, List<String> excludeAreas, List<String> carriers, Tri exchange, Tri cancelled,
+                          Tri returned, boolean noOpenOrders, Integer maxShipments, Integer minDays, Integer maxDays, List<ProductGroup> bought,
+                          Mode boughtMode, List<ProductGroup> notBought, Long codMin, Long codMax, boolean skipOpenCases, String pickOrder) {
+        this(purchasesMin, purchasesMax, excludeAreas, carriers, exchange, cancelled, returned, noOpenOrders, maxShipments, minDays, maxDays, bought,
+                boughtMode, notBought, codMin, codMax, skipOpenCases, pickOrder, null, null, null);
+    }
 
     /** Chuẩn hóa và kiểm tra; giá trị sai ném {@link ImportException} (chữ tiếng Việt, hiện cho người dùng). */
     public CustomerFilter {
@@ -99,10 +121,14 @@ public record CustomerFilter(
             if (lo < 1 || hi > MAX_PURCHASES || hi < lo) {
                 throw new ImportException("Số lần mua phải từ 1 đến " + MAX_PURCHASES + " và \"từ\" không lớn hơn \"đến\".");
             }
-            purchasesMin = lo == 1 && hi == 1 ? null : lo;
-            purchasesMax = lo == 1 && hi == 1 ? null : hi;
+            // Giữ nguyên "đúng 1 lần" khi người dùng chủ động điền: ở bộ lọc con (hoặc / không) đó là một điều kiện thật, không phải mặc định.
+            purchasesMin = lo;
+            purchasesMax = hi;
         }
         excludeAreas = clean(excludeAreas);
+        includeAreas = clean(includeAreas);
+        anyOf = anyOf == null ? List.of() : List.copyOf(anyOf);
+        not = not == null ? List.of() : List.copyOf(not);
         carriers = clean(carriers);
         exchange = exchange == null ? Tri.ANY : exchange;
         cancelled = cancelled == null ? Tri.ANY : cancelled;
@@ -114,6 +140,11 @@ public record CustomerFilter(
         for (String a : excludeAreas) {
             if (!GeoArea.UNKNOWN.equals(a) && GeoArea.parse(a).isEmpty()) {
                 throw new ImportException("Khu vực loại trừ không hợp lệ.");
+            }
+        }
+        for (String a : includeAreas) {
+            if (!GeoArea.UNKNOWN.equals(a) && GeoArea.parse(a).isEmpty()) {
+                throw new ImportException("Khu vực chọn không hợp lệ.");
             }
         }
         for (String c : carriers) {
@@ -139,6 +170,65 @@ public record CustomerFilter(
             throw new ImportException("Tổng số đơn phải từ 1 đến " + MAX_SHIPMENTS + ".");
         }
         range("Giá trị đã thu", codMin, codMax, MAX_COD);
+        for (CustomerFilter sub : concat2(anyOf, not)) {
+            if (sub == null || !sub.hasConditions()) {
+                throw new ImportException("Một nhóm điều kiện \"hoặc / không\" đang trống: hãy điền ít nhất một điều kiện hoặc bỏ nhóm đó.");
+            }
+        }
+        int low = purchasesMin == null ? 1 : purchasesMin;
+        int high = purchasesMax == null ? 1 : purchasesMax;
+        for (CustomerFilter sub : anyOf) {
+            sub.checkPurchasesWithin(low, high);
+        }
+        int nodes = 1 + anyOf.stream().mapToInt(CustomerFilter::nodes).sum() + not.stream().mapToInt(CustomerFilter::nodes).sum();
+        int depth = 1 + Math.max(anyOf.stream().mapToInt(CustomerFilter::depth).max().orElse(0), not.stream().mapToInt(CustomerFilter::depth).max().orElse(0));
+        if (depth > MAX_DEPTH || nodes > MAX_NODES) {
+            throw new ImportException("Bộ lọc quá phức tạp (tối đa " + MAX_DEPTH + " tầng và " + MAX_NODES + " nhóm điều kiện). Hãy tách thành hai chiến dịch.");
+        }
+    }
+
+    private static List<CustomerFilter> concat2(List<CustomerFilter> a, List<CustomerFilter> b) {
+        List<CustomerFilter> out = new ArrayList<>(a);
+        out.addAll(b);
+        return out;
+    }
+
+    /** Số nút của cả cây (kể cả nút này). */
+    int nodes() {
+        return 1 + anyOf.stream().mapToInt(CustomerFilter::nodes).sum() + not.stream().mapToInt(CustomerFilter::nodes).sum();
+    }
+
+    /** Số tầng của cây (nút không có con là 1). */
+    int depth() {
+        return 1 + Math.max(anyOf.stream().mapToInt(CustomerFilter::depth).max().orElse(0), not.stream().mapToInt(CustomerFilter::depth).max().orElse(0));
+    }
+
+    /**
+     * Một nhánh "hoặc" không được đòi số lần mua ngoài phạm vi của bộ lọc ngoài cùng: phạm vi ngoài cùng quyết định tập khách gốc (chỉ khách mua đúng
+     * 1 lần, hay cả khách mua nhiều lần), nên nhánh đòi rộng hơn sẽ chẳng bao giờ khớp ai mà không báo gì.
+     */
+    private void checkPurchasesWithin(int lo, int hi) {
+        int nlo = lo;
+        int nhi = hi;
+        if (purchasesMin != null) {
+            if (purchasesMin < lo || purchasesMax > hi) {
+                throw new ImportException("Số lần mua trong nhóm \"hoặc\" nằm ngoài khoảng số lần mua của chiến dịch (" + lo + " đến " + hi
+                        + "). Hãy mở rộng ô \"số lần mua\" ở ngoài cùng.");
+            }
+            nlo = purchasesMin;
+            nhi = purchasesMax;
+        }
+        for (CustomerFilter sub : anyOf) {
+            sub.checkPurchasesWithin(nlo, nhi);
+        }
+    }
+
+    /** Có điều kiện nào (kể cả cây con) không; thứ tự lấy khách không tính. */
+    public boolean hasConditions() {
+        return purchasesMin != null || purchasesMax != null || !excludeAreas.isEmpty() || !includeAreas.isEmpty() || !carriers.isEmpty()
+                || exchange != Tri.ANY || cancelled != Tri.ANY || returned != Tri.ANY || noOpenOrders || maxShipments != null
+                || minDays != null || maxDays != null || !bought.isEmpty() || !notBought.isEmpty() || codMin != null || codMax != null
+                || skipOpenCases || !anyOf.isEmpty() || !not.isEmpty();
     }
 
     private static void range(String what, Long min, Long max, long limit) {
@@ -165,6 +255,11 @@ public record CustomerFilter(
         return new CustomerFilter(1, MAX_PURCHASES, null, null, null, null, null, false, null, null, null, null, null, null, null, null, false, null);
     }
 
+    /** Có điều kiện nào cần bảng "cách nhận biết đơn đổi" không (kể cả trong nhóm hoặc / không), để báo trước cho người dùng. */
+    public boolean usesExchange() {
+        return exchange != Tri.ANY || anyOf.stream().anyMatch(CustomerFilter::usesExchange) || not.stream().anyMatch(CustomerFilter::usesExchange);
+    }
+
     /** Số lần mua nhỏ nhất / lớn nhất thực sự áp dụng (mặc định đúng 1 lần). */
     public int minPurchases() {
         return purchasesMin == null ? 1 : purchasesMin;
@@ -186,7 +281,7 @@ public record CustomerFilter(
 
     /** Có điều kiện nào phải tra bảng đối soát hoặc dấu hiệu đơn đổi không (để báo trước cho người dùng). */
     public boolean needsExchangeMarkers() {
-        return exchange != Tri.ANY;
+        return usesExchange();
     }
 
     /** Dựng bộ lọc từng trường cho dễ đọc (trường không gọi thì không lọc). */
@@ -203,7 +298,12 @@ public record CustomerFilter(
         private Mode boughtMode;
         private Long codMin, codMax;
         private String pickOrder;
+        private List<String> includeAreas;
+        private List<CustomerFilter> anyOf, not;
 
+        public Builder includeAreas(List<String> a) { includeAreas = a; return this; }
+        public Builder anyOf(CustomerFilter... f) { anyOf = List.of(f); return this; }
+        public Builder not(CustomerFilter... f) { not = List.of(f); return this; }
         public Builder purchases(Integer min, Integer max) { purchasesMin = min; purchasesMax = max; return this; }
         public Builder exchange(Tri t) { exchange = t; return this; }
         public Builder cancelled(Tri t) { cancelled = t; return this; }
@@ -221,7 +321,7 @@ public record CustomerFilter(
 
         public CustomerFilter build() {
             return new CustomerFilter(purchasesMin, purchasesMax, excludeAreas, carriers, exchange, cancelled, returned, noOpenOrders, maxShipments,
-                    minDays, maxDays, bought, boughtMode, notBought, codMin, codMax, skipOpenCases, pickOrder);
+                    minDays, maxDays, bought, boughtMode, notBought, codMin, codMax, skipOpenCases, pickOrder, includeAreas, anyOf, not);
         }
     }
 
@@ -235,6 +335,7 @@ public record CustomerFilter(
     public List<Facet> facets() {
         List<Facet> out = new ArrayList<>();
         add(out, new CustomerFilter(purchasesMin, purchasesMax, null, null, null, null, null, false, null, null, null, null, null, null, null, null, false, null));
+        add(out, builder().includeAreas(includeAreas).build());
         add(out, new CustomerFilter(null, null, excludeAreas, null, null, null, null, false, null, null, null, null, null, null, null, null, false, null));
         add(out, new CustomerFilter(null, null, null, carriers, null, null, null, false, null, null, null, null, null, null, null, null, false, null));
         add(out, new CustomerFilter(null, null, null, null, exchange, null, null, false, null, null, null, null, null, null, null, null, false, null));
@@ -247,6 +348,14 @@ public record CustomerFilter(
         add(out, new CustomerFilter(null, null, null, null, null, null, null, false, null, null, null, null, null, notBought, null, null, false, null));
         add(out, new CustomerFilter(null, null, null, null, null, null, null, false, null, null, null, null, null, null, codMin, codMax, false, null));
         add(out, new CustomerFilter(null, null, null, null, null, null, null, false, null, null, null, null, null, null, null, null, skipOpenCases, null));
+        if (!anyOf.isEmpty()) {
+            // Mục "hoặc" mang theo khoảng số lần mua của nút gốc (để các nhánh kiểm được khoảng đó) nhưng nhãn chỉ nói về nhóm "hoặc".
+            out.add(new Facet(anyOfLine(), new CustomerFilter(purchasesMin, purchasesMax, null, null, null, null, null, false, null, null, null, null, null,
+                    null, null, null, false, null, null, anyOf, null)));
+        }
+        for (CustomerFilter n : not) {
+            add(out, new CustomerFilter(null, null, null, null, null, null, null, false, null, null, null, null, null, null, null, null, false, null, null, null, List.of(n)));
+        }
         return out;
     }
 
@@ -259,6 +368,12 @@ public record CustomerFilter(
 
     /** Gộp hai bộ lọc (điều kiện của {@code b} được thêm vào {@code a}); dùng để cộng dồn từng điều kiện. Thứ tự lấy lấy của {@code a}. */
     public static CustomerFilter and(CustomerFilter a, CustomerFilter b) {
+        if (!a.anyOf.isEmpty() && !b.anyOf.isEmpty()) {
+            // Một nút chỉ có MỘT nhóm "hoặc"; gộp hai nhóm sẽ phải bỏ một bên và làm rộng tập khách. Không bao giờ nới: từ chối rõ ràng.
+            throw new IllegalArgumentException("Không gộp được hai bộ lọc cùng có nhóm \"hoặc\".");
+        }
+        List<CustomerFilter> nots = new ArrayList<>(a.not);
+        nots.addAll(b.not);
         return new CustomerFilter(
                 b.purchasesMin != null || b.purchasesMax != null ? b.purchasesMin : a.purchasesMin,
                 b.purchasesMin != null || b.purchasesMax != null ? b.purchasesMax : a.purchasesMax,
@@ -277,7 +392,10 @@ public record CustomerFilter(
                 b.codMin != null ? b.codMin : a.codMin,
                 b.codMax != null ? b.codMax : a.codMax,
                 a.skipOpenCases || b.skipOpenCases,
-                a.pickOrder);
+                a.pickOrder,
+                !b.includeAreas.isEmpty() ? b.includeAreas : a.includeAreas,
+                !b.anyOf.isEmpty() ? b.anyOf : a.anyOf,
+                nots);
     }
 
     // ---------- JSON ----------
@@ -305,7 +423,11 @@ public record CustomerFilter(
         List<String> out = new ArrayList<>();
         if (purchasesMin != null || purchasesMax != null) {
             out.add(maxPurchases() >= MAX_PURCHASES ? "Mua từ " + minPurchases() + " lần trở lên"
+                    : minPurchases() == maxPurchases() ? "Mua đúng " + minPurchases() + " lần"
                     : "Mua từ " + minPurchases() + " đến " + maxPurchases() + " lần");
+        }
+        if (!includeAreas.isEmpty()) {
+            out.add("Chỉ khu vực: " + String.join(", ", includeAreas.stream().map(CustomerFilter::areaLabel).toList()));
         }
         if (!excludeAreas.isEmpty()) {
             out.add("Trừ khu vực: " + String.join(", ", excludeAreas.stream().map(CustomerFilter::areaLabel).toList()));
@@ -339,7 +461,17 @@ public record CustomerFilter(
         if (skipOpenCases) {
             out.add("Bỏ khách đang có việc cần người thật");
         }
+        if (!anyOf.isEmpty()) {
+            out.add(anyOfLine());
+        }
+        for (CustomerFilter n : not) {
+            out.add("Trừ khách (" + String.join(" VÀ ", n.describe()) + ")");
+        }
         return out;
+    }
+
+    private String anyOfLine() {
+        return "Thuộc ít nhất một nhóm: " + String.join(" HOẶC ", anyOf.stream().map(g -> "(" + String.join("; ", g.describe()) + ")").toList());
     }
 
     /** Thứ tự lấy khách bằng chữ. */
