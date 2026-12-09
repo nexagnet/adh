@@ -71,3 +71,7 @@ Việc chỉ chủ dự án làm được: đổi tên và ảnh tài khoản Za
 ## 5. Đổi phạm vi
 
 Thêm việc ở mục 2 hoặc 3 thì sửa file này trước, ghi ngày và câu chốt của chủ dự án, rồi mới viết mã.
+
+## 6. Ghi chú bổ sung
+
+- **09/12/2026, Jev (TypeSafe AI) làm người đọc thứ hai cho tin đến** (D24, `docs/THIET-KE-JEV-TIN-DEN.md`): nằm trong "đọc và lưu tin, nhận ra khách từ chối, chuyển người thật". Chủ dự án đồng ý gửi chữ tin đã che sang Jev. Mặc định tắt, chỉ được làm chặt hơn, không đổi phạm vi.

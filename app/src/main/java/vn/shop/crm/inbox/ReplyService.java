@@ -110,7 +110,9 @@ public class ReplyService {
         GUI_LOI("Gửi tin trả lời không được"),
         /** Tin có thể đã tới khách (sập hoặc hết giờ giữa chừng): không gửi lại, người thật xem Zalo trước khi trả lời. */
         GUI_CHUA_RO("Chưa rõ tin trả lời đã tới khách chưa"),
-        KHACH_GUI_TEP("Khách gửi ảnh, nhãn dán hoặc thứ không phải chữ");
+        KHACH_GUI_TEP("Khách gửi ảnh, nhãn dán hoặc thứ không phải chữ"),
+        /** Jev (người đọc thứ hai) thấy tin nhắc nguy cơ mất an toàn: người thật xem trước, trợ lý không trả lời. */
+        NGUY_CO_AN_TOAN("Khách có thể đang nhắc nguy cơ mất an toàn (pin nóng, phồng, khét...)");
 
         private final String label;
 
@@ -306,6 +308,16 @@ public class ReplyService {
      * @param line dòng cố định mô tả loại tin
      */
     public Result handoffUnread(Subject s, String line, Instant at) {
+        return forceHandoff(s, Reason.KHACH_GUI_TEP, null, line, at);
+    }
+
+    /**
+     * Chuyển người thật mà không nhờ AI soạn câu (Jev làm chặt hơn, D24). Nháp hay câu đang chờ gửi cho tin trước được gộp vào cùng việc.
+     * Tôn trọng nấc TẮT như mọi đường khác.
+     *
+     * @param line văn bản khách ĐÃ CHE (hoặc dòng cố định mô tả loại tin)
+     */
+    public Result forceHandoff(Subject s, Reason reason, Double confidence, String line, Instant at) {
         if (mode() == Mode.OFF) {
             return Result.NONE;
         }
@@ -323,7 +335,7 @@ public class ReplyService {
             text = tail(join(o.inbound, line));
         }
         try {
-            return handoff(s, Reason.KHACH_GUI_TEP, null, null, text, at);
+            return handoff(s, reason, null, confidence, text, at);
         } catch (DataIntegrityViolationException e) {
             log.warn("Trùng việc trả lời cho một khách: bỏ qua");
             return Result.NONE;

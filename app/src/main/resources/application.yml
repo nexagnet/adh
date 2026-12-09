@@ -62,6 +62,21 @@ app:
     # Mô hình mạnh nhất riêng cho lượt đề xuất (deepseek-v4-pro theo api-docs.deepseek.com ngày 24/11/2026; đặt rỗng = dùng APP_AI_MODEL) và "suy nghĩ sâu" (mặc định bật; chỉ lượt này, không đụng nhận diện từ chối hay trả lời khách).
     advisor-model: ${APP_AI_ADVISOR_MODEL:deepseek-v4-pro}
     advisor-thinking: ${APP_AI_ADVISOR_THINKING:true}
+  jev:
+    # Jev (TypeSafe AI, mô hình quyết định có cấu trúc, KHÔNG viết chữ). MẶC ĐỊNH TẮT. Chỉ nhận văn bản đã che (PiiMasker), không bao giờ tên, số điện thoại,
+    # địa chỉ, mã vận đơn hay mã Zalo. Khóa chỉ qua biến môi trường, không vào repo, log hay PR. Dữ liệu ra máy chủ ở Mỹ; hãng không dùng prompt để huấn luyện
+    # nhưng không nêu thời hạn lưu (xem docs/THIET-KE-JEV-TIN-DEN.md).
+    enabled: ${APP_JEV_ENABLED:false}
+    api-key: ${APP_JEV_API_KEY:}
+    # Rỗng = jev-1.14.0 (khóa TypeSafe) hoặc typesafe/jev-1.14 (khóa OpenRouter sk-or-...). Phiên bản GHIM (không dùng jev-latest): xác suất khác nhau giữa các phiên bản, đổi bản phải chỉnh lại ngưỡng và chạy lại bộ câu thử.
+    model: ${APP_JEV_MODEL:}
+    base-url: ${APP_JEV_BASE_URL:}
+    daily-limit: ${APP_JEV_DAILY_LIMIT:3000}
+    timeout-seconds: ${APP_JEV_TIMEOUT_SECONDS:5}
+    # Người đọc thứ hai cho tin đến: OFF | SHADOW (chỉ ghi để so với DeepSeek) | TIGHTEN (chỉ được làm chặt hơn). Cần enabled.
+    inbox-mode: ${APP_JEV_INBOX_MODE:OFF}
+    stop-threshold: ${APP_JEV_STOP_THRESHOLD:0.9}
+    safety-threshold: ${APP_JEV_SAFETY_THRESHOLD:0.9}
   grouping:
     # Cho phép xếp khách vào nhóm của miền khác khi không còn nhóm nào hợp (mặc định không).
     allow-other-region: false
