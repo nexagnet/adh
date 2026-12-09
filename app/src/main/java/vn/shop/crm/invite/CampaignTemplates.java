@@ -6,6 +6,8 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.contact.ContactService;
 import vn.shop.crm.contact.CustomerFilter;
+import vn.shop.crm.geo.GeoArea;
+import vn.shop.crm.geo.Region;
 import vn.shop.crm.contact.ExchangeMarkers;
 import vn.shop.crm.contact.ProductGroup;
 
@@ -69,12 +71,21 @@ public class CampaignTemplates {
                 new Builtin("gia-tri-cao", "Khách giá trị cao",
                         "Tổng tiền đã thu từ 1.000.000 đồng (sửa số này ở ô \"Tổng tiền đã thu\"). Cần đã nhập file đối soát.",
                         CustomerFilter.builder().purchases(1, 3).cod(1_000_000L, null).build(), false, true),
+                new Builtin("trung-nam-tru-mua-it-hoan", "Miền Trung và Nam, trừ khách mua ít có đơn hoàn",
+                        "Mời khách Miền Trung và Miền Nam (mua bao nhiêu lần cũng được), TRỪ khách vừa mua ít (1 đến 2 lần) vừa có đơn hoàn. "
+                                + "\"Mua ít\" sửa ở nhóm \"Trừ khách\" bên dưới.",
+                        CustomerFilter.builder().purchases(1, CustomerFilter.MAX_PURCHASES)
+                                .includeAreas(List.of(GeoArea.region(Region.TRUNG).code(), GeoArea.region(Region.NAM).code()))
+                                .not(CustomerFilter.builder().purchases(1, 2).returned(yes).build()).build(), false, false),
+                new Builtin("mua-it-co-don-hoan", "Khách mua ít có đơn hoàn",
+                        "Chỉ khách mua 1 đến 2 lần mà có đơn hoàn hoặc đang hoàn: dùng cho một chiến dịch riêng, ghim vào một nhóm chung ở ô \"Nhóm cố định\".",
+                        CustomerFilter.builder().purchases(1, 2).returned(yes).build(), false, false),
                 new Builtin("chi-theo-khu-vuc", "Chỉ theo khu vực",
                         "Không lọc thêm gì: chỉ chọn khu vực ở bước 1, để ghép với lịch và hoãn khi mưa của chiến dịch.",
                         CustomerFilter.NONE, false, false));
     }
 
-    /** 8 mẫu dựng sẵn; mẫu cần dấu hiệu đơn đổi hay file đối soát mà chưa có thì ghi lý do ở {@code blocked}. */
+    /** 10 mẫu dựng sẵn; mẫu cần dấu hiệu đơn đổi hay file đối soát mà chưa có thì ghi lý do ở {@code blocked}. */
     public List<Template> builtIn() {
         boolean exchange = !markers.get().isEmpty();
         boolean settlement = jdbc.sql("SELECT EXISTS (SELECT 1 FROM settlement_line)").query(Boolean.class).single();
@@ -97,7 +108,7 @@ public class CampaignTemplates {
         jdbc.sql("SELECT id, name, filter::text AS filter FROM campaign_template ORDER BY id DESC")
                 .query((rs, i) -> new Object[]{rs.getLong("id"), rs.getString("name"), rs.getString("filter")}).list().forEach(r -> {
                     CustomerFilter f = CustomerFilter.fromJson((String) r[2]);
-                    String blocked = f.exchange() != CustomerFilter.Tri.ANY && markers.get().isEmpty()
+                    String blocked = f.usesExchange() && markers.get().isEmpty()
                             ? "Cần cài cách nhận biết đơn đổi trước (mục bên dưới)." : null;
                     out.add(new Template("saved-" + r[0], (String) r[1], String.join("; ", f.describe()), f, false, (Long) r[0], blocked, valuesJson(f)));
                 });
@@ -133,24 +144,34 @@ public class CampaignTemplates {
      */
     static String valuesJson(CustomerFilter f) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("purchasesMin", f.purchasesMin() == null ? "" : f.purchasesMin().toString());
-        m.put("purchasesMax", f.purchasesMax() == null ? "" : f.purchasesMax().toString());
-        m.put("exchange", f.exchange().name());
-        m.put("cancelled", f.cancelled().name());
-        m.put("returned", f.returned().name());
-        m.put("noOpenOrders", f.noOpenOrders());
-        m.put("maxShipments", f.maxShipments() == null ? "" : f.maxShipments().toString());
-        m.put("carriers", f.carriers());
-        m.put("minDays", f.minDays() == null ? "" : f.minDays().toString());
-        m.put("maxDays", f.maxDays() == null ? "" : f.maxDays().toString());
-        m.put("bought", f.bought().stream().map(Enum::name).toList());
-        m.put("boughtMode", f.boughtMode().name());
-        m.put("notBought", f.notBought().stream().map(Enum::name).toList());
-        m.put("codMin", f.codMin() == null ? "" : f.codMin().toString());
-        m.put("codMax", f.codMax() == null ? "" : f.codMax().toString());
-        m.put("excludeAreas", f.excludeAreas());
-        m.put("skipOpenCases", f.skipOpenCases());
+        put(m, "", f);
         m.put("pickOrder", f.pickOrder());
+        // Các nhóm "hoặc" / "không" của form: nhóm nào không dùng thì ghi rỗng để chọn mẫu mới xóa sạch nhóm của mẫu cũ.
+        for (int i = 0; i < CampaignFilterForm.BLOCKS; i++) {
+            put(m, CampaignFilterForm.ANY_PREFIXES.get(i), i < f.anyOf().size() ? f.anyOf().get(i) : CustomerFilter.NONE);
+            put(m, CampaignFilterForm.NOT_PREFIXES.get(i), i < f.not().size() ? f.not().get(i) : CustomerFilter.NONE);
+        }
         return JSON.writeValueAsString(m);
+    }
+
+    private static void put(Map<String, Object> m, String k, CustomerFilter f) {
+        m.put(k + "purchasesMin", f.purchasesMin() == null ? "" : f.purchasesMin().toString());
+        m.put(k + "purchasesMax", f.purchasesMax() == null ? "" : f.purchasesMax().toString());
+        m.put(k + "exchange", f.exchange().name());
+        m.put(k + "cancelled", f.cancelled().name());
+        m.put(k + "returned", f.returned().name());
+        m.put(k + "noOpenOrders", f.noOpenOrders());
+        m.put(k + "maxShipments", f.maxShipments() == null ? "" : f.maxShipments().toString());
+        m.put(k + "carriers", f.carriers());
+        m.put(k + "minDays", f.minDays() == null ? "" : f.minDays().toString());
+        m.put(k + "maxDays", f.maxDays() == null ? "" : f.maxDays().toString());
+        m.put(k + "bought", f.bought().stream().map(Enum::name).toList());
+        m.put(k + "boughtMode", f.boughtMode().name());
+        m.put(k + "notBought", f.notBought().stream().map(Enum::name).toList());
+        m.put(k + "codMin", f.codMin() == null ? "" : f.codMin().toString());
+        m.put(k + "codMax", f.codMax() == null ? "" : f.codMax().toString());
+        m.put(k + "includeAreas", f.includeAreas());
+        m.put(k + "excludeAreas", f.excludeAreas());
+        m.put(k + "skipOpenCases", f.skipOpenCases());
     }
 }

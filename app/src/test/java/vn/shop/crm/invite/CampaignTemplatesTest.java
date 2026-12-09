@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Mẫu chiến dịch (PR 5): 8 mẫu dựng sẵn hợp lệ, mẫu tự lưu chỉ chứa bộ lọc, chọn mẫu chỉ điền form, không tạo gì. */
+/** Mẫu chiến dịch (PR 5): 10 mẫu dựng sẵn hợp lệ, mẫu tự lưu chỉ chứa bộ lọc, chọn mẫu chỉ điền form, không tạo gì. */
 class CampaignTemplatesTest extends AbstractPostgresTest {
 
     @Autowired CampaignTemplates templates;
@@ -36,7 +36,7 @@ class CampaignTemplatesTest extends AbstractPostgresTest {
     @Test
     void tamMauDungSanDeuHopLeVaCoDuNoiDung() {
         var list = templates.builtIn();
-        assertThat(list).hasSize(8);
+        assertThat(list).hasSize(10);
         assertThat(list).allSatisfy(t -> {
             assertThat(t.name()).isNotBlank();
             assertThat(t.description()).isNotBlank();

@@ -142,7 +142,7 @@ public class ReplyContext {
     private record Ship(String goods, CanonicalStatus status, Timestamp createdOn) {
     }
 
-    private record Inv(String status, OffsetDateTime sentAt, OffsetDateTime friendedAt, OffsetDateTime joinedAt, Long groupId) {
+    private record Inv(String status, OffsetDateTime sentAt, OffsetDateTime friendedAt, OffsetDateTime joinedAt, Long groupId, Long pinnedGroupId) {
     }
 
     /** Hồ sơ của ĐÚNG khách này theo các trường đang bật. */
@@ -196,7 +196,9 @@ public class ReplyContext {
             long account = ZaloAccountContext.current();
             String grp = inv.map(Inv::groupId).flatMap(id -> groups.findOfAccount(id, account))
                     .map(g -> "đã vào nhóm \"" + clean(g.name(), 80) + "\" (" + g.scopeLabel() + ")")
-                    .orElseGet(() -> groups.pickGroupOfAccount(province, account)
+                    .orElseGet(() -> (inv.map(Inv::pinnedGroupId).isPresent()
+                                    ? groups.findOfAccount(inv.get().pinnedGroupId(), account).filter(g -> g.hasLink() && g.status() == vn.shop.crm.invite.GroupStatus.OPEN)
+                                    : groups.pickGroupOfAccount(province, account))
                             .map(g -> "chưa xác nhận vào nhóm; nhóm gợi ý: \"" + clean(g.name(), 80) + "\"")
                             .orElse("chưa có nhóm phù hợp"));
             add(lines, used, Field.NHOM, "Nhóm Zalo: " + grp);
@@ -264,12 +266,13 @@ public class ReplyContext {
 
     private Optional<Inv> invitation(long customerId) {
         return jdbc.sql("""
-                        SELECT status, sent_at, friended_at, joined_at, group_id FROM invitation
+                        SELECT status, sent_at, friended_at, joined_at, group_id,
+                               (SELECT k.pinned_group_id FROM invitation_campaign k WHERE k.id = invitation.campaign_id) AS pinned_group_id FROM invitation
                         WHERE customer_id = :c AND account_id = :acct ORDER BY id DESC LIMIT 1""")
                 .param("c", customerId).param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Inv(rs.getString("status"), rs.getObject("sent_at", OffsetDateTime.class),
                         rs.getObject("friended_at", OffsetDateTime.class), rs.getObject("joined_at", OffsetDateTime.class),
-                        (Long) rs.getObject("group_id")))
+                        (Long) rs.getObject("group_id"), (Long) rs.getObject("pinned_group_id")))
                 .optional();
     }
 

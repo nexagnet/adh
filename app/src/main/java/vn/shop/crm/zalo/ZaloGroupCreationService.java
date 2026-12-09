@@ -293,7 +293,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                           AND i.group_link_sent_at IS NULL
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
-                          AND i.account_id = :acct
+                          AND i.account_id = :acct AND k.pinned_group_id IS NULL
                         """ + ZaloInboundGate.clearSql("i.customer_id") + " ORDER BY i.friended_at NULLS LAST, i.id")
                 .param("acct", ZaloAccountContext.current())
                 .query((rs, n) -> new Object[]{rs.getLong("id"), rs.getLong("customer_id"), rs.getString("province"),
@@ -610,7 +610,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
                         SELECT i.id, i.customer_id, i.zalo_uid FROM zalo_group_proposal_member m
                         JOIN invitation i ON i.id = m.invitation_id
                         JOIN invitation_campaign k ON k.id = i.campaign_id
-                        WHERE m.proposal_id = :p AND i.account_id = :acct AND i.status = 'FRIENDED' AND i.zalo_uid IS NOT NULL AND i.group_id IS NULL
+                        WHERE m.proposal_id = :p AND i.account_id = :acct AND k.pinned_group_id IS NULL AND i.status = 'FRIENDED' AND i.zalo_uid IS NOT NULL AND i.group_id IS NULL
                           AND (i.reserved_group_id IS NULL OR i.reserved_until <= now())
                           AND NOT EXISTS (SELECT 1 FROM zalo_group_add_attempt a WHERE a.invitation_id = i.id AND a.state IN ('DISPATCHED', 'REVIEW'))
                           AND (i.zalo_add_state IS NULL OR i.zalo_add_state IN ('WAITING_APPROVAL', 'QUEUED'))
