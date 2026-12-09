@@ -62,6 +62,14 @@ app:
     # Mô hình mạnh nhất riêng cho lượt đề xuất (deepseek-v4-pro theo api-docs.deepseek.com ngày 24/11/2026; đặt rỗng = dùng APP_AI_MODEL) và "suy nghĩ sâu" (mặc định bật; chỉ lượt này, không đụng nhận diện từ chối hay trả lời khách).
     advisor-model: ${APP_AI_ADVISOR_MODEL:deepseek-v4-pro}
     advisor-thinking: ${APP_AI_ADVISOR_THINKING:true}
+  jev:
+    # Mô hình quyết định Jev (TypeSafe AI): chọn một phương án hoặc trả xác suất, không viết chữ. MẶC ĐỊNH TẮT. Chỉ nhận chữ đã che;
+    # khóa chỉ qua biến môi trường. Phải ghim phiên bản (ví dụ jev-1.14.0), không dùng jev-latest. Dịch vụ ở Mỹ, không nêu thời hạn lưu dữ liệu.
+    enabled: ${APP_JEV_ENABLED:false}
+    api-key: ${APP_JEV_API_KEY:}
+    model: ${APP_JEV_MODEL:}
+    base-url: ${APP_JEV_BASE_URL:https://api.typesafe.ai}
+    daily-limit: ${APP_JEV_DAILY_LIMIT:500}
   grouping:
     # Cho phép xếp khách vào nhóm của miền khác khi không còn nhóm nào hợp (mặc định không).
     allow-other-region: false
