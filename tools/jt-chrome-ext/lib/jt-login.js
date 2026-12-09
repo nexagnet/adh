@@ -79,6 +79,13 @@ export function jtFillOtp(code) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
+  // Hộp OTP của J&T (xem trên trang thật 09/12/2026): 6 ô vuông chỉ là hình vẽ, chữ số gõ vào MỘT ô ẩn
+  // "hidden-input"; đủ số thì J&T tự gửi, không có nút xác nhận.
+  const hidden = document.querySelector('input.hidden-input');
+  if (hidden) {
+    set(hidden, code);
+    return { ok: true, clicked: false };
+  }
   const otpHint = /otp|mã xác (thực|minh|nhận)|one-time/i;
   // Nếu có hộp thoại OTP thì chỉ làm việc BÊN TRONG hộp, không đụng ô và nút đăng nhập phía sau.
   const title = /nhập mã xác (thực|minh|nhận)|mã xác (thực|minh|nhận) đã được gửi|hiệu lực otp/i;
