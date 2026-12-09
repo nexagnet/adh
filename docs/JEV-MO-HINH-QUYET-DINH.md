@@ -18,6 +18,8 @@ Mặc định TẮT. Biến môi trường ở `.env` máy chủ, rồi tạo l�
 - `APP_JEV_MODEL` PHẢI là bản ghim: `jev-1.14.0` (TypeSafe) hoặc `typesafe/jev-1.14` (OpenRouter); để trống thì dùng đúng hai giá trị này theo loại khóa. `jev-latest` làm app không khởi động (xác suất mỗi phiên bản khác nhau, đổi bản là phải chỉnh lại ngưỡng)
 - `APP_JEV_DAILY_LIMIT` (mặc định 500, tối đa 5000)
 
+Biến môi trường chưa được truyền vào container: cần thêm `APP_JEV_ENABLED`, `APP_JEV_API_KEY`, `APP_JEV_MODEL`, `APP_JEV_DAILY_LIMIT` (và `APP_JEV_URL` nếu cần) vào `infra/docker-compose.shared.yml` (PR riêng vì đụng infra, người gộp tay).
+
 ## Luật khi dùng
 - Chỉ gửi chữ không có dữ liệu cá nhân: không số điện thoại, địa chỉ, tên khách, mã Zalo. Hiện chỉ có: chữ trạng thái của hãng vận chuyển, tiêu đề cột file, mã đơn/tên hàng đã che.
 - Jev chỉ GỢI Ý; người bấm xác nhận. Không bao giờ dùng Jev để mở rộng việc gửi tin, nới cầu dao hay né phát hiện của Zalo.
