@@ -24,9 +24,11 @@ export function jtDetect() {
   };
   const captchaEl = [...document.querySelectorAll('iframe[src*="captcha" i], #tCaptchaDyContent, [class*="captcha" i], [id*="captcha" i]')].some(onScreen);
   const captchaText = /kéo (thanh )?trượt|trượt để|xác minh bạn không phải|không phải (là )?robot/i.test(text);
+  // J&T hỏi OTP bằng hộp thoại đè lên trang đăng nhập (ô mật khẩu vẫn còn phía sau), nên nhận theo chữ của hộp.
+  const otpDialog = /nhập mã xác (thực|minh|nhận)|mã xác (thực|minh|nhận) đã được gửi|hiệu lực otp/i.test(text);
   let state = 'loading';
   if (hasOrders) state = 'orders';
-  else if (otpInput || digitBoxes.length >= 4 || (!password && inputs.length >= 1 && otpHint.test(text))) state = 'otp';
+  else if (otpDialog || otpInput || digitBoxes.length >= 4 || (!password && inputs.length >= 1 && otpHint.test(text))) state = 'otp';
   else if (password) state = 'login';
   else if (captchaEl || captchaText) state = 'captcha';
   return {
@@ -77,9 +79,19 @@ export function jtFillOtp(code) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const inputs = [...document.querySelectorAll('input')].filter(visible);
   const otpHint = /otp|mã xác (thực|minh|nhận)|one-time/i;
-  const boxes = inputs.filter((i) => i.maxLength === 1);
+  // Nếu có hộp thoại OTP thì chỉ làm việc BÊN TRONG hộp, không đụng ô và nút đăng nhập phía sau.
+  const title = /nhập mã xác (thực|minh|nhận)|mã xác (thực|minh|nhận) đã được gửi|hiệu lực otp/i;
+  const says = (el) => title.test(el.innerText || '');
+  let scope = [...document.querySelectorAll('body *')].find((el) => visible(el) && says(el) && ![...el.children].some(says));
+  const inDialog = !!scope;
+  while (scope && !scope.querySelector('input:not([type="hidden"])')) scope = scope.parentElement;
+  if (inDialog && (!scope || scope.querySelector('input[type="password"]'))) return { ok: false, reason: 'Không thấy ô nhập OTP trong hộp mã xác thực của J&T.' };
+  const root = scope || document;
+  // Trong hộp thoại, ô OTP có thể bị làm trong suốt hoặc ẩn sau ô vẽ, nên không lọc theo hiển thị.
+  const inputs = [...root.querySelectorAll('input:not([type="hidden"])')].filter((i) => inDialog || visible(i));
+  const single = inputs.filter((i) => i.maxLength === 1);
+  const boxes = inDialog && inputs.length >= code.length ? inputs : single;
   if (boxes.length >= code.length) {
     code.split('').forEach((d, i) => set(boxes[i], d));
   } else {
@@ -87,7 +99,7 @@ export function jtFillOtp(code) {
     if (!one) return { ok: false, reason: 'Không thấy ô nhập OTP.' };
     set(one, code);
   }
-  const btn = [...document.querySelectorAll('button')].filter(visible).find((b) => /Xác nhận|Xác thực|Đăng nhập|Tiếp tục|Gửi/i.test(b.innerText));
+  const btn = [...root.querySelectorAll('button')].filter(visible).find((b) => /Xác nhận|Xác thực|Đăng nhập|Tiếp tục|Gửi/i.test(b.innerText));
   if (btn) btn.click();
   return { ok: true, clicked: !!btn };
 }
