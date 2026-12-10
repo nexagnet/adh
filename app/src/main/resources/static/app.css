@@ -1059,10 +1059,11 @@ dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
 table.grid tbody tr { transition: background-color .12s; }
 table.grid tbody tr:hover > td { background: var(--head); }
 table.grid td[data-col=phone] > a { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-table.grid td[data-col=address] > span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.grid td[data-col=address] > span { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.grid td[data-col=segment] > span, table.grid td[data-col=invite] > .badge:not(.warn) { display: inline-block; padding: 2px 9px; border-radius: 10px;
     background: var(--neutral-bg); color: var(--text); font-size: 13px; font-weight: 650; line-height: 1.45; }
-table.grid td[data-col=name] > strong { white-space: nowrap; }
+table.grid td[data-col=name] > strong, table.grid td[data-col=area] > span { white-space: nowrap; }
+@media screen and (min-width: 701px) { table.grid td[data-col=segment] > span { max-width: 11.5em; } }
 main > form#colfilters { display: none; }
 main > .table-tools { margin-top: 0; }
 table.grid td[data-col=segment] > span { background: var(--info-bg); color: var(--primary-dark); }
