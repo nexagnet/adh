@@ -161,7 +161,9 @@ public class CustomerService {
                                               needs_review, review_reasons, calculated_at, province, geo_version,
                                               calc_version)
                         VALUES (:phone, :name, :address, :lastOrder, :segment, :count, :review, :reasons, now(),
-                                :province, :geoVersion, :calcVersion)
+                                COALESCE(CAST(:province AS TEXT), (SELECT g.province FROM province_guess g JOIN customer cu ON cu.id = g.customer_id
+                                                                     WHERE cu.phone = :phone AND g.state = 'ACCEPTED' AND g.tail_hash = :tailHash)),
+                                :geoVersion, :calcVersion)
                         ON CONFLICT (phone) DO UPDATE SET
                             name = EXCLUDED.name, address = EXCLUDED.address,
                             last_order_on = EXCLUDED.last_order_on, segment = EXCLUDED.segment,
@@ -180,6 +182,7 @@ public class CustomerService {
                 .param("reasons", reasons)
                 .param("province", vn.shop.crm.geo.VnGeo.detect(address).map(vn.shop.crm.geo.Province::code).orElse(null),
                         Types.VARCHAR)
+                .param("tailHash", vn.shop.crm.geo.ProvinceTail.hash(address), Types.VARCHAR)
                 .param("geoVersion", vn.shop.crm.geo.VnGeo.VERSION)
                 .param("calcVersion", CALC_VERSION)
                 .update();
@@ -488,9 +491,15 @@ public class CustomerService {
                 .param("v", vn.shop.crm.geo.VnGeo.VERSION).query((rs, i) -> new Row(rs.getLong("id"), rs.getString("address")))
                 .list();
         for (Row r : rows) {
-            jdbc.sql("UPDATE customer SET province = :p, geo_version = :v WHERE id = :id")
+            // Quy tắc không đoán được thì giữ tỉnh mà người đã xác nhận từ gợi ý của AI (nếu địa chỉ chưa đổi), kẻo tính lại làm mất.
+            jdbc.sql("""
+                            UPDATE customer SET geo_version = :v,
+                                province = COALESCE(CAST(:p AS TEXT), (SELECT g.province FROM province_guess g
+                                                                       WHERE g.customer_id = customer.id AND g.state = 'ACCEPTED' AND g.tail_hash = :tailHash))
+                            WHERE id = :id""")
                     .param("p", vn.shop.crm.geo.VnGeo.detect(r.address()).map(vn.shop.crm.geo.Province::code).orElse(null),
                             Types.VARCHAR)
+                    .param("tailHash", vn.shop.crm.geo.ProvinceTail.hash(r.address()), Types.VARCHAR)
                     .param("v", vn.shop.crm.geo.VnGeo.VERSION).param("id", r.id()).update();
         }
         return rows.size();

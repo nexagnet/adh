@@ -81,7 +81,7 @@ public enum FieldKey {
         return result;
     }
 
-    private static boolean isSenderColumn(FieldKey field, String header) {
+    static boolean isSenderColumn(FieldKey field, String header) {
         if (field != RECEIVER_PHONE && field != RECEIVER_NAME && field != RECEIVER_ADDRESS && field != ADMIN_AREA) {
             return false;
         }

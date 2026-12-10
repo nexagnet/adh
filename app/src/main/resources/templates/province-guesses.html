@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Đoán tỉnh bằng AI')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Đoán tỉnh bằng AI</h1>
+            <p class="hint">Có <strong th:text="${unknownCount}">0</strong> khách chưa rõ khu vực nên chưa được xếp vào nhóm Zalo theo khu vực. Hệ thống đã thử đoán bằng quy tắc;
+                các địa chỉ còn lại có thể nhờ trợ lý AI đoán. Kết quả của AI chỉ là gợi ý: bạn xem rồi tick xác nhận thì tỉnh mới được dùng.</p>
+        </div>
+    </header>
+
+    <p class="badge ok" th:if="${asked != null}" th:text="'Đã hỏi ' + ${asked} + ' khách, AI đủ chắc cho ' + ${guessed} + ' khách.'">Đã hỏi</p>
+    <p class="badge ok" th:if="${accepted != null}" th:text="'Đã ghi tỉnh cho ' + ${accepted} + ' khách.'">Đã ghi</p>
+    <p class="badge ok" th:if="${rejected != null}" th:text="'Đã bỏ ' + ${rejected} + ' gợi ý.'">Đã bỏ</p>
+
+    <section data-sub="Nhờ AI đoán">
+        <h2>Nhờ AI đoán</h2>
+        <p class="muted" th:unless="${aiAvailable}">Trợ lý Jev đang tắt nên chưa có gợi ý tự động.</p>
+        <form th:if="${aiAvailable}" class="inline" th:action="@{/province-guesses/run}" method="post">
+            <button type="submit" class="btn secondary sm" th:disabled="${unknownCount == 0}">Nhờ trợ lý AI đoán tỉnh</button>
+            <span class="hint">Mỗi lần hỏi tối đa <span th:text="${maxPerRun}">100</span> khách. Chỉ gửi phần cuối địa chỉ (xã, huyện, tỉnh); số nhà, tên đường, chữ số, tên và số điện thoại bị bỏ trước khi gửi.
+                Chỉ gợi ý khi AI rất chắc; không chắc thì giữ "chưa rõ".</span>
+        </form>
+    </section>
+
+    <section data-sub="Chờ bạn xem">
+        <h2>Chờ bạn xem</h2>
+        <p class="muted" th:if="${pending.isEmpty()}">Chưa có gợi ý nào đang chờ.</p>
+        <form th:unless="${pending.isEmpty()}" method="post">
+            <div class="table-wrap">
+                <table>
+                    <tr><th>Chọn</th><th>Phần cuối địa chỉ AI đã đọc</th><th>AI đoán là tỉnh</th><th>Độ chắc</th></tr>
+                    <tr th:each="g : ${pending}">
+                        <td><input type="checkbox" name="pick" th:value="${g.customerId()}" th:aria-label="'Chọn khách ' + ${g.customerId()}"
+                                   th:checked="${g.probability() >= 0.95}"></td>
+                        <td th:text="${g.tail()}">xã Tân Lập, huyện Đan Phượng</td>
+                        <td><span class="badge">AI đoán</span> <span th:text="${g.provinceName()}">Hà Nội</span></td>
+                        <td th:text="${#numbers.formatInteger(g.probability() * 100, 1)} + '%'">95%</td>
+                    </tr>
+                </table>
+            </div>
+            <p class="hint">Hãy đối chiếu với địa chỉ thật của khách trước khi xác nhận. Tỉnh đã xác nhận được giữ lại cả khi hệ thống tính lại khu vực.</p>
+            <button type="submit" class="btn sm" th:formaction="@{/province-guesses/accept}">Xác nhận các dòng đã chọn</button>
+            <button type="submit" class="btn secondary sm" th:formaction="@{/province-guesses/reject}">Bỏ các dòng đã chọn</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

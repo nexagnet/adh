@@ -68,6 +68,7 @@ public class ImportController {
         model.addAttribute("view", view);
         model.addAttribute("fields", FieldKey.values());
         model.addAttribute("selected", view.suggested());
+        model.addAttribute("aiGuessed", view.aiGuessed());
         model.addAttribute("headerRow", view.headerRow());
         return "imports-mapping";
     }

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Nhận biết đơn đổi')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Cách nhận biết đơn đổi</h1>
+            <p class="hint">File đơn của hãng không có trạng thái "đổi hàng" riêng, nên bộ lọc "đơn đổi" cần vài từ khóa nằm trong mã đơn, tên hàng hoặc trạng thái của hãng.
+                Trợ lý AI có thể gợi ý các từ này từ dữ liệu đơn đã nhập; bạn xem số đơn khớp rồi tick và lưu.</p>
+        </div>
+    </header>
+
+    <p class="badge ok" th:if="${saved}">Đã lưu cách nhận biết đơn đổi.</p>
+
+    <section data-sub="Đang dùng">
+        <h2>Đang dùng</h2>
+        <p class="muted" th:if="${current.isEmpty()}">Chưa cài từ khóa nào, nên bộ lọc "đơn đổi" chưa dùng được.</p>
+        <ul th:unless="${current.isEmpty()}">
+            <li th:if="${!current.orderRef().isEmpty()}">Mã đơn của shop chứa: <strong th:text="${#strings.listJoin(current.orderRef(), ', ')}">doi</strong></li>
+            <li th:if="${!current.goods().isEmpty()}">Tên hàng chứa: <strong th:text="${#strings.listJoin(current.goods(), ', ')}">đổi</strong></li>
+            <li th:if="${!current.status().isEmpty()}">Trạng thái của hãng chứa: <strong th:text="${#strings.listJoin(current.status(), ', ')}">gửi lại</strong></li>
+        </ul>
+        <p class="hint">Muốn sửa hoặc bớt từ khóa thì chỉnh ở mục "Cách nhận biết đơn đổi" của form tạo chiến dịch.</p>
+    </section>
+
+    <section data-sub="Nhờ AI gợi ý">
+        <h2>Nhờ AI gợi ý</h2>
+        <p class="muted" th:unless="${aiAvailable}">Trợ lý Jev đang tắt nên chưa có gợi ý tự động.</p>
+        <form th:if="${aiAvailable}" class="inline" th:action="@{/exchange-markers/suggest}" method="post">
+            <button type="submit" class="btn secondary sm">Nhờ trợ lý AI tìm dấu hiệu đơn đổi</button>
+            <span class="hint">Chỉ gửi từng từ đơn lẻ trong mã đơn, tên hàng và trạng thái (không có tên, số điện thoại hay địa chỉ khách). Chỉ gợi ý từ AI rất chắc.</span>
+        </form>
+        <p class="hint" th:if="${asked and candidates.isEmpty()}">Trợ lý AI không tìm thấy từ nào đủ chắc (hoặc đang hết lượt, hoặc dữ liệu còn ít). Hãy nhập từ khóa tay ở form tạo chiến dịch.</p>
+        <form th:if="${asked and !candidates.isEmpty()}" th:action="@{/exchange-markers/apply}" method="post">
+            <div class="table-wrap">
+                <table>
+                    <tr><th>Lưu?</th><th>Từ khóa</th><th>Nằm trong</th><th>AI đoán</th><th>Số đơn khớp</th><th>Số khách khớp</th></tr>
+                    <tr th:each="c : ${candidates}">
+                        <td><input type="checkbox" name="pick" th:value="${c.source().name() + ':' + c.word()}"
+                                   th:aria-label="'Lưu từ khóa ' + ${c.word()}" th:checked="${c.probability() >= 0.95}"></td>
+                        <td th:text="${c.word()}">đổi</td>
+                        <td th:text="${c.source().label()}">Tên hàng</td>
+                        <td><span class="badge" th:text="'AI đoán, chắc ' + ${#numbers.formatInteger(c.probability() * 100, 1)} + '%'">AI đoán</span></td>
+                        <td th:text="${c.shipments()}">12</td>
+                        <td th:text="${c.customers()}">10</td>
+                    </tr>
+                </table>
+            </div>
+            <p class="hint">Hãy kiểm tra số đơn khớp có hợp lý không trước khi lưu. Từ được tick sẽ được thêm vào các từ đang dùng.</p>
+            <button type="submit" class="btn sm">Lưu các từ đã tick</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

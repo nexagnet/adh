@@ -8,17 +8,22 @@
         <div class="titles">
             <h1>Trạng thái đơn của hãng vận chuyển</h1>
             <p class="hint">Chọn nghĩa đúng cho từng trạng thái. Trạng thái chưa rõ nghĩa không bao giờ được tính là mua thành công.
-                Sau khi lưu, hệ thống tự tính lại phân loại khách.</p>
+                Sau khi lưu, hệ thống tự tính lại phân loại khách. Cần lọc "đơn đổi"? Xem <a th:href="@{/exchange-markers}">cách nhận biết đơn đổi</a>.</p>
         </div>
     </header>
 
     <section data-sub="Cần chọn nghĩa">
         <h2>Cần chọn nghĩa (<span th:text="${unmapped.size()}">0</span>)</h2>
         <p class="muted" th:if="${unmapped.isEmpty()}">Không có trạng thái nào cần gán.</p>
+        <form th:if="${aiAvailable and !unmapped.isEmpty()}" class="inline" th:action="@{/status-mappings/suggest}" method="post">
+            <button type="submit" class="btn secondary sm">Nhờ trợ lý AI gợi ý nghĩa</button>
+            <span class="hint">Chỉ gửi chữ trạng thái của hãng (không có thông tin khách). AI chỉ điền sẵn lựa chọn; phải kiểm tra rồi bấm "Lưu" mới có hiệu lực.</span>
+        </form>
+        <p class="hint" th:if="${suggestAsked and suggestions.isEmpty() and !unmapped.isEmpty()}">Trợ lý AI chưa gợi ý được trạng thái nào (không đủ chắc, hết lượt hôm nay hoặc đang tắt). Hãy chọn nghĩa bằng tay như trước.</p>
         <div class="table-wrap" th:if="${!unmapped.isEmpty()}">
             <table data-filter>
                 <tr><th>Hãng</th><th>Trạng thái gốc</th><th>Số đơn</th><th>Nghĩa của nó là gì?</th></tr>
-                <tr th:each="u : ${unmapped}">
+                <tr th:each="u : ${unmapped}" th:with="sug=${suggestions[u.carrier.name() + '|' + u.statusKey]}">
                     <td th:text="${u.carrier.label()}">J&amp;T Express</td>
                     <td th:text="${u.sampleText}">Đã ký nhận</td>
                     <td th:text="${u.shipments}">1</td>
@@ -27,11 +32,14 @@
                             <input type="hidden" name="carrier" th:value="${u.carrier.name()}">
                             <input type="hidden" name="sample" th:value="${u.sampleText}">
                             <select name="status" required aria-label="Nghĩa của trạng thái">
-                                <option value="" disabled selected>Chọn nghĩa...</option>
+                                <option value="" disabled th:selected="${sug == null}">Chọn nghĩa...</option>
                                 <option th:each="o : ${options}" th:if="${o.name() != 'UNKNOWN'}"
-                                        th:value="${o.name()}" th:text="${o.label()}">Giao thành công</option>
+                                        th:value="${o.name()}" th:text="${o.label()}"
+                                        th:selected="${sug != null and sug.status() == o}">Giao thành công</option>
                             </select>
                             <button type="submit" class="btn sm">Lưu</button>
+                            <span class="badge" th:if="${sug != null}"
+                                  th:text="'AI gợi ý, chắc ' + ${#numbers.formatInteger(sug.probability() * 100, 1)} + '%: hãy kiểm tra rồi bấm Lưu'">AI gợi ý</span>
                         </form>
                     </td>
                 </tr>
