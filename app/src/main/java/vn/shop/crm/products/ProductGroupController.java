@@ -37,6 +37,7 @@ public class ProductGroupController {
         model.addAttribute("options", ProductGroupService.ASSIGNABLE);
         model.addAttribute("aiEnabled", groups.aiEnabled());
         model.addAttribute("providers", groups.providers());
+        model.addAttribute("aiMisses", groups.aiMisses());
         model.addAttribute("goodsPreview", groups.goodsPreview());
         var runs = groups.goodsRuns();
         model.addAttribute("runs", runs);
@@ -101,6 +102,14 @@ public class ProductGroupController {
             msg = "Đã hỏi AI " + run.asked() + " sản phẩm, có " + run.suggested() + " đề xuất chờ bạn duyệt.";
         }
         redirect.addFlashAttribute("done", msg);
+        return "redirect:/product-groups";
+    }
+
+    @PostMapping("/reset-ai-misses")
+    public String resetAiMisses(RedirectAttributes redirect) {
+        int n = groups.resetAiMisses();
+        redirect.addFlashAttribute("done", n == 0 ? "Không có sản phẩm nào cần hỏi lại."
+                : "Đã cho phép hỏi lại " + n + " sản phẩm. Bấm «Nhờ AI đề xuất» để hỏi.");
         return "redirect:/product-groups";
     }
 

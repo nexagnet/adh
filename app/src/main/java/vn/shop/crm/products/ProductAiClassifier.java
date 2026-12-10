@@ -1,5 +1,7 @@
 package vn.shop.crm.products;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +36,7 @@ public class ProductAiClassifier {
 
     public static final int BATCH = 25;
     static final int MAX_CHARS = 200;
+    private static final Logger log = LoggerFactory.getLogger(ProductAiClassifier.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public static final String SYSTEM = """
@@ -92,49 +95,175 @@ public class ProductAiClassifier {
         return t.length() <= MAX_CHARS ? t : t.substring(0, MAX_CHARS);
     }
 
+    /**
+     * Đọc câu trả lời của AI. Chịu được các kiểu AI hay trả: có rào markdown hoặc chữ thừa quanh JSON, mảng ở gốc thay vì
+     * {"items":[...]}, id là chuỗi số, nhãn viết thường hoặc có dấu cách, độ chắc dạng chuỗi số. Vẫn bỏ mục sai nghĩa (nhãn lạ,
+     * id ngoài lô, độ chắc ngoài 0..1). Không ra mục nào thì ghi log 300 ký tự đầu của câu trả lời (chỉ có tên sản phẩm và nhãn,
+     * không có dữ liệu cá nhân) để biết AI trả khuôn gì.
+     */
     static List<Suggestion> parse(String raw, List<Item> asked) {
+        List<Suggestion> out = parseItems(raw, asked);
+        if (out.isEmpty() && !asked.isEmpty()) {
+            log.warn("AI đề xuất nhóm hàng: không đọc được mục nào từ câu trả lời (hỏi {} mục). 300 ký tự đầu: {}", asked.size(),
+                    head(raw));
+        }
+        return out;
+    }
+
+    /** Chỉ cho log: gộp khoảng trắng, cắt 300 ký tự đầu. */
+    static String head(String raw) {
+        if (raw == null) {
+            return "(null)";
+        }
+        String t = raw.replaceAll("\\s+", " ").strip();
+        return t.length() <= 300 ? t : t.substring(0, 300);
+    }
+
+    private static List<Suggestion> parseItems(String raw, List<Item> asked) {
         List<Suggestion> out = new ArrayList<>();
-        try {
-            JsonNode root = JSON.readTree(raw);
-            JsonNode arr = root == null ? null : root.get("items");
-            if (arr == null || !arr.isArray()) {
-                return out;
+        JsonNode arr = itemsNode(raw);
+        if (arr == null) {
+            return out;
+        }
+        Set<Long> ids = new java.util.HashSet<>();
+        asked.forEach(a -> ids.add(a.id()));
+        Set<Long> done = new java.util.HashSet<>();
+        for (JsonNode n : arr) {
+            if (n == null || !n.isObject()) {
+                continue;
             }
-            Set<Long> ids = new java.util.HashSet<>();
-            asked.forEach(a -> ids.add(a.id()));
-            Set<Long> done = new java.util.HashSet<>();
-            for (JsonNode n : arr) {
-                if (!n.isObject() || !n.has("id") || !n.get("id").isIntegralNumber() || !n.has("groups")
-                        || !n.get("groups").isArray() || !n.has("confidence") || !n.get("confidence").isNumber()) {
-                    continue;
-                }
-                long id = n.get("id").asLong();
-                double c = n.get("confidence").asDouble();
-                if (!ids.contains(id) || !done.add(id) || Double.isNaN(c) || c < 0 || c > 1) {
-                    continue;
-                }
-                EnumSet<ProductGroup> groups = EnumSet.noneOf(ProductGroup.class);
-                boolean ok = true;
-                for (JsonNode g : n.get("groups")) {
-                    try {
-                        ProductGroup pg = ProductGroup.valueOf(g.asString());
-                        if (!ALLOWED.contains(pg)) {
-                            ok = false;
-                            break;
-                        }
-                        groups.add(pg);
-                    } catch (RuntimeException e) {
+            Long id = asId(n.get("id"));
+            Double c = asConfidence(n.get("confidence"));
+            JsonNode gs = n.get("groups");
+            if (id == null || c == null || gs == null || !(gs.isArray() || gs.isString())) {
+                continue;
+            }
+            if (!ids.contains(id) || !done.add(id) || c < 0 || c > 1) {
+                continue;
+            }
+            EnumSet<ProductGroup> groups = EnumSet.noneOf(ProductGroup.class);
+            boolean ok = true;
+            if (gs.isString()) {
+                ok = addGroup(groups, gs.asString());
+            } else {
+                for (JsonNode g : gs) {
+                    if (!g.isString() || !addGroup(groups, g.asString())) {
                         ok = false;
                         break;
                     }
                 }
-                if (ok && !groups.isEmpty()) {
-                    out.add(new Suggestion(id, groups, c));
-                }
             }
-        } catch (RuntimeException e) {
-            return List.of(); // không phải JSON
+            if (ok && !groups.isEmpty()) {
+                out.add(new Suggestion(id, groups, c));
+            }
         }
         return out;
+    }
+
+    /** Tìm mảng các mục: {"items":[..]} (cũng nhận vài tên khóa khác), hoặc mảng ở gốc. Null nếu không thấy. */
+    private static JsonNode itemsNode(String raw) {
+        JsonNode root = readJson(raw);
+        if (root == null) {
+            return null;
+        }
+        if (root.isArray()) {
+            return root;
+        }
+        if (root.isObject()) {
+            for (String key : List.of("items", "results", "data", "products")) {
+                JsonNode v = root.get(key);
+                if (v != null && v.isArray()) {
+                    return v;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Đọc JSON, bỏ rào ```json ... ``` và chữ thừa trước sau (lấy từ ký tự { hoặc [ đầu tiên tới dấu đóng tương ứng cuối cùng). */
+    private static JsonNode readJson(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String t = raw.strip();
+        JsonNode direct = tryRead(t);
+        if (direct != null && (direct.isObject() || direct.isArray())) {
+            return direct;
+        }
+        int a = t.indexOf('{');
+        int b = t.indexOf('[');
+        int first = a < 0 ? b : b < 0 ? a : Math.min(a, b);
+        if (first < 0) {
+            return null;
+        }
+        char close = t.charAt(first) == '{' ? '}' : ']';
+        int last = t.lastIndexOf(close);
+        if (last <= first) {
+            return null;
+        }
+        JsonNode inner = tryRead(t.substring(first, last + 1));
+        return inner != null && (inner.isObject() || inner.isArray()) ? inner : null;
+    }
+
+    private static JsonNode tryRead(String text) {
+        try {
+            return JSON.readTree(text);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static Long asId(JsonNode n) {
+        if (n == null) {
+            return null;
+        }
+        if (n.isIntegralNumber()) {
+            return n.asLong();
+        }
+        if (n.isFloatingPointNumber() && n.asDouble() == Math.rint(n.asDouble())) {
+            return (long) n.asDouble();
+        }
+        if (n.isString()) {
+            try {
+                return Long.parseLong(n.asString().strip());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Double asConfidence(JsonNode n) {
+        if (n == null) {
+            return null;
+        }
+        double d;
+        if (n.isNumber()) {
+            d = n.asDouble();
+        } else if (n.isString()) {
+            try {
+                d = Double.parseDouble(n.asString().strip().replace(',', '.'));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        return Double.isNaN(d) ? null : d;
+    }
+
+    /** Nhãn không phân biệt hoa thường, chấp nhận dấu cách hoặc gạch ngang thay gạch dưới. */
+    private static boolean addGroup(Set<ProductGroup> into, String label) {
+        String key = label == null ? "" : label.strip().toUpperCase(java.util.Locale.ROOT).replace(' ', '_').replace('-', '_');
+        try {
+            ProductGroup pg = ProductGroup.valueOf(key);
+            if (!ALLOWED.contains(pg)) {
+                return false;
+            }
+            into.add(pg);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }
