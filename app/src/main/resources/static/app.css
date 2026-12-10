@@ -1054,3 +1054,26 @@ dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
     .chat-back { display: inline; }
     .bubble { max-width: 90%; }
 }
+
+/* Danh sách khách (làm lại 09/12/2026): dòng gọn một hàng, phân loại thành nhãn, thẻ điện thoại có tên nổi lên đầu. Chỉ đổi giao diện. */
+table.grid tbody tr { transition: background-color .12s; }
+table.grid tbody tr:hover > td { background: var(--head); }
+table.grid td[data-col=phone] > a { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid td[data-col=address] > span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.grid td[data-col=segment] > span, table.grid td[data-col=invite] > .badge:not(.warn) { display: inline-block; padding: 2px 9px; border-radius: 10px;
+    background: var(--neutral-bg); color: var(--text); font-size: 13px; font-weight: 650; line-height: 1.45; }
+table.grid td[data-col=name] > strong { white-space: nowrap; }
+main > form#colfilters { display: none; }
+main > .table-tools { margin-top: 0; }
+table.grid td[data-col=segment] > span { background: var(--info-bg); color: var(--primary-dark); }
+table.grid td[data-col=last], table.grid td[data-col=purchases] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 700px) {
+    table.grid tbody tr { gap: 4px 14px; padding: 12px 14px; align-items: center; }
+    table.grid tbody td[data-col=name] { order: -2; font-size: 17px; line-height: 1.3; }
+    table.grid tbody td[data-col=phone] { order: -1; font-size: 15px; font-weight: 500; color: var(--muted); }
+    table.grid tbody td[data-col=phone] > a { color: var(--primary); }
+    table.grid tbody td[data-col=address] > span { display: inline; max-width: none; white-space: normal; color: var(--muted); }
+    table.grid tbody td[data-label]::before { color: var(--faint); font-weight: 600; }
+    table.grid tbody td[data-col=segment] > span, table.grid tbody td[data-col=segment]::before { vertical-align: middle; }
+    table.grid thead tr:first-child { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+}
