@@ -1096,3 +1096,23 @@ fieldset.field > label.check:last-of-type { margin-bottom: 0; }
 fieldset.field > .hint { display: block; margin-top: 6px; }
 fieldset.field { margin-top: 4px; }
 main fieldset.field + fieldset.field, main label.field + fieldset.field, main .formrow + fieldset.field { margin-top: 14px; }
+
+/* Màn Nhóm hàng (làm lại 10/12/2026): ô chọn nhóm xếp ngang thành nhãn bấm được, nút Lưu nằm cùng hàng, bảng bớt cao. */
+main > section > .actions + .hint, main > section > .hint + .hint { margin-top: 10px; }
+main > section > .hint + .table-wrap, main > section > .muted + .table-wrap, main > section > .actions + .table-wrap { margin-top: 16px; }
+td > form.inline.assign-form { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+td > form.inline.assign-form .btn { width: auto; }
+td > form.inline.assign-form .inline-label {
+    display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px;
+    border: 1px solid var(--field); border-radius: 999px; background: var(--card); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+td > form.inline.assign-form .inline-label:has(input:checked) { background: var(--info-bg); border-color: var(--primary); color: var(--primary-dark); }
+td > form.inline.assign-form .inline-label input { width: 18px; height: 18px; margin: 0; }
+td > form.inline.assign-form .inline-label:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+td > form.inline.assign-form + form.inline { margin-top: 0; display: inline-flex; width: auto; margin-left: 8px; }
+td > form.inline.assign-form + form.inline .btn { width: auto; }
+@media (max-width: 700px) {
+    td > form.inline.assign-form .inline-label { min-height: 44px; }
+    td > form.inline.assign-form .btn { flex: 1 1 100%; width: 100%; min-height: 44px; }
+}
+td.mono { white-space: nowrap; }

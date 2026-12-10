@@ -85,7 +85,7 @@
                         <span class="badge ok" th:if="${r.assigned()}">Đã gán</span>
                     </td>
                     <td>
-                        <form class="inline nowrap" th:action="@{/product-groups/assign}" method="post">
+                        <form class="inline assign-form" th:action="@{/product-groups/assign}" method="post">
                             <input type="hidden" name="key" th:value="${r.key}">
                             <label th:each="o : ${options}" class="inline-label">
                                 <input type="checkbox" name="group" th:value="${o.name()}"
