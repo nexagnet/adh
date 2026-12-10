@@ -1,5 +1,7 @@
 # Bàn giao cho Claude Code CLI trên máy tính cá nhân · 30/11/2026
 
+> **Cập nhật 10/12/2026:** bản này ghi theo `main` ngày 30/11. Trạng thái mới hơn (PR tới #290, migration tới `V81`, Jev, TikTok, quy tắc gộp PR 09/12) nằm ở [BAN-GIAO-AI-KHAC.md](BAN-GIAO-AI-KHAC.md); phần quy tắc và bẫy bên dưới vẫn đúng.
+
 **Tài liệu này để làm gì.** Phùng Việt muốn tự code trên máy tính (PC) bằng Claude Code CLI. Phiên Claude mới không nhớ cuộc trò chuyện cũ, nên mọi thứ cần biết nằm ở đây và ở [CLAUDE.md](../CLAUDE.md). **Đọc CLAUDE.md và file này trước khi sửa bất cứ thứ gì.** Ghi theo `main` ngày 30/11/2026 (PR tới #226, migration mới nhất `V73`, số mới là `V74`). Chỗ nào ghi "cần xác nhận" là chỗ người viết không tự kiểm được: hỏi Phùng Việt hoặc xem mã, đừng đoán.
 
 **Không có trong file này (và không bao giờ được thêm):** mật khẩu, token, khóa SSH, nội dung `.env`, số điện thoại, tên, mã Zalo của khách hay của tài khoản phụ, địa chỉ IP máy chủ. Máy chủ chỉ gọi bằng nhãn "Tencent" và "MatBao"; địa chỉ thật Phùng Việt tự điền ở máy mình.

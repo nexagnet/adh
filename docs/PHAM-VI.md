@@ -75,3 +75,6 @@ Thêm việc ở mục 2 hoặc 3 thì sửa file này trước, ghi ngày và c
 ## 6. Ghi chú bổ sung
 
 - **09/12/2026, Jev (TypeSafe AI) làm người đọc thứ hai cho tin đến** (D24, `docs/THIET-KE-JEV-TIN-DEN.md`): nằm trong "đọc và lưu tin, nhận ra khách từ chối, chuyển người thật". Chủ dự án đồng ý gửi chữ tin đã che sang Jev. Mặc định tắt, chỉ được làm chặt hơn, không đổi phạm vi.
+- **09/12/2026, nhập đơn TikTok để phân nhóm hàng** (`docs/HUONG-DAN-NHAP-DON-TIKTOK.md`): nằm trong "Lấy danh sách khách" ở mục 1 (chỉ mã vận đơn, tên sản phẩm, SKU, phân loại; không lưu người mua). Phương án C (extension Chrome xuất đơn TikTok) chưa làm, cần chủ dự án duyệt riêng.
+- **09/12/2026, Jev gợi ý dữ liệu đơn** (trạng thái lạ, đơn đổi, cột file, đoán tỉnh; PR #281, `docs/THIET-KE-JEV-DU-LIEU-DON.md`): chỉ gợi ý, người xác nhận mới lưu; phục vụ nhập đơn nên thuộc "Lấy danh sách khách". Chủ dự án duyệt gửi cho Jev phần đuôi địa chỉ đã che để đoán tỉnh.
+- **10/12/2026, bàn giao cho AI coding khác:** toàn bộ ngữ cảnh gom ở `docs/BAN-GIAO-AI-KHAC.md`; phạm vi không đổi.
