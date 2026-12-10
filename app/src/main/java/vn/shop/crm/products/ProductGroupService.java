@@ -1,5 +1,7 @@
 package vn.shop.crm.products;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,8 @@ import java.util.Set;
  */
 @Service
 public class ProductGroupService {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductGroupService.class);
 
     /** Ba nhóm gán được (nhóm "Chưa rõ" chỉ là tình trạng thiếu tên hàng, không gán). */
     public static final List<ProductGroup> ASSIGNABLE = List.of(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN, ProductGroup.PHU_KIEN_KHAC);
@@ -277,6 +281,11 @@ public class ProductGroupService {
                 return new AiRun(true, asked, suggested, true);
             }
             asked += toAsk.size();
+            if (result.get().isEmpty()) {
+                // dùng chung cho mọi nhà cung cấp (DeepSeek, Jev): lô có hỏi mà không ra đề xuất nào. Nội dung câu trả lời (nếu có) đã được log ở bộ đọc.
+                log.warn("Nhờ AI đề xuất nhóm hàng: nhà cung cấp {} trả 0 đề xuất cho lô {} sản phẩm; các sản phẩm này bị đánh dấu đã hỏi "
+                        + "(dùng nút «Hỏi lại ... sản phẩm AI chưa trả lời được» ở trang Nhóm hàng để hỏi lại).", backend.name(), toAsk.size());
+            }
             Set<Long> answered = new java.util.HashSet<>();
             for (ProductAiClassifier.Suggestion s : result.get()) {
                 answered.add(s.id());
@@ -298,6 +307,12 @@ public class ProductGroupService {
             }
         }
         return new AiRun(true, asked, suggested, false);
+    }
+
+    /** Số sản phẩm đã bị đánh dấu "đã hỏi AI" mà vẫn chưa có đề xuất và chưa gán nhóm (hỏi lại được bằng {@link #resetAiMisses()}). */
+    public long aiMisses() {
+        return jdbc.sql("SELECT count(*) FROM tiktok_product WHERE groups IS NULL AND ai_groups IS NULL AND ai_at IS NOT NULL")
+                .query(Long.class).single();
     }
 
     /** Cho phép hỏi lại AI những sản phẩm AI đã hỏi mà không có đề xuất đúng khuôn. */

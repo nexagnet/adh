@@ -253,6 +253,61 @@ class ProductGroupTikTokTest extends AbstractPostgresTest {
         assertThat(ProductAiClassifier.prepare("a <<< b >>> c   d")).isEqualTo("a b c d");
     }
 
+    @Test
+    void docDuocCacKieuTraLoiLechKhuon() {
+        var asked = List.of(new ProductAiClassifier.Item(1, "a", null), new ProductAiClassifier.Item(2, "b", null),
+                new ProductAiClassifier.Item(3, "c", null));
+        // mảng ở gốc
+        assertThat(ProductAiClassifier.parse("[{\"id\":1,\"groups\":[\"PIN\"],\"confidence\":0.9}]", asked))
+                .extracting(ProductAiClassifier.Suggestion::id).containsExactly(1L);
+        // id dạng chuỗi số, nhãn viết thường, độ chắc dạng chuỗi
+        var out = ProductAiClassifier.parse("{\"items\":[{\"id\":\"2\",\"groups\":[\"ao_dieu_hoa\",\"Pin\"],\"confidence\":\"0,8\"}]}", asked);
+        assertThat(out).hasSize(1);
+        assertThat(out.getFirst().id()).isEqualTo(2L);
+        assertThat(out.getFirst().groups()).containsExactlyInAnyOrder(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN);
+        assertThat(out.getFirst().confidence()).isEqualTo(0.8);
+        // id số thực nguyên (1.0) và nhóm là một chuỗi đơn thay vì mảng
+        assertThat(ProductAiClassifier.parse("{\"items\":[{\"id\":3.0,\"groups\":\"PHU_KIEN_KHAC\",\"confidence\":1}]}", asked))
+                .extracting(ProductAiClassifier.Suggestion::id).containsExactly(3L);
+        // rào markdown và chữ thừa
+        assertThat(ProductAiClassifier.parse("Đây là kết quả:\n```json\n{\"items\":[{\"id\":1,\"groups\":[\"PIN\"],\"confidence\":0.9}]}\n```\nHết.", asked))
+                .hasSize(1);
+        // vẫn bỏ mục sai nghĩa
+        assertThat(ProductAiClassifier.parse("[{\"id\":\"x\",\"groups\":[\"PIN\"],\"confidence\":0.9},"
+                + "{\"id\":1,\"groups\":[\"GI_DO\"],\"confidence\":0.9},{\"id\":2,\"groups\":[\"PIN\"],\"confidence\":\"cao\"}]", asked)).isEmpty();
+        assertThat(ProductAiClassifier.parse("", asked)).isEmpty();
+        assertThat(ProductAiClassifier.parse("null", asked)).isEmpty();
+    }
+
+    @Test
+    void logBaTramKyTuDauKhiKhongDocDuoc() {
+        String long400 = "x".repeat(400);
+        assertThat(ProductAiClassifier.head(long400)).hasSize(300);
+        assertThat(ProductAiClassifier.head("a\n  b")).isEqualTo("a b");
+        assertThat(ProductAiClassifier.head(null)).isEqualTo("(null)");
+    }
+
+    @Test
+    void hoiLaiSanPhamAiChuaTraLoiDuoc() {
+        importTikTok(TIKTOK);
+        AtomicInteger calls = new AtomicInteger();
+        ProductGroupService svc = withAi((s, u, j) -> {
+            // lần đầu AI trả sai khuôn, lần sau trả đúng
+            return calls.incrementAndGet() == 1 ? "xin lỗi, tôi không hiểu"
+                    : "[{\"id\":\"1\",\"groups\":[\"ao_dieu_hoa\"],\"confidence\":0.9},{\"id\":2,\"groups\":[\"PIN\"],\"confidence\":0.9}]";
+        }, true);
+        assertThat(svc.askAi(null, 4).suggested()).isZero();
+        assertThat(svc.aiMisses()).isEqualTo(2);
+        // đã đánh dấu đã hỏi nên bấm lại không hỏi nữa
+        svc.askAi(null, 4);
+        assertThat(calls).hasValue(1);
+        assertThat(svc.resetAiMisses()).isEqualTo(2);
+        assertThat(svc.aiMisses()).isZero();
+        assertThat(svc.askAi(null, 4).suggested()).isEqualTo(2);
+        assertThat(calls).hasValue(2);
+        assertThat(svc.aiMisses()).isZero();
+    }
+
     // ---------------- chạy một lần cho tên hàng bố mẹ gõ ----------------
 
     private static String json(String... items) {

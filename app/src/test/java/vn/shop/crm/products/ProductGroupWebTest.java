@@ -111,6 +111,15 @@ class ProductGroupWebTest extends AbstractPostgresTest {
         // không chọn nhóm nào: báo lỗi, không đổi gì
         mvc.perform(post("/product-groups/assign").with(owner).with(csrf()).param("key", "PIN-1"))
                 .andExpect(status().isBadRequest());
+
+        // nút "hỏi lại": cần CSRF, chỉ mở lại sản phẩm đã bị đánh dấu đã hỏi mà chưa có đề xuất
+        jdbc.sql("UPDATE tiktok_product SET ai_at = now() WHERE product_key = 'PIN-1'").update();
+        mvc.perform(post("/product-groups/reset-ai-misses").with(owner)).andExpect(status().isForbidden());
+        mvc.perform(get("/product-groups?show=tat-ca").with(owner)).andExpect(status().isOk());
+        mvc.perform(post("/product-groups/reset-ai-misses").with(owner).with(csrf()))
+                .andExpect(redirectedUrl("/product-groups"));
+        assertThat(jdbc.sql("SELECT count(*) FROM tiktok_product WHERE product_key = 'PIN-1' AND ai_at IS NOT NULL").query(Long.class).single())
+                .isZero();
     }
 
     @Test

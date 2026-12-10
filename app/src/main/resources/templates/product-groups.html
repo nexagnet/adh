@@ -43,6 +43,9 @@
                 </select>
                 <button type="submit" class="btn secondary sm">Nhờ AI đề xuất</button>
             </form>
+            <form class="inline" th:action="@{/product-groups/reset-ai-misses}" method="post" th:if="${aiMisses > 0}">
+                <button type="submit" class="btn secondary sm" th:text="'Hỏi lại ' + ${aiMisses} + ' sản phẩm AI chưa trả lời được'">Hỏi lại</button>
+            </form>
             <form class="inline" th:action="@{/product-groups/accept-ai-all}" method="post" th:if="${overview.aiPending > 0}">
                 <button type="submit" class="btn secondary sm" th:text="'Duyệt các đề xuất AI chắc chắn (từ ' + ${bulkMin} + '%)'">Duyệt</button>
             </form>
