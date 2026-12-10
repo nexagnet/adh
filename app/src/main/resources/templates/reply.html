@@ -21,7 +21,7 @@
     </nav>
 
     <div class="stack">
-        <p><span class="badge" th:classappend="${inboxRunning} ? 'ok' : 'warn'" th:text="${inboxRunning} ? 'Đọc tin riêng: đang bật' : 'Đọc tin riêng: đang tắt'">Đang tắt</span>
+        <p class="status-row"><span class="badge" th:classappend="${inboxRunning} ? 'ok' : 'warn'" th:text="${inboxRunning} ? 'Đọc tin riêng: đang bật' : 'Đọc tin riêng: đang tắt'">Đang tắt</span>
             <span class="badge" th:classappend="${sendEnabled} ? 'ok' : 'warn'" th:text="${sendEnabled} ? 'Tự gửi tin: đang bật' : 'Tự gửi tin: đang tắt'">Đang tắt</span>
             <span class="sub-line" th:unless="${inboxRunning}">Chưa sẵn sàng: cần bật phần đọc tin riêng và AI ở máy chủ (nhờ người quản máy chủ, xem hướng dẫn chạy thử toàn diện).</span></p>
     </div>

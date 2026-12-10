@@ -1116,3 +1116,14 @@ td > form.inline.assign-form + form.inline .btn { width: auto; }
     td > form.inline.assign-form .btn { flex: 1 1 100%; width: 100%; min-height: 44px; }
 }
 td.mono { white-space: nowrap; }
+
+/* Trợ lý AI trả lời khách (làm lại 10/12/2026): lựa chọn chế độ thành thẻ bấm được, dòng trạng thái gọn. */
+.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
+.status-row .sub-line { flex-basis: 100%; margin: 0; }
+label.field:has(> input[type=radio]) { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; row-gap: 2px; align-items: start;
+    padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; font-weight: 700; }
+label.field:has(> input[type=radio]) > input[type=radio] { grid-row: 1 / span 2; margin: 1px 0 0; }
+label.field:has(> input[type=radio]) > .sub-line { grid-column: 2; font-weight: 400; margin: 0; }
+label.field:has(> input[type=radio]):hover { border-color: var(--field); }
+label.field:has(> input[type=radio]:checked) { background: var(--info-bg); border-color: var(--primary); }
+label.field:has(> input[type=radio]:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
