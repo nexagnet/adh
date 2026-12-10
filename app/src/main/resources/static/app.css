@@ -1078,3 +1078,21 @@ table.grid td[data-col=last], table.grid td[data-col=purchases] { white-space: n
     table.grid tbody td[data-col=segment] > span, table.grid tbody td[data-col=segment]::before { vertical-align: middle; }
     table.grid thead tr:first-child { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
 }
+
+/* Nhóm lựa chọn trong biểu mẫu tạo chiến dịch (làm lại 10/12/2026): ô chọn thành nhãn bấm được xếp ngang, nhãn nào đang chọn thì tô màu.
+   Trước đây mỗi lựa chọn một dòng nên bộ lọc khách dài hơn 8000px. Chỉ đổi giao diện. */
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--text); }
+fieldset.field > label.check { display: inline-flex; align-items: center; gap: 8px; margin: 0 8px 8px 0; padding: 6px 14px 6px 10px; min-height: 40px;
+    border: 1px solid var(--field); border-radius: 999px; background: var(--card); font-size: 15px; font-weight: 600; cursor: pointer; vertical-align: top; }
+fieldset.field > label.check > input { margin: 0; flex: none; }
+fieldset.field > label.check:hover { border-color: var(--primary); }
+fieldset.field > label.check:has(input:checked) { background: var(--info-bg); border-color: var(--primary); color: var(--primary-dark); }
+fieldset.field > label.check:has(input:disabled) { opacity: .55; cursor: not-allowed; background: var(--neutral-bg); }
+fieldset.field > label.check:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+fieldset.field > label.check:last-of-type { margin-bottom: 0; }
+.filter-block { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--head); gap: 18px; }
+@media screen and (max-width: 700px) { fieldset.field > label.check { min-height: 44px; } }
+fieldset.field > .hint { display: block; margin-top: 6px; }
+fieldset.field { margin-top: 4px; }
+main fieldset.field + fieldset.field, main label.field + fieldset.field, main .formrow + fieldset.field { margin-top: 14px; }
