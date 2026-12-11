@@ -17,21 +17,94 @@ env:
   EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  # Cổng cờ skip-ci (Phùng Việt chốt 11/12/2026): PR KHÔNG đụng mã (chỉ tài liệu) thì được bỏ qua CI.
+  # Cờ do người đẩy PR (Claude Code) tự đánh TRƯỚC khi đẩy: dòng `skip-ci: yes` trong mô tả PR (có sẵn lúc tạo PR nên
+  # không bị lệch nhịp với CI) hoặc nhãn `skip-ci` nếu đã gắn lúc CI chạy. Không có cờ thì CI chạy như thường, không đoán.
+  # Cờ chỉ có hiệu lực khi MỌI tệp đổi (kể cả tên cũ khi đổi tên) khớp NONCODE_REGEX và không có đuôi mã (CODE_EXT_REGEX);
+  # sai thì CI vẫn chạy và Summary ghi lý do. Chỉ áp dụng cho sự kiện pull_request; đẩy lên main luôn chạy đủ (cd.yml cần).
+  # Các job test, bridge, lint vẫn chạy và kết thúc xanh (các bước bị bỏ), nên không treo và không đổi tên check.
+  gate:
+    name: Cổng cờ skip-ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      skip_ci: ${{ steps.flag.outputs.skip_ci }}
+    env:
+      NONCODE_REGEX: '^(docs/.*|[^/]+\.md)$'
+      NONCODE_EXCLUDE_REGEX: '^(CLAUDE|AGENTS)\.md$'
+      CODE_EXT_REGEX: '\.(java|js|mjs|cjs|ts|sh|py|yml|yaml|xml|json|sql|html|css|properties|gradle|toml)$'
+    steps:
+      - name: Xét cờ skip-ci
+        id: flag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          set -euo pipefail
+          skip=false
+          reason="Chạy CI đầy đủ (không có cờ skip-ci)."
+          if [ "$EVENT" != "pull_request" ]; then
+            reason="Không phải PR: CI chạy đủ."
+          elif printf '%s\n' "$PR_BODY" | grep -Eiq '^[[:space:]]*skip-ci:[[:space:]]*(yes|true)[[:space:]]*$' \
+            || printf ' %s ' "$PR_LABELS" | grep -q ' skip-ci '; then
+            rows=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+              --jq '.[] | [.filename, (.previous_filename // "")] | join("|")')
+            files=0
+            bad=0
+            while IFS='|' read -r name prev; do
+              [ -z "$name" ] && continue
+              files=$((files + 1))
+              for f in "$name" "$prev"; do
+                [ -z "$f" ] && continue
+                if ! printf '%s\n' "$f" | grep -Eq "$NONCODE_REGEX" \
+                  || printf '%s\n' "$f" | grep -Eq "$NONCODE_EXCLUDE_REGEX" \
+                  || printf '%s\n' "$f" | grep -Eiq "$CODE_EXT_REGEX"; then
+                  bad=$((bad + 1))
+                fi
+              done
+            done <<< "$rows"
+            if [ "$files" -eq 0 ]; then
+              reason="Cờ skip-ci không hợp lệ: không đọc được danh sách tệp, CI chạy đủ."
+            elif [ "$bad" -gt 0 ]; then
+              reason="Cờ skip-ci không hợp lệ: PR có tệp là mã hoặc cấu hình, CI chạy đủ."
+            else
+              skip=true
+              reason="Cờ skip-ci hợp lệ ($files tệp, chỉ tài liệu): bỏ qua CI."
+            fi
+          fi
+          echo "skip_ci=$skip" >> "$GITHUB_OUTPUT"
+          echo "$reason"
+          printf '### Cổng cờ skip-ci\n\n%s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
+
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    needs: gate
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - if: needs.gate.outputs.skip_ci == 'true'
+        name: CI bị bỏ qua theo cờ skip-ci
+        run: echo 'PR chỉ có tài liệu và có cờ skip-ci hợp lệ; xem Summary của job Cổng cờ skip-ci.'
+      - if: needs.gate.outputs.skip_ci != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.EXPECTED_SHA }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - if: needs.gate.outputs.skip_ci != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
           cache-dependency-path: app/pom.xml
-      - name: Build and test with embedded PostgreSQL
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Build and test with embedded PostgreSQL
         working-directory: app
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
@@ -39,20 +112,29 @@ jobs:
   bridge:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    needs: gate
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - if: needs.gate.outputs.skip_ci == 'true'
+        name: CI bị bỏ qua theo cờ skip-ci
+        run: echo 'PR chỉ có tài liệu và có cờ skip-ci hợp lệ; xem Summary của job Cổng cờ skip-ci.'
+      - if: needs.gate.outputs.skip_ci != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.EXPECTED_SHA }}
           persist-credentials: false
-      - name: Show Node version
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Show Node version
         run: node --version
-      - name: Install exactly the locked dependencies (no install scripts)
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Install exactly the locked dependencies (no install scripts)
         working-directory: zalo-bridge
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Test
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Test
         working-directory: zalo-bridge
         run: npm test
-      - name: Audit production dependencies (informational)
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Audit production dependencies (informational)
         working-directory: zalo-bridge
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
@@ -60,12 +142,18 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    needs: gate
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - if: needs.gate.outputs.skip_ci == 'true'
+        name: CI bị bỏ qua theo cờ skip-ci
+        run: echo 'PR chỉ có tài liệu và có cờ skip-ci hợp lệ; xem Summary của job Cổng cờ skip-ci.'
+      - if: needs.gate.outputs.skip_ci != 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.EXPECTED_SHA }}
           persist-credentials: false
-      - name: Reject local data and configuration in Git
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Reject local data and configuration in Git
         shell: bash
         run: |
           forbidden=$(git ls-files -- data_product/ app/target/ \
@@ -75,7 +163,8 @@ jobs:
             echo '::error::Remove tracked customer data, build output, or local environment files.'
             exit 1
           fi
-      - name: Check deploy scripts (syntax, shellcheck, offline tests)
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Check deploy scripts (syntax, shellcheck, offline tests)
         shell: bash
         run: |
           for f in infra/*.sh; do bash -n "$f"; done
@@ -84,5 +173,6 @@ jobs:
           bash infra/test-deploy.sh
           bash infra/test-analytics.sh
           bash infra/test-github-deploy.sh
-      - name: Validate GitHub Actions workflows
+      - if: needs.gate.outputs.skip_ci != 'true'
+        name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -color

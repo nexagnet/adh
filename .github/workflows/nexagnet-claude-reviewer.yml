@@ -7,19 +7,21 @@ on:
 
 permissions: {}
 
-# Ngưỡng "PR nhỏ" (Phùng Việt chốt 11/12/2026: PR nhỏ bỏ qua Claude review, gộp khi CI xanh).
-# Muốn chỉnh ngưỡng thì sửa hai số này; muốn bắt buộc review một PR nhỏ thì gắn nhãn `review-claude` cho PR.
-# PR chỉ được coi là nhỏ khi ĐỒNG THỜI: số tệp <= SMALL_PR_MAX_FILES, tổng dòng thêm + xóa <= SMALL_PR_MAX_LINES,
-# và MỌI tệp đều nằm trong danh sách an toàn (SMALL_PR_SAFE_REGEX: tài liệu, mẫu trang, CSS, ảnh, test).
-# Mọi thứ khác (mã backend, Zalo, migration, infra, .github, CLAUDE.md, extension, cầu nối, .env...) luôn được review.
+# Cờ skip-review (Phùng Việt chốt 11/12/2026): PR sửa code NHỎ thì bỏ qua Claude review, gộp khi CI xanh.
+# Cờ do người đẩy PR (Claude Code) tự đánh TRƯỚC khi đẩy: dòng `skip-review: yes` trong mô tả PR (có sẵn lúc tạo PR
+# nên không lệch nhịp với CI) hoặc nhãn `skip-review`. Không có cờ thì review như thường, workflow không tự đoán theo cỡ PR.
+# Cờ chỉ có hiệu lực khi PR đủ nhỏ (SMALL_PR_MAX_FILES tệp, SMALL_PR_MAX_LINES dòng thêm cộng xóa) VÀ không có tệp nào
+# khớp RISKY_REGEX (Zalo, gửi tin, hạn mức, liên hệ khách, AI, bảo mật, migration, infra, deploy, .github, CLAUDE.md,
+# extension và công cụ, cầu nối, cấu hình, phụ thuộc, .env). Cờ sai thì vẫn review và Summary ghi lý do.
+# Muốn chỉnh ngưỡng hay danh sách rủi ro thì sửa khối env dưới đây.
 env:
   SMALL_PR_MAX_FILES: "3"
   SMALL_PR_MAX_LINES: "80"
-  SMALL_PR_SAFE_REGEX: '^(docs/.*|README\.md|app/src/main/resources/templates/.*\.html|app/src/main/resources/static/.*\.(css|png|svg|jpg|ico)|app/src/test/.*)$'
+  RISKY_REGEX: '(^|/)\.github/|^(infra|deploy|tools|zalo-bridge)/|(^|/)\.claude/|(^|/)\.mcp\.json$|(^|/)\.env|(^|/)(CLAUDE|AGENTS)\.md$|db/migration/|(^|/)pom\.xml$|package(-lock)?\.json$|(^|/)dockerfile|compose[^/]*\.ya?ml$|application[^/]*\.ya?ml$|/vn/shop/crm/(zalo|safety|send|contact|invite|inbox|ai|bot|security|advisor|health|imports)/|(zalo|phone|refus|optout|secret|token|password|credential|auth|login|csrf|breaker|quota)'
 
 jobs:
   size-gate:
-    name: Cổng review theo cỡ PR
+    name: Cổng cờ skip-review
     if: >-
       github.event.workflow_run.conclusion == 'success'
       && github.event.workflow_run.event == 'pull_request'
@@ -33,7 +35,7 @@ jobs:
     outputs:
       skip: ${{ steps.size.outputs.skip }}
     steps:
-      - name: Xét PR nhỏ hay không
+      - name: Xét cờ skip-review
         id: size
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,40 +43,43 @@ jobs:
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
-          # Nhãn review-claude: ép review kể cả PR nhỏ.
-          forced=$(gh api "repos/$REPO/issues/$PR/labels?per_page=100" --jq '[.[].name] | index("review-claude") != null')
-          rows=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
-            --jq '.[] | [.filename, (.previous_filename // ""), (.additions + .deletions)] | join("|")')
-          files=0
-          lines=0
-          unsafe=0
-          while IFS='|' read -r name prev n; do
-            [ -z "$name" ] && continue
-            files=$((files + 1))
-            lines=$((lines + n))
-            printf '%s\n' "$name" | grep -Eq "$SMALL_PR_SAFE_REGEX" || unsafe=$((unsafe + 1))
-            if [ -n "$prev" ]; then
-              printf '%s\n' "$prev" | grep -Eq "$SMALL_PR_SAFE_REGEX" || unsafe=$((unsafe + 1))
-            fi
-          done <<< "$rows"
+          body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
+          labels=$(gh api "repos/$REPO/pulls/$PR" --jq '[.labels[].name] | join(" ")')
           skip=false
-          if [ "$files" -eq 0 ]; then
-            reason="Không đọc được danh sách tệp: vẫn review cho chắc."
-          elif [ "$forced" = "true" ]; then
-            reason="PR có nhãn review-claude: vẫn review."
-          elif [ "$files" -gt "$SMALL_PR_MAX_FILES" ]; then
-            reason="$files tệp, quá ngưỡng $SMALL_PR_MAX_FILES tệp: vẫn review."
-          elif [ "$lines" -gt "$SMALL_PR_MAX_LINES" ]; then
-            reason="$lines dòng đổi, quá ngưỡng $SMALL_PR_MAX_LINES dòng: vẫn review."
-          elif [ "$unsafe" -gt 0 ]; then
-            reason="Có tệp ngoài danh sách an toàn (mã, migration, Zalo, infra, .github, CLAUDE.md...): vẫn review."
+          if ! { printf '%s\n' "$body" | grep -Eiq '^[[:space:]]*skip-review:[[:space:]]*(yes|true)[[:space:]]*$' \
+            || printf ' %s ' "$labels" | grep -q ' skip-review '; }; then
+            reason="Review như thường (không có cờ skip-review)."
           else
-            skip=true
-            reason="PR nhỏ ($files tệp, $lines dòng, chỉ tài liệu/mẫu trang/CSS/test): bỏ qua Claude review, gộp khi CI xanh."
+            rows=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+              --jq '.[] | [.filename, (.previous_filename // ""), (.additions + .deletions)] | join("|")')
+            files=0
+            lines=0
+            risky=0
+            while IFS='|' read -r name prev n; do
+              [ -z "$name" ] && continue
+              files=$((files + 1))
+              lines=$((lines + n))
+              printf '%s\n' "$name" | grep -Eiq "$RISKY_REGEX" && risky=$((risky + 1))
+              if [ -n "$prev" ]; then
+                printf '%s\n' "$prev" | grep -Eiq "$RISKY_REGEX" && risky=$((risky + 1))
+              fi
+            done <<< "$rows"
+            if [ "$files" -eq 0 ]; then
+              reason="Cờ skip-review không hợp lệ: không đọc được danh sách tệp, vẫn review."
+            elif [ "$files" -gt "$SMALL_PR_MAX_FILES" ]; then
+              reason="Cờ skip-review không hợp lệ: $files tệp, quá ngưỡng $SMALL_PR_MAX_FILES tệp, vẫn review."
+            elif [ "$lines" -gt "$SMALL_PR_MAX_LINES" ]; then
+              reason="Cờ skip-review không hợp lệ: $lines dòng đổi, quá ngưỡng $SMALL_PR_MAX_LINES dòng, vẫn review."
+            elif [ "$risky" -gt 0 ]; then
+              reason="Cờ skip-review không hợp lệ: PR đụng vùng rủi ro (Zalo, gửi tin, bảo mật, migration, infra, .github, CLAUDE.md, cấu hình...), vẫn review."
+            else
+              skip=true
+              reason="Cờ skip-review hợp lệ (PR nhỏ: $files tệp, $lines dòng, không đụng vùng rủi ro): bỏ qua Claude review, gộp khi CI xanh."
+            fi
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "$reason"
-          printf '### Cổng review theo cỡ PR\n\n%s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Cổng cờ skip-review\n\n%s\n' "$reason" >> "$GITHUB_STEP_SUMMARY"
 
   review:
     needs: size-gate
