@@ -129,6 +129,15 @@ export function gmailAccountState(title, account) {
   return email.toLowerCase() === String(account).toLowerCase() ? 'match' : 'other';
 }
 
+/** Mã OTP đầu tiên trong các thư mới mà chưa điền lần nào (mã đã điền thì J&T đã từ chối hoặc đã hết hạn). */
+export function pickNewOtp(texts, tried) {
+  for (const text of texts ?? []) {
+    const code = isJtOtpMail(text) ? extractOtp(text) : null;
+    if (code && !tried.has(code)) return code;
+  }
+  return null;
+}
+
 /** Chỉ thư OTP của chính J&T. Câu tìm Gmail còn bắt cả thư khác nhắc tới J&T (ví dụ thư GitHub) có sẵn dãy số. */
 export function isJtOtpMail(text) {
   return /^\s*\[J&T Express\]\s*Mã xác thực/i.test(String(text).normalize('NFC'));
