@@ -31,9 +31,11 @@ public class CustomerController {
     private final ContactService contacts;
     private final CustomerZaloHistory zaloHistory;
     private final ReviewDiagnosisService diagnoses;
+    private final vn.shop.crm.inbox.BuyIntent buyIntent;
 
     public CustomerController(CustomerService customers, ContactService contacts, CustomerZaloHistory zaloHistory,
-                              ReviewDiagnosisService diagnoses) {
+                              ReviewDiagnosisService diagnoses, vn.shop.crm.inbox.BuyIntent buyIntent) {
+        this.buyIntent = buyIntent;
         this.customers = customers;
         this.contacts = contacts;
         this.zaloHistory = zaloHistory;
@@ -52,6 +54,7 @@ public class CustomerController {
         model.addAttribute("states", contacts.inviteStates(ids));
         model.addAttribute("notes", contacts.notes(ids));
         model.addAttribute("latestZalo", zaloHistory.latest(ids));
+        model.addAttribute("buyIntents", buyIntent.latest(ids));
         model.addAttribute("basis", contacts.approvedBasis(ids));
         // Phần "danh sách mời" (trước là trang /contacts): số khách theo tình trạng duyệt và nút duyệt hàng loạt.
         model.addAttribute("stats", contacts.stats());
@@ -119,6 +122,7 @@ public class CustomerController {
                 && detail.customer().segment() == Segment.ONE_TIME && !detail.customer().needsReview());
         model.addAttribute("events", contacts.events(id));
         model.addAttribute("zaloDeliveries", zaloHistory.recent(id));
+        model.addAttribute("buyIntent", buyIntent.latest(java.util.List.of(id)).get(id));
         model.addAttribute("inviteState", contacts.inviteStates(java.util.List.of(id)).get(id));
         model.addAttribute("note", contacts.note(id));
         model.addAttribute("today", java.time.LocalDate.now());

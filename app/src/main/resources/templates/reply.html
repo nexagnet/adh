@@ -220,6 +220,23 @@
         </div>
     </section>
 
+    <section class="panel stack" id="jev-uu-tien" data-sub="Nên mời trước" th:if="${tab == 'jev'}">
+        <h2>Khách nên mời lại hoặc nhắn trước (Jev đoán)</h2>
+        <p class="hint">Từ tin khách nhắn riêng gần đây (60 ngày), Jev đoán khách nào sắp mua, đã đồng ý hoặc đang hỏi. Xếp "Sắp mua" trước. Khách trong sổ từ chối không hiện.
+            Đây chỉ là gợi ý để bạn chọn người xem trước: hệ thống không tự nhắn, không tự duyệt, không đổi gì ở khách. Chưa đo Jev với tiếng Việt thật nên hãy đọc tin gốc.</p>
+        <p class="sub-line" th:if="${buyQueue.isEmpty()}">Chưa có khách nào được gắn nhãn. Cần có khách tự nhắn riêng và Jev đang chạy.</p>
+        <ul class="list" th:if="${!buyQueue.isEmpty()}">
+            <li class="row" th:each="l : ${buyQueue}">
+                <div class="what">
+                    <span class="badge ok" th:text="${l.label.text}">Sắp mua</span>
+                    <a th:href="@{/customers/{id}(id=${l.customerId})}" th:text="${l.name} ?: 'Khách chưa có tên'">Khách</a>
+                </div>
+                <div class="sub-line" th:text="|Độ chắc ${#numbers.formatDecimal(l.label.confidence * 100, 1, 0)}% · tin lúc ${#temporals.format(l.label.at, 'dd/MM HH:mm')}|">Độ chắc 92%</div>
+                <div class="actions"><a class="btn sm secondary" th:href="@{/zalo/chat(customer=${l.customerId},account=${account})}">Đọc tin của khách</a></div>
+            </li>
+        </ul>
+    </section>
+
     <section class="panel stack" id="jev-so-sanh" data-sub="So sánh" th:if="${tab == 'jev'}">
         <h2>So sánh với AI chính (30 ngày gần đây)</h2>
         <p class="sub-line" th:if="${jevTotals.total == 0}">Chưa có tin khách nào được Jev đọc. Cần có khách tự nhắn riêng và chế độ "Chạy bóng" đang bật; bảng này tự đầy lên khi có tin.</p>
