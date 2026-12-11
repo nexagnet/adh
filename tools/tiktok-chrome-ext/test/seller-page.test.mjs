@@ -112,11 +112,27 @@ test('chọn thẻ "Tất cả" (kể cả khi có số đếm) nhưng không b�
   assert.deepEqual(ctx.clicked, ['Tất cả 3.914']);
 });
 
-test('phạm vi xuất: nhận ra hộp thoại báo 0 đơn, và đọc lựa chọn đang chọn', () => {
-  load('<div role="dialog"><label><input type="radio" checked>Đơn hàng đã lọc</label> (0 đơn)</div>');
-  const z = sellerExportScope();
-  assert.equal(z.zero, true);
-  load('<div role="dialog">Xuất 3.914 đơn hàng đã lọc</div>');
+test('phạm vi xuất: chỉ lựa chọn ĐANG CHỌN quyết định 0 đơn (dòng "chờ vận chuyển (0 đơn hàng)" không được chặn)', () => {
+  const dlg = (c1, c2) => `<div role="dialog"><label class="arco-radio ${c1}"><input type="radio" ${c1 ? 'checked' : ''}><span>Đơn hàng đã lọc (3878 đơn hàng)</span></label>`
+    + `<label class="arco-radio ${c2}"><input type="radio" ${c2 ? 'checked' : ''}><span>Tất cả đơn hàng đang chờ vận chuyển (0 đơn hàng)</span></label>`
+    + '<label class="arco-radio"><input type="radio"><span>Tất cả đơn hàng trong tab hiện tại</span></label>'
+    + '<div>Lịch sử xuất: Chờ vận chuyển đơn hàng-2026-12-09-10:18.csv</div></div>';
+  load(dlg('arco-radio-checked', ''));
+  const ok = sellerExportScope();
+  assert.equal(ok.zero, false);
+  assert.deepEqual(ok.selected, ['Đơn hàng đã lọc (3878 đơn hàng)']);
+  load(dlg('', 'arco-radio-checked'));
+  assert.equal(sellerExportScope().zero, true);
+});
+
+test('phạm vi xuất: không đọc được lựa chọn nào đang chọn thì chỉ dừng khi MỌI lựa chọn đều 0', () => {
+  load('<div role="dialog"><div>Đơn hàng đã lọc (3878 đơn hàng)</div><div>Tất cả đơn hàng đang chờ vận chuyển (0 đơn hàng)</div></div>');
+  const a = sellerExportScope();
+  assert.equal(a.zero, false);
+  assert.equal(a.selected.length, 0);
+  load('<div role="dialog"><div>Đơn hàng đã lọc (0 đơn hàng)</div><div>Tất cả đơn hàng đang chờ vận chuyển (0 đơn hàng)</div></div>');
+  assert.equal(sellerExportScope().zero, true);
+  load('<div role="dialog">Xuất đơn hàng, chọn định dạng CSV</div>');
   assert.equal(sellerExportScope().zero, false);
 });
 

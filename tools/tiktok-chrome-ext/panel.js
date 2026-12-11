@@ -3,7 +3,7 @@ import { AdhClient } from './lib/adh-client.js';
 import * as seller from './lib/seller-page.js';
 import { readXlsx } from './lib/xlsx.js';
 import {
-  DEFAULT_ADH_URL, SELLER_ORIGIN, SELLER_ORDERS_URL, DEFAULT_DAILY_TIME, NeedsHuman,
+  DEFAULT_ADH_URL, SELLER_ORIGIN, SELLER_ORDERS_URL, DEFAULT_DAILY_TIME, NeedsHuman, retryTabsBusy,
   sleep, base64ToBytes, nextRunAt, compactDay, isZip, decodeUtf8, parseCsv, toCsv, stripToNeeded, autoCommitVerdict,
 } from './lib/util.js';
 
@@ -141,15 +141,18 @@ async function sellerTab() {
   let tab = tabs.find((t) => /^https:\/\/[^/]+\/order/.test(t.url)) ?? tabs[0];
   if (!tab) {
     log('Chưa có tab TikTok Seller Center, mở trang Đơn hàng. Nếu thấy trang đăng nhập, hãy tự đăng nhập (extension chờ bạn).');
-    tab = await chrome.tabs.create({ url: SELLER_ORDERS_URL, active: AUTO ? false : true });
+    tab = await retryTabsBusy(() => chrome.tabs.create({ url: SELLER_ORDERS_URL, active: AUTO ? false : true }));
     await waitTabComplete(tab.id);
   }
   return tab.id;
 }
 
 async function focusTab(tabId) {
-  const tab = await chrome.tabs.update(tabId, { active: true });
-  if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  // Đưa tab lên chỉ là tiện cho người dùng: không được làm hỏng cả lần chạy nếu Chrome đang bận (kéo thả tab).
+  try {
+    const tab = await retryTabsBusy(() => chrome.tabs.update(tabId, { active: true }));
+    if (tab?.windowId) await retryTabsBusy(() => chrome.windows.update(tab.windowId, { focused: true })).catch(() => {});
+  } catch (e) { log(`Chưa đưa được tab TikTok lên trước (${e.message}). Bạn tự bấm vào tab TikTok nhé.`); }
 }
 
 const WHY = {
@@ -184,7 +187,7 @@ async function sellerReady(tabId) {
     if (i === 6 && !navigated && !/\/order/.test(s.url)) {
       navigated = true;
       log(`Đang ở ${s.url}, chuyển sang trang Đơn hàng...`);
-      await chrome.tabs.update(tabId, { url: SELLER_ORDERS_URL });
+      await retryTabsBusy(() => chrome.tabs.update(tabId, { url: SELLER_ORDERS_URL }));
       await waitTabComplete(tabId);
     }
     await sleep(2000);
@@ -240,7 +243,7 @@ async function exportOrders(tabId, { autoclick }) {
         log(`Đã bấm "${o.label}" trên trang Đơn hàng.`);
         await sleep(3000);
         const scope = await run(tabId, seller.sellerExportScope);
-        log(`Phạm vi xuất trong hộp thoại: ${scope.selected.length ? JSON.stringify(scope.selected) : '(không đọc được)'}.`);
+        log(`Phạm vi xuất trong hộp thoại: ${scope.selected.length ? scope.selected.join('; ') : `(không biết lựa chọn nào đang chọn; thấy: ${scope.options?.join(' | ') || 'không có'})`}.`);
         if (scope.zero) {
           await focusTab(tabId);
           throw new NeedsHuman('Hộp thoại xuất báo 0 đơn (bộ lọc đang trống) nên TikTok sẽ không tạo file mới. Đổi sang tab "Tất cả" hoặc chọn khoảng ngày có đơn rồi chạy lại. Extension không lấy file cũ trong lịch sử xuất.');
