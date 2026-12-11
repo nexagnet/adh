@@ -35,7 +35,7 @@ jobs:
     env:
       NONCODE_REGEX: '^(docs/.*|[^/]+\.md)$'
       NONCODE_EXCLUDE_REGEX: '^(CLAUDE|AGENTS)\.md$'
-      CODE_EXT_REGEX: '\.(java|js|mjs|cjs|ts|sh|py|yml|yaml|xml|json|sql|html|css|properties|gradle|toml)$'
+      CODE_EXT_REGEX: '\.(java|js|mjs|cjs|ts|sh|py|yml|yaml|xml|json|sql|html|css|properties|gradle|toml|xls|xlsx|xlsm|xlsb|csv|db|sqlite|env)$|(^|/)\.env'
     steps:
       - name: Xét cờ skip-ci
         id: flag
@@ -147,13 +147,12 @@ jobs:
       - if: needs.gate.outputs.skip_ci == 'true'
         name: CI bị bỏ qua theo cờ skip-ci
         run: echo 'PR chỉ có tài liệu và có cờ skip-ci hợp lệ; xem Summary của job Cổng cờ skip-ci.'
-      - if: needs.gate.outputs.skip_ci != 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # Checkout và bước chặn dữ liệu khách/.env LUÔN chạy, kể cả khi có cờ skip-ci (rẻ, và là chốt chặn dữ liệu thật).
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.EXPECTED_SHA }}
           persist-credentials: false
-      - if: needs.gate.outputs.skip_ci != 'true'
-        name: Reject local data and configuration in Git
+      - name: Reject local data and configuration in Git
         shell: bash
         run: |
           forbidden=$(git ls-files -- data_product/ app/target/ \
