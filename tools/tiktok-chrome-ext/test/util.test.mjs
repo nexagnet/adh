@@ -90,3 +90,15 @@ test('giờ chạy kế tiếp của lịch hằng ngày', () => {
   assert.equal(new Date(nextRunAt('18:15', now)).getDate(), 11);
   assert.throws(() => nextRunAt('25:00', now));
 });
+
+test('Chrome báo "Tabs cannot be edited right now": chờ rồi thử lại, lỗi khác thì ném ngay', async () => {
+  const { retryTabsBusy, isTabsBusy } = await import('../lib/util.js');
+  assert.equal(isTabsBusy(new Error('Tabs cannot be edited right now (user may be dragging a tab).')), true);
+  let n = 0;
+  const r = await retryTabsBusy(async () => { if (++n < 3) throw new Error('Tabs cannot be edited right now (user may be dragging a tab).'); return 'ok'; }, { wait: 1 });
+  assert.equal(r, 'ok'); assert.equal(n, 3);
+  let m = 0;
+  await assert.rejects(retryTabsBusy(async () => { m++; throw new Error('No tab with id 5'); }, { wait: 1 }), /No tab/);
+  assert.equal(m, 1);
+  await assert.rejects(retryTabsBusy(async () => { throw new Error('Tabs cannot be edited right now'); }, { tries: 2, wait: 1 }), /Tabs cannot/);
+});

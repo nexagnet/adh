@@ -12,6 +12,17 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Cần người xử lý (đăng nhập, captcha, xác minh, giao diện lạ): dừng và báo, không thử mãi. */
 export class NeedsHuman extends Error {}
 
+/** Chrome từ chối sửa tab trong lúc người dùng đang kéo thả tab ("Tabs cannot be edited right now"): chờ rồi thử lại. */
+export const isTabsBusy = (e) => /cannot be edited right now|user may be dragging/i.test(String(e?.message ?? e));
+export async function retryTabsBusy(fn, { tries = 8, wait = 400 } = {}) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (!isTabsBusy(e) || i >= tries - 1) throw e;
+      await sleep(wait);
+    }
+  }
+}
+
 export function base64ToBytes(b64) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);

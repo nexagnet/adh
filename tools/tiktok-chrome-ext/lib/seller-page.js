@@ -173,10 +173,29 @@ export function sellerClick(kind, since, now) {
 export function sellerExportScope() {
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width >= 2 && r.height >= 2; };
   const dialogs = [...document.querySelectorAll('[role="dialog"], [class*="modal" i], [class*="drawer" i]')].filter(visible);
-  const text = dialogs.map((d) => (d.textContent || '').replace(/\s+/g, ' ')).join(' ');
-  const zero = /(?:^|[\s(:])0\s*(?:đơn hàng|đơn|orders?)\b|\(0\)/i.test(text);
-  const checked = [...document.querySelectorAll('[role="dialog"] [aria-checked="true"], [class*="modal" i] [aria-checked="true"], [class*="modal" i] input:checked')]
-    .map((el) => ((el.closest('label') || el.parentElement)?.textContent || '').replace(/\s+/g, ' ').trim())
-    .filter((t) => t && t.length <= 40);
-  return { dialogs: dialogs.length, zero, selected: [...new Set(checked)].slice(0, 5) };
+  // Hộp thoại có nhiều lựa chọn phạm vi, mỗi lựa chọn ghi số đơn riêng, ví dụ "Đơn hàng đã lọc (3878 đơn hàng)" và
+  // "Tất cả đơn hàng đang chờ vận chuyển (0 đơn hàng)". Chỉ lựa chọn ĐANG CHỌN mới quyết định có đơn hay không.
+  const COUNT = /\(\s*(\d[\d.,]*)\s*(?:đơn hàng|đơn|orders?)\s*\)/gi;
+  const matches = (t) => [...t.matchAll(COUNT)];
+  const norm = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const options = [];
+  for (const d of dialogs) {
+    for (const el of d.querySelectorAll('*')) {
+      const t = norm(el.textContent);
+      if (!t || t.length > 120 || matches(t).length !== 1) continue;
+      // Chỉ lấy phần tử nhỏ nhất chứa đúng một số đơn (con của nó không chứa nữa).
+      if ([...el.children].some((c) => matches(norm(c.textContent)).length === 1)) continue;
+      const row = el.closest('label, [role="radio"], [role="option"], [class*="radio" i]') || el.parentElement || el;
+      const ON = /(^|[\s_-])(checked|selected|active)([\s_-]|$)/i;
+      const classes = [row, ...row.querySelectorAll('*')].map((n) => String(n.getAttribute?.('class') || ''));
+      const checked = !!(row.querySelector('input:checked') || row.getAttribute('aria-checked') === 'true'
+        || row.querySelector('[aria-checked="true"]') || classes.some((c) => ON.test(c)));
+      const num = Number(matches(t)[0][1].replace(/[.,]/g, ''));
+      if (!options.some((o) => o.label === t)) options.push({ label: t, count: num, checked });
+    }
+  }
+  const selected = options.filter((o) => o.checked);
+  // Có lựa chọn đang chọn: 0 đơn khi tất cả lựa chọn đó là 0. Không đọc được lựa chọn nào đang chọn: chỉ coi là 0 đơn khi MỌI lựa chọn đều 0.
+  const zero = selected.length ? selected.every((o) => o.count === 0) : (options.length > 0 && options.every((o) => o.count === 0));
+  return { dialogs: dialogs.length, zero, selected: selected.map((o) => o.label).slice(0, 5), options: options.map((o) => `${o.label}${o.checked ? ' [chọn]' : ''}`).slice(0, 6) };
 }
