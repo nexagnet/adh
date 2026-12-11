@@ -17,7 +17,7 @@ permissions: {}
 env:
   SMALL_PR_MAX_FILES: "3"
   SMALL_PR_MAX_LINES: "80"
-  RISKY_REGEX: '(^|/)\.github/|^(infra|deploy|tools|zalo-bridge)/|(^|/)\.claude/|(^|/)\.mcp\.json$|(^|/)\.env|(^|/)(CLAUDE|AGENTS)\.md$|db/migration/|(^|/)pom\.xml$|package(-lock)?\.json$|(^|/)dockerfile|compose[^/]*\.ya?ml$|application[^/]*\.ya?ml$|/vn/shop/crm/(zalo|safety|send|contact|invite|inbox|ai|bot|security|advisor|health|imports)/|(zalo|phone|refus|optout|secret|token|password|credential|auth|login|csrf|breaker|quota)'
+  RISKY_REGEX: '(^|/)\.github/|^(infra|deploy|tools|zalo-bridge)/|(^|/)\.claude/|(^|/)\.mcp\.json$|(^|/)\.env|(^|/)(CLAUDE|AGENTS)\.md$|db/migration/|(^|/)pom\.xml$|package(-lock)?\.json$|(^|/)dockerfile|compose[^/]*\.ya?ml$|application[^/]*\.ya?ml$|/vn/shop/crm/(zalo|safety|send|contact|invite|inbox|ai|bot|security|advisor|health|imports)/|(zalo|phone|refus|optout|secret|token|password|credential|auth|login|csrf|breaker|quota|campaign|config|limit)'
 
 jobs:
   size-gate:
