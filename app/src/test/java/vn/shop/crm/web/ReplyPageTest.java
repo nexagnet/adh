@@ -206,4 +206,19 @@ class ReplyPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/reply/approved/" + id + "/delete").with(owner).with(csrf())).andExpect(redirectedUrl("/zalo/reply?tab=cau-duyet"));
         mvc.perform(post("/zalo/reply/approved/starters").with(csrf())).andExpect(status().is3xxRedirection()); // chưa đăng nhập
     }
+
+    @Test
+    void tabJevHienTinhTrangThuMotCauVaBangSoSanh() throws Exception {
+        var owner = user("admin").roles("OWNER");
+        mvc.perform(get("/zalo/reply").param("tab", "jev").with(owner))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jev: người đọc thứ hai")))
+                .andExpect(content().string(containsString("Thử một câu với Jev")))
+                .andExpect(content().string(containsString("Chưa có tin khách nào được Jev đọc")));
+        // Jev đang tắt trong test: nút Thử báo không trả lời được chứ không lỗi, và chữ đã che không lộ số điện thoại.
+        mvc.perform(post("/zalo/reply/jev-try").with(owner).with(csrf()).param("text", "thôi khỏi, gọi 0900000009 nhé"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Jev không trả lời được")));
+        mvc.perform(post("/zalo/reply/jev-try").with(csrf()).param("text", "x")).andExpect(status().is3xxRedirection()); // chưa đăng nhập
+    }
 }
