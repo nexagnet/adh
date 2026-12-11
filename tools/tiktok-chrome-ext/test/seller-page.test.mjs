@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
-import { sellerState, sellerClick, sellerInstall, sellerDrain } from '../lib/seller-page.js';
+import { sellerState, sellerClick, sellerInstall, sellerDrain, sellerExportScope } from '../lib/seller-page.js';
 
 function load(html, path = '/order') {
   const { document, window } = parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`);
@@ -16,7 +16,7 @@ function load(html, path = '/order') {
   globalThis.location = { origin: 'https://seller-vn.tiktok.com', pathname: path, href: `https://seller-vn.tiktok.com${path}` };
   globalThis.getComputedStyle = () => ({ visibility: 'visible', display: 'block', opacity: '1' });
   const clicked = [];
-  for (const b of document.querySelectorAll('button, a, [role="button"]')) b.click = () => clicked.push(b.textContent.trim());
+  for (const b of document.querySelectorAll('button, a, [role="button"], [role="tab"]')) b.click = () => clicked.push(b.textContent.trim());
   return { document, window, clicked };
 }
 
@@ -72,12 +72,52 @@ test('xác nhận xuất chỉ bấm trong hộp thoại; không có hộp tho�
 });
 
 test('"Tải xuống" ngoài hộp thoại (ví dụ tải ứng dụng) không bao giờ bị bấm', () => {
-  let ctx = load('<a href="/app">Tải xuống</a><button>Xuất</button>');
-  assert.equal(sellerClick('download').ok, false);
+  const ctx = load('<a href="/app">Tải xuống</a><button>Xuất</button>');
+  assert.equal(sellerClick('download', Date.now()).ok, false);
   assert.equal(ctx.clicked.length, 0);
-  ctx = load('<a>Tải xuống</a><div class="arco-drawer"><button>Tải xuống</button></div>');
-  assert.deepEqual(sellerClick('download'), { ok: true, label: 'Tải xuống' });
+});
+
+const rows = `<div role="dialog">
+  <div class="row"><span>Chờ vận chuyển đơn hàng-2026-12-09-10:18.csv</span><button>Tải xuống</button></div>
+  <div class="row"><span>Chờ vận chuyển đơn hàng-2026-12-08-09:00.csv</span><button>Tải xuống</button></div>
+</div>`;
+const T = (h, m) => new Date(2026, 11, 11, h, m).getTime();
+
+test('lịch xuất chỉ có file cũ: KHÔNG bấm Tải xuống (đúng lỗi ngày 11/12: từng bấm file cũ nhất)', () => {
+  const ctx = load(rows);
+  const r = sellerClick('download', T(14, 21), T(14, 22));
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /vừa xuất/);
+  assert.equal(ctx.clicked.length, 0);
+});
+
+test('có dòng file vừa xuất thì chỉ bấm đúng dòng đó, không bấm file cũ', () => {
+  const ctx = load(rows.replace('</div>\n</div>', '</div>\n  <div class="row"><span>Tất cả đơn hàng-2026-12-11-14:22.csv</span><button>Tải xuống</button></div>\n</div>'));
+  // Bố cục thử: dòng mới ở cuối danh sách (đúng chỗ extension từng bấm nhầm file cũ).
+  const r = sellerClick('download', T(14, 21), T(14, 23));
+  assert.deepEqual(r, { ok: true, label: 'Tải xuống' });
   assert.equal(ctx.clicked.length, 1);
+  assert.ok(ctx.document.querySelectorAll('.row')[2].querySelector('button').textContent === 'Tải xuống');
+});
+
+test('không leo lên cả danh sách để đoán: dòng chứa nhiều giờ thì bỏ', () => {
+  const ctx = load('<div role="dialog"><button>Tải xuống</button><p>a-2026-12-11-14:22.csv b-2026-12-11-14:23.csv</p></div>');
+  assert.equal(sellerClick('download', T(14, 21), T(14, 25)).ok, false);
+  assert.equal(ctx.clicked.length, 0);
+});
+
+test('chọn thẻ "Tất cả" (kể cả khi có số đếm) nhưng không bấm "Tất cả" của thứ khác', () => {
+  let ctx = load('<div role="tab">Chờ vận chuyển (0)</div><div role="tab">Tất cả 3.914</div><button>Tất cả cửa hàng</button>');
+  assert.equal(sellerClick('select-all-tab').ok, true);
+  assert.deepEqual(ctx.clicked, ['Tất cả 3.914']);
+});
+
+test('phạm vi xuất: nhận ra hộp thoại báo 0 đơn, và đọc lựa chọn đang chọn', () => {
+  load('<div role="dialog"><label><input type="radio" checked>Đơn hàng đã lọc</label> (0 đơn)</div>');
+  const z = sellerExportScope();
+  assert.equal(z.zero, true);
+  load('<div role="dialog">Xuất 3.914 đơn hàng đã lọc</div>');
+  assert.equal(sellerExportScope().zero, false);
 });
 
 test('việc lạ bị từ chối', () => {
@@ -85,43 +125,77 @@ test('việc lạ bị từ chối', () => {
   assert.equal(sellerClick('cancel-order').ok, false);
 });
 
-test('bộ bắt file ghi lại Blob và đường dẫn tải, mỗi cái một lần', async () => {
+test('bộ bắt file: link tải một lần chỉ được tải ĐÚNG MỘT lần, trong tab, và không để trình duyệt tự tải', async () => {
   // Môi trường trình duyệt giả tối thiểu: sellerInstall vá URL.createObjectURL, HTMLAnchorElement.click và EventTarget.dispatchEvent.
+  const natives = [];
   class FakeEventTarget { dispatchEvent() { return true; } }
   class FakeAnchor extends FakeEventTarget {
     constructor(attrs) { super(); this.attrs = attrs; this.href = ''; this.download = attrs.download ?? ''; }
     hasAttribute(n) { return n in this.attrs; }
-    click() { this.clicks = (this.clicks ?? 0) + 1; }
+    click() { natives.push(this.href); }
   }
-  const saved = { window: globalThis.window, URL: globalThis.URL, A: globalThis.HTMLAnchorElement, E: globalThis.EventTarget };
+  const saved = { window: globalThis.window, URL: globalThis.URL, A: globalThis.HTMLAnchorElement, E: globalThis.EventTarget, fetch: globalThis.fetch };
+  const fetched = [];
   globalThis.window = {};
   globalThis.EventTarget = FakeEventTarget;
   globalThis.HTMLAnchorElement = FakeAnchor;
   globalThis.URL = { createObjectURL: (b) => `blob:test/${b.size}` };
-  // FileReader giả: đọc Blob rồi trả data URL như trình duyệt.
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    if (fetched.filter((u) => u === url).length > 1) return { ok: false, status: 400, headers: { get: () => '' } };
+    return { ok: true, status: 200, headers: { get: (h) => (h === 'content-disposition' ? 'attachment; filename="don.csv"' : '') }, blob: async () => new Blob(['Tracking ID,Product Name\nJT1,Áo']) };
+  };
   globalThis.FileReader = class {
     readAsDataURL(blob) { blob.arrayBuffer().then((ab) => { this.result = `data:;base64,${Buffer.from(ab).toString('base64')}`; this.onload(); }); }
   };
   try {
     assert.equal(sellerInstall(), true);
     assert.equal(sellerInstall(), true, 'cài hai lần không vá chồng');
+    const link = 'https://seller-vn.tiktok.com/easesafe/oec_trade_order_export/object/x?use-disposable=1';
     const a = new FakeAnchor({ download: '' });
-    a.href = URL.createObjectURL(new Blob(['Tracking ID,Product Name\nJT1,Áo']));
-    a.click();
-    const b = new FakeAnchor({ download: '' });
-    b.href = 'https://cdn.example/export/don.csv?sig=1';
-    b.click(); b.click();
-    const c = new FakeAnchor({});
-    c.href = 'https://seller-vn.tiktok.com/help'; // liên kết thường, không phải tải file
-    c.click();
+    a.href = link;
+    a.click(); a.click(); // trang bấm hai lần: vẫn chỉ tải một lần
+    const d = new FakeAnchor({ download: '' }); d.href = link; d.dispatchEvent({ type: 'click' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(fetched, [link], 'link một lần chỉ được dùng một lần');
+    assert.deepEqual(natives, [], 'không để trình duyệt tự tải (file có dữ liệu người mua không rơi xuống ổ đĩa)');
+    const blobA = new FakeAnchor({ download: 'b.csv' });
+    blobA.href = URL.createObjectURL(new Blob(['x,y']));
+    blobA.click();
+    const plain = new FakeAnchor({});
+    plain.href = 'https://seller-vn.tiktok.com/help';
+    plain.click();
+    assert.deepEqual(natives, ['https://seller-vn.tiktok.com/help'], 'liên kết thường vẫn chạy bình thường');
     const got = await sellerDrain();
-    assert.equal(got.files.length, 1);
+    assert.equal(got.files.length, 2);
+    assert.equal(got.files[0].name, 'don.csv');
     assert.equal(Buffer.from(got.files[0].b64, 'base64').toString('utf8'), 'Tracking ID,Product Name\nJT1,Áo');
-    assert.deepEqual(got.urls.map((u) => u.url), ['https://cdn.example/export/don.csv?sig=1']);
+    assert.deepEqual(got.errors, []);
+    assert.equal(got.pending, 0);
     const again = await sellerDrain();
-    assert.equal(again.files.length + again.urls.length, 0);
+    assert.equal(again.files.length, 0);
   } finally {
     delete globalThis.FileReader;
-    Object.assign(globalThis, { window: saved.window, URL: saved.URL, HTMLAnchorElement: saved.A, EventTarget: saved.E });
+    Object.assign(globalThis, { window: saved.window, URL: saved.URL, HTMLAnchorElement: saved.A, EventTarget: saved.E, fetch: saved.fetch });
+  }
+});
+
+test('bộ bắt file: tải lỗi thì báo lỗi ngắn, không tải lại', async () => {
+  class FakeEventTarget { dispatchEvent() { return true; } }
+  class FakeAnchor extends FakeEventTarget { constructor() { super(); this.href = ''; } hasAttribute() { return true; } click() {} }
+  const saved = { window: globalThis.window, URL: globalThis.URL, A: globalThis.HTMLAnchorElement, E: globalThis.EventTarget, fetch: globalThis.fetch };
+  let calls = 0;
+  globalThis.window = {}; globalThis.EventTarget = FakeEventTarget; globalThis.HTMLAnchorElement = FakeAnchor;
+  globalThis.URL = { createObjectURL: () => 'blob:x' };
+  globalThis.fetch = async () => { calls++; return { ok: false, status: 400, headers: { get: () => '' } }; };
+  try {
+    sellerInstall();
+    const a = new FakeAnchor(); a.href = 'https://seller-vn.tiktok.com/x/oec_trade_order_export/y'; a.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const got = await sellerDrain();
+    assert.deepEqual(got.errors, ['mã 400']);
+    assert.equal(calls, 1);
+  } finally {
+    Object.assign(globalThis, { window: saved.window, URL: saved.URL, HTMLAnchorElement: saved.A, EventTarget: saved.E, fetch: saved.fetch });
   }
 });
