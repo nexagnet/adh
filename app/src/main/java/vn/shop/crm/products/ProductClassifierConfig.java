@@ -15,14 +15,14 @@ import java.util.Map;
 class ProductClassifierConfig {
 
     @Bean
-    ProductClassifiers productClassifiers(ProductAiClassifier llm, DecisionGate gate, ProductAiProperties props) {
+    ProductClassifiers productClassifiers(ProductAiClassifier llm, DecisionGate gate, ProductAiProperties props, ProductCatalog catalog) {
         String def = props.provider().strip().toLowerCase(Locale.ROOT);
         if (!def.equals("llm") && !def.equals("jev")) {
             throw new IllegalStateException("APP_PRODUCT_AI_PROVIDER chỉ nhận llm hoặc jev.");
         }
         Map<String, ProductClassifierBackend> all = new LinkedHashMap<>();
         all.put("llm", ProductClassifierBackend.of(llm));
-        all.put("jev", new JevProductClassifier(gate));
+        all.put("jev", new JevProductClassifier(gate, catalog::text));
         return new ProductClassifiers(all, def);
     }
 }

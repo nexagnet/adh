@@ -19,9 +19,11 @@ import java.util.List;
 public class ProductGroupController {
 
     private final ProductGroupService groups;
+    private final ProductCatalog catalog;
 
-    public ProductGroupController(ProductGroupService groups) {
+    public ProductGroupController(ProductGroupService groups, ProductCatalog catalog) {
         this.groups = groups;
+        this.catalog = catalog;
     }
 
     private static String by(Principal p) {
@@ -35,6 +37,8 @@ public class ProductGroupController {
         model.addAttribute("rows", groups.products(onlyUnassigned));
         model.addAttribute("show", onlyUnassigned ? "chua-gan" : "tat-ca");
         model.addAttribute("options", ProductGroupService.ASSIGNABLE);
+        model.addAttribute("catalog", catalog.text());
+        model.addAttribute("catalogMax", ProductCatalog.MAX_CHARS);
         model.addAttribute("aiEnabled", groups.aiEnabled());
         model.addAttribute("providers", groups.providers());
         model.addAttribute("aiMisses", groups.aiMisses());
@@ -111,6 +115,13 @@ public class ProductGroupController {
         redirect.addFlashAttribute("done", n == 0 ? "Không có sản phẩm nào cần hỏi lại."
                 : "Đã cho phép hỏi lại " + n + " sản phẩm. Bấm «Nhờ AI đề xuất» để hỏi.");
         return "redirect:/product-groups";
+    }
+
+    @PostMapping("/catalog")
+    public String saveCatalog(@RequestParam(defaultValue = "") String text, Principal user, RedirectAttributes redirect) {
+        catalog.save(text, by(user));
+        redirect.addFlashAttribute("done", "Đã lưu thông tin hàng cho AI. Các lần nhờ AI xếp nhóm từ giờ sẽ đọc kèm.");
+        return "redirect:/product-groups#thong-tin-hang";
     }
 
     @PostMapping("/goods-run")

@@ -9,7 +9,7 @@
             <h1>Đơn TikTok: chọn cột</h1>
             <p class="hint">Đã nhận file <strong th:text="${view.filename}">file.xlsx</strong>
                 (tiêu đề ở dòng <span th:text="${view.headerRow}">1</span>). Hệ thống đã đoán sẵn các cột, bạn chỉ cần kiểm tra lại.
-                Các cột khác trong file (người mua, địa chỉ...) không được đọc.</p>
+                Cột người mua (ID TikTok, số điện thoại, tên, địa chỉ) chỉ được đọc để tạo hoặc ghép khách; chọn «không có cột này» nếu không muốn tạo khách. Các cột khác trong file không được đọc.</p>
         </div>
     </header>
     <ol th:replace="~{fragments :: steps(2)}"></ol>
@@ -29,6 +29,7 @@
                 </select>
             </div>
         </div>
+        <p class="hint">Khách chỉ được tạo từ đơn đã có mã vận đơn, và cần cột <strong>ID tài khoản TikTok</strong> hoặc <strong>số điện thoại</strong>. TikTok thường che số điện thoại (có dấu *): số bị che được bỏ qua, khách sẽ được lưu bằng ID TikTok.</p>
         <p class="hint">Nên chọn <strong>SKU người bán</strong> (Seller SKU) nếu có: mỗi SKU được gán nhóm một lần. Không có SKU thì hệ thống gom theo tên sản phẩm.</p>
         <div class="actions">
             <button type="submit" class="btn">Xem trước</button>

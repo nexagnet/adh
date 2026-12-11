@@ -375,7 +375,7 @@ public class ProposalService {
         int count = (int) Math.min(e.count(), Math.min(available, invites.maxCampaign()));
         if (count < 1) {
             throw new ImportException("Hiện không còn khách nào ở khu vực này (theo cách chọn khách của đề xuất) đủ điều kiện mời và chưa từng được mời, nên chưa tạo được chiến dịch. "
-                    + "Hãy duyệt thêm khách ở mục Danh sách mời, hoặc bỏ qua đề xuất này.");
+                    + "Hãy duyệt thêm khách ở trang Khách hàng (danh sách mời), hoặc bỏ qua đề xuất này.");
         }
         long campaignId = invites.createCampaign(e.name(), e.template(), e.expiresDays(), count, e.area(), e.filter());
         // Lịch, khung giờ và hạn mức ngày AI đề xuất được đặt vào chiến dịch, nhưng luôn KẸP trong trần hệ thống (chỉ chặt hơn, không bao giờ nới).

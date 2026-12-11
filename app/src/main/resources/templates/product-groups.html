@@ -19,6 +19,9 @@
         <span th:text="${result.validRows}">0</span> dòng hàng của <span th:text="${result.orders}">0</span> vận đơn;
         <span th:text="${result.linkedOrders}">0</span> vận đơn nối được với đơn đã có, <span th:text="${result.unlinkedOrders()}">0</span> chưa có đơn trong Adh.
         Có <span th:text="${result.newProducts}">0</span> sản phẩm mới cần gán nhóm ở bảng bên dưới.
+        <span th:if="${result.customers != null}">Khách: <span th:text="${result.customers.created + result.customers.createdIdOnly}">0</span> khách mới
+            (<span th:text="${result.customers.createdIdOnly}">0</span> chỉ có ID TikTok), <span th:text="${result.customers.matched}">0</span> ghép vào khách đã có.
+            <a th:href="@{/customers(source='TIKTOK')}">Xem khách TikTok</a></span>
     </div>
 
     <div class="cards c5">
@@ -102,6 +105,17 @@
                 </tr>
             </table>
         </div>
+    </section>
+
+    <section id="thong-tin-hang" data-sub="Thông tin hàng cho AI">
+        <h2>Thông tin hàng cho AI</h2>
+        <p class="hint">AI đọc phần này mỗi khi xếp nhóm, để hiểu chữ viết tắt và đơn tùy chỉnh không có trên TikTok.
+            Chỉ ghi thông tin sản phẩm, không ghi thông tin khách.</p>
+        <form th:action="@{/product-groups/catalog}" method="post">
+            <textarea name="text" rows="14" aria-label="Thông tin hàng cho AI" th:attr="maxlength=${catalogMax}"
+                      th:text="${catalog}"></textarea>
+            <button type="submit" class="btn">Lưu thông tin hàng</button>
+        </form>
     </section>
 
     <section id="chay-mot-lan" data-sub="Chạy một lần">

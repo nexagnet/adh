@@ -36,15 +36,20 @@ public record CustomerColumn(String key, String label, Kind kind, String param, 
     private static final CustomerColumn NOTE = new CustomerColumn("note", "Ghi chú", Kind.SELECT, "note",
             Arrays.stream(CustomerQuery.NoteFilter.values()).map(a -> new Option(a.name(), a.label())).toList());
 
-    /** Cột hiện theo danh sách đang xem: mua 1 lần có duyệt mời và lời mời, mua từ 2 lần có số lần mua và ghi chú. */
+    private static final CustomerColumn SOURCE = new CustomerColumn("source", "Khách từ", Kind.SELECT, "source",
+            Arrays.stream(CustomerQuery.Source.values()).map(a -> new Option(a.name(), a.label())).toList());
+    private static final CustomerColumn MESSAGED = new CustomerColumn("messaged", "Đã nhắn", Kind.SELECT, "messaged",
+            Arrays.stream(CustomerQuery.Messaged.values()).map(a -> new Option(a.name(), a.label())).toList());
+
+    /** Cột hiện theo danh sách đang xem: mua 1 lần có duyệt mời và lời mời, mua từ 2 lần có số lần mua và ghi chú; mọi danh sách có "Khách từ" và "Đã nhắn". */
     public static List<CustomerColumn> forSegment(Segment segment) {
         if (segment == Segment.ONE_TIME) {
-            return List.of(PHONE, NAME, ADDRESS, AREA, LAST, APPROVAL, INVITE);
+            return List.of(PHONE, NAME, ADDRESS, AREA, LAST, SOURCE, APPROVAL, INVITE, MESSAGED);
         }
         if (segment == Segment.REPEAT) {
-            return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, NOTE);
+            return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SOURCE, MESSAGED, NOTE);
         }
-        return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SEGMENT, NOTE);
+        return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SEGMENT, SOURCE, APPROVAL, MESSAGED, NOTE);
     }
 
     public static Set<String> keys(List<CustomerColumn> columns) {

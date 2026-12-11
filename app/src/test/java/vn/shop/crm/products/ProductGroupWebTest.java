@@ -60,6 +60,21 @@ class ProductGroupWebTest extends AbstractPostgresTest {
     }
 
     @Test
+    void napThongTinHangChoAi() throws Exception {
+        var owner = user("admin").roles("OWNER");
+        mvc.perform(post("/product-groups/catalog").param("text", "x").with(owner)).andExpect(status().isForbidden());
+        mvc.perform(post("/product-groups/catalog").param("text", "Bộ mẫu gồm pin và quạt, giá 380000đ.").with(owner).with(csrf()))
+                .andExpect(redirectedUrl("/product-groups#thong-tin-hang"));
+        mvc.perform(get("/product-groups").with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Bộ mẫu gồm pin và quạt, giá 380000đ.")));
+        // có số điện thoại thì không lưu: chữ cũ còn nguyên
+        mvc.perform(post("/product-groups/catalog").param("text", "Gọi 0912000111").with(owner).with(csrf()));
+        mvc.perform(get("/product-groups").with(owner))
+                .andExpect(content().string(containsString("Bộ mẫu gồm pin và quạt")))
+                .andExpect(content().string(not(containsString("0912000111"))));
+    }
+
+    @Test
     void luongNhapGanNhomVaXemTrang() throws Exception {
         var owner = user("admin").roles("OWNER");
         mvc.perform(get("/imports/tiktok").with(owner)).andExpect(status().isOk())

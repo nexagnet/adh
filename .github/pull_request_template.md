@@ -1,3 +1,10 @@
+## Cờ bỏ qua (Claude Code tự đánh trước khi đẩy PR; điều kiện ở CLAUDE.md mục 10)
+
+Đổi `no` thành `yes` chỉ khi PR đủ điều kiện; để nguyên `no` thì review và CI chạy như thường.
+
+skip-review: no
+skip-ci: no
+
 ## Việc làm
 
 Mục tiêu của PR trong một hai câu: đổi gì, vì sao, và có đổi hành vi gửi tin hay không.

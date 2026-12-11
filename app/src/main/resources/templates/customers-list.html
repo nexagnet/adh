@@ -4,6 +4,7 @@
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
 <main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
     <header class="page-head">
         <div class="titles">
             <h1>
@@ -12,14 +13,39 @@
                 <span th:if="${review}" th:text="${segment == null} ? 'Khách cần kiểm tra' : '— cần kiểm tra'">Khách cần kiểm tra</span>
             </h1>
             <p class="hint" th:if="${segment != null and segment.name() == 'REPEAT'}">Xem lịch sử mua và tư vấn riêng cho khách.</p>
-            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Danh sách gộp theo số điện thoại nhận hàng.</p>
+            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Mọi khách ở một nơi: khách từ J&amp;T, Viettel Post và TikTok, gộp theo số điện thoại.
+                Khách TikTok chưa có số điện thoại được ghi bằng ID tài khoản TikTok và không bao giờ được mời hay nhắn Zalo.</p>
         </div>
         <div class="actions">
+            <a class="btn" th:href="@{/campaigns}">Tạo chiến dịch mời</a>
             <a class="btn secondary" th:href="@{${links.export()}}">Tải bảng tính Excel</a>
         </div>
     </header>
 
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã xóa.</div>
+
+    <section class="invite-summary" data-sub="Danh sách mời" aria-label="Số khách theo tình trạng duyệt mời">
+        <p class="hint">Danh sách mời: chỉ khách mua 1 lần đã được duyệt, không cần kiểm tra và không từ chối mới được mời. Bấm một ô để lọc bảng bên dưới.</p>
+        <div class="chips">
+            <a class="chip" th:href="@{/customers(segment='ONE_TIME', approval='ELIGIBLE')}">Đủ điều kiện mời <span class="n" th:text="${stats.eligible}">0</span></a>
+            <a class="chip" th:href="@{/customers(segment='ONE_TIME', approval='PENDING')}">Chờ duyệt <span class="n" th:text="${stats.candidates}">0</span></a>
+            <a class="chip" th:href="@{/customers(segment='ONE_TIME', review='true')}">Cần kiểm tra <span class="n" th:text="${stats.oneTimeNeedsReview}">0</span></a>
+            <a class="chip" th:href="@{/customers(segment='ONE_TIME', approval='BLOCKED')}">Đã chặn <span class="n" th:text="${stats.blocked}">0</span></a>
+            <a class="chip" th:href="@{/customers(segment='ONE_TIME', approval='REFUSED')}">Từ chối <span class="n" th:text="${stats.optedOut}">0</span></a>
+            <span class="chip" th:if="${stats.erased > 0}">Đã xóa <span class="n" th:text="${stats.erased}">0</span></span>
+        </div>
+        <form class="panel strong stack" th:if="${stats.candidates > 0}" th:action="@{/contacts/approve-all}" method="post">
+            <h2>Duyệt <span th:text="${stats.candidates}">0</span> khách đang chờ</h2>
+            <label class="check inline-label fw-normal">
+                <input type="checkbox" name="confirm" value="true">
+                <span th:text="'Tôi xác nhận: ' + ${statement}">Chủ cửa hàng chịu trách nhiệm</span>
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn">Duyệt <span th:text="${stats.candidates}">0</span> khách</button>
+                <span class="muted">Duyệt chưa gửi tin cho ai. Mỗi lần duyệt được ghi vào nhật ký của từng khách.</span>
+            </div>
+        </form>
+    </section>
 
 
     <p class="notice info" th:if="${segment != null and segment.name() == 'REPEAT'}">
@@ -165,7 +191,8 @@
             <tr th:each="c : ${page.items}">
                 <td th:each="col : ${columns}" th:switch="${col.key}" th:classappend="${col.key == 'purchases'} ? 'num'" th:attr="data-col=${col.key}">
                     <th:block th:case="'phone'" th:with="delivery=${latestZalo[c.id]}">
-                        <a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.displayPhone()}">0912 345 678</a>
+                        <a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.displayPhone()}" th:classappend="${!c.hasPhone()} ? 'muted'">0912 345 678</a>
+                        <span class="sub-line" th:if="${!c.hasPhone()}" th:text="|ID TikTok: ${c.tiktokId}|">ID TikTok: nguoimua123</span>
                         <span class="sub-line" th:if="${delivery != null}">
                             <span th:text="|Zalo gửi gần nhất · ${delivery.accountLabel}|">Zalo gửi gần nhất · Tài khoản phụ 1</span>
                             <span th:text="|· ${#temporals.format(delivery.at, 'dd/MM HH:mm')}|">· 20/11 15:03</span>
@@ -179,12 +206,32 @@
                     <span th:case="'last'" th:text="${c.lastOrderOn != null} ? ${#temporals.format(c.lastOrderOn, 'dd/MM/yyyy')} : ''">01/01/2026</span>
                     <span th:case="'segment'" th:text="${c.segment.label()}">Mua 1 lần</span>
                     <th:block th:case="'approval'">
-                        <span class="badge warn" th:if="${c.needsReview}">Cần kiểm tra</span>
-                        <th:block th:unless="${c.needsReview}" th:with="a=${states.get(c.id).approval}">
-                            <span class="badge ok" th:if="${a == 'Đã duyệt'}">Đã duyệt</span>
-                            <span class="badge" th:if="${a == 'Chưa duyệt'}">Chờ duyệt</span>
-                            <span class="badge bad" th:if="${a == 'Bị chặn'}">Đã chặn</span>
-                            <span class="badge bad" th:if="${a == 'Không được liên hệ'}">Đã từ chối</span>
+                        <span class="muted" th:if="${!c.hasPhone()}">—</span>
+                        <th:block th:if="${c.hasPhone()}">
+                            <span class="badge warn" th:if="${c.needsReview}">Cần kiểm tra</span>
+                            <th:block th:unless="${c.needsReview}" th:with="a=${states.get(c.id).approval}">
+                                <span class="badge ok" th:if="${a == 'Đã duyệt'}">Đã duyệt</span>
+                                <span class="badge" th:if="${a == 'Chưa duyệt' and c.segment.name() == 'ONE_TIME'}">Chờ duyệt</span>
+                                <span class="muted" th:if="${a == 'Chưa duyệt' and c.segment.name() != 'ONE_TIME'}">—</span>
+                                <span class="badge bad" th:if="${a == 'Bị chặn'}">Đã chặn</span>
+                                <span class="badge bad" th:if="${a == 'Không được liên hệ'}">Đã từ chối</span>
+                            </th:block>
+                            <span class="sub-line" th:if="${basis[c.id] != null and !c.needsReview and basis[c.id].recordedAt != null}"
+                                  th:title="|Bằng chứng: ${@labels.evidence(basis[c.id].evidenceRef)}|"
+                                  th:text="|duyệt ${#temporals.format(basis[c.id].recordedAt, 'dd/MM/yyyy')}|">duyệt 01/01/2026</span>
+                        </th:block>
+                    </th:block>
+                    <th:block th:case="'source'">
+                        <span class="badge" th:each="src : ${c.sources()}" th:text="${src.label()}">J&amp;T</span>
+                        <span class="muted" th:if="${c.sources().isEmpty()}">Chưa rõ</span>
+                        <span class="sub-line" th:if="${c.hasPhone() and c.tiktokId != null}" th:text="|ID TikTok: ${c.tiktokId}|">ID TikTok: nguoimua123</span>
+                    </th:block>
+                    <th:block th:case="'messaged'">
+                        <span class="badge ok" th:if="${c.messaged()}">Đã nhắn</span>
+                        <span class="sub-line" th:if="${c.messaged()}" th:text="${#temporals.format(c.messagedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026 10:00</span>
+                        <th:block th:unless="${c.messaged()}">
+                            <span class="badge">Chưa nhắn</span>
+                            <span class="sub-line" th:if="${!c.hasPhone()}">Chưa có số để nhắn</span>
                         </th:block>
                     </th:block>
                     <th:block th:case="'invite'">
