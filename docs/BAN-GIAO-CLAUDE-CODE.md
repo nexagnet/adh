@@ -84,7 +84,7 @@ Chi tiết: [HUONG-DAN-PHAN-TICH-DU-LIEU.md](HUONG-DAN-PHAN-TICH-DU-LIEU.md).
 
 1. Mỗi việc một nhánh `claude/project-thread-*` (hoặc `codex/*` nếu dùng Codex) từ `main` mới; sau khi gộp thì khởi lại nhánh từ `main`. PR nhỏ, một việc.
 2. **Mở PR dạng THƯỜNG** (không nháp): Claude Action trước đây bỏ qua PR nháp (nay `review_drafts` đã bật, nhưng vẫn mở dạng thường cho chắc). Mô tả theo mẫu `.github/pull_request_template.md`: đánh dấu vùng rủi ro (cổng gửi tin, cầu dao, mã lỗi Zalo, số điện thoại, `.env`/`infra`, chặn trùng, migration). Backend phải review kỹ (đọc diff, chạy test) và **ghi kết quả review vào mô tả PR**.
-3. **CHỜ review của Claude Action** (workflow `nexagnet-claude-reviewer`), đọc bình luận, sửa điểm đúng, rồi mới gộp. Chỉ review này là chính thức. CI phải xanh (`ci`: test Java, test cầu nối; `image`).
+3. **CHỜ review của Claude Action** (workflow `nexagnet-claude-reviewer`), đọc bình luận, sửa điểm đúng, rồi mới gộp. Chỉ review này là chính thức. **Ngoại lệ 11/12/2026:** PR nhỏ (tối đa 3 tệp, 80 dòng, chỉ tài liệu/mẫu trang/CSS/test) được bỏ qua Claude review, gộp khi CI xanh (CLAUDE.md mục 10). CI phải xanh (`ci`: test Java, test cầu nối; `image`).
 4. **PR chỉ tài liệu hoặc code thường:** được tự gộp khi CI xanh, không xung đột và review đạt. **PR đụng `infra/`, `deploy/`, `.github/`, `CLAUDE.md`:** Claude Action chỉ nhận xét để tham khảo, workflow `review-helper` ghi "cần người xem tay"; **Phùng Việt đọc diff và gộp tay**. PR đụng `.claude`, `tools/autopilot`, `.mcp.json`, `.env` thì cổng chặn hẳn.
 5. Gộp vào `main` là lên production (CD). Đừng gộp PR đụng Zalo/cầu nối vào lúc 08:00 đến 22:00 nếu không cần.
 
