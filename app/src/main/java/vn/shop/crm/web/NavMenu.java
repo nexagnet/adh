@@ -110,7 +110,6 @@ public class NavMenu {
                         item("Khách hàng", "/customers", "/customers", 0, key),
                         item("Nhập đơn", "/imports", "/imports", 0, key))),
                 new Group("Chiến dịch", List.of(
-                        item("Danh sách mời", "/contacts", "/contacts", 0, key),
                         item("Chiến dịch mời", "/campaigns", "/campaigns", proposals.open().size(), key),
                         item("Nhóm Zalo", "/groups", "/groups", invites.friendStats().readyToAdd(), key),
                         item("Hiệu quả chiến dịch", "/performance", "/performance", 0, key))),

@@ -34,12 +34,10 @@ public class ContactController {
 
     // ---------- danh sách mời ----------
 
+    /** Trang "Danh sách mời" đã gộp vào danh sách khách: địa chỉ cũ chuyển sang bảng khách, lọc sẵn khách đã duyệt (link cũ không hỏng). */
     @GetMapping("/contacts")
-    public String invites(@RequestParam(defaultValue = "1") int page, Model model) {
-        model.addAttribute("stats", contacts.stats());
-        model.addAttribute("page", contacts.inviteList(page, 50));
-        model.addAttribute("statement", ContactService.STATEMENT);
-        return "contacts";
+    public String invites() {
+        return "redirect:/customers?segment=ONE_TIME&approval=ELIGIBLE";
     }
 
     @PostMapping("/contacts/approve-all")
@@ -49,7 +47,7 @@ public class ContactController {
         }
         int n = contacts.approveAllCandidates();
         redirect.addFlashAttribute("flash", "Đã duyệt " + n + " khách vào danh sách đủ điều kiện mời.");
-        return "redirect:/contacts";
+        return "redirect:/customers?segment=ONE_TIME&approval=ELIGIBLE";
     }
 
     // ---------- thao tác trên một khách ----------

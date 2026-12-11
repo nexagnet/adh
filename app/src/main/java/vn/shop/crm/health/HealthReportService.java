@@ -25,7 +25,7 @@ public class HealthReportService {
     public static final int ERROR_DAYS = 7;
     private static final String VN = "Asia/Ho_Chi_Minh";
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_]{1,24}");
-    private static final String NOT_TEST = "c.phone NOT IN (SELECT phone FROM zalo_test_number)";
+    private static final String NOT_TEST = "(c.phone IS NOT NULL AND c.phone NOT IN (SELECT phone FROM zalo_test_number))";
 
     private final JdbcClient jdbc;
 

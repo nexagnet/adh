@@ -21,6 +21,29 @@
         <div class="card"><div class="big" th:text="${report.newProducts}">0</div><div class="label">Sản phẩm mới cần gán nhóm (trên <span th:text="${report.products}">0</span>)</div></div>
     </div>
 
+    <div class="cards c5" th:if="${report.customers != null}">
+        <div class="card"><div class="big" th:text="${report.customers.buyers}">0</div><div class="label">Người mua khác nhau trong file</div></div>
+        <div class="card"><div class="big" th:text="${report.customers.matched}">0</div><div class="label">Ghép vào khách đã có</div></div>
+        <div class="card"><div class="big" th:text="${report.customers.created}">0</div><div class="label">Khách mới có số điện thoại</div></div>
+        <div class="card"><div class="big" th:text="${report.customers.createdIdOnly}">0</div><div class="label">Khách mới chỉ có ID TikTok</div></div>
+        <div class="card"><div class="big" th:text="${report.customers.idAdded}">0</div><div class="label">Khách đã có được ghi thêm ID TikTok</div></div>
+    </div>
+    <div class="notice" th:if="${report.customers != null and report.customers.createdIdOnly > 0}">
+        <strong><span th:text="${report.customers.createdIdOnly}">0</span> khách mới chỉ có ID TikTok (chưa có số điện thoại)</strong>
+        Họ hiện ở trang Khách hàng, cột «Khách từ» là TikTok. Hệ thống không mời, không nhắn Zalo và không xếp nhóm cho họ.
+    </div>
+    <div class="notice" th:if="${report.customers != null and report.customers.noIdentity > 0}">
+        <strong><span th:text="${report.customers.noIdentity}">0</span> dòng có mã vận đơn nhưng không có ID TikTok lẫn số điện thoại thật</strong>
+        Không tạo được khách từ các dòng này (số bị che và chưa chọn cột ID).
+    </div>
+    <div class="notice" th:if="${report.customers != null and report.customers.conflicts > 0}">
+        <strong><span th:text="${report.customers.conflicts}">0</span> ID TikTok đã thuộc một khách khác</strong>
+        Giữ nguyên, không tự gộp.
+    </div>
+    <div class="notice info" th:if="${report.customers == null}">
+        Bạn chưa chọn cột người mua (ID TikTok hoặc số điện thoại), nên lần nhập này không tạo khách.
+    </div>
+
     <div class="notice" th:if="${report.withoutTracking > 0}">
         <strong><span th:text="${report.withoutTracking}">0</span> dòng chưa có mã vận đơn nên bỏ qua</strong>
         Thường là đơn chưa giao cho hãng hoặc đã hủy.

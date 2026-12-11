@@ -101,7 +101,7 @@ người duyệt theo quy tắc của Reviewer dùng chung.
 
 ## Mốc 1B: cơ sở liên hệ và quyền dữ liệu (đã cài)
 
-- **Mặc định KHÔNG được liên hệ.** Khách chỉ vào *Danh sách mời* (`/contacts`) khi đồng thời: mua đúng 1 lần, không bị gắn "cần kiểm tra", đã được duyệt, và SĐT không nằm trong danh sách từ chối. Điều kiện nằm ngay trong truy vấn, nên khách mua từ 2 lần **không bao giờ** vào danh sách này (có test ép dòng sai vẫn bị chặn).
+- **Mặc định KHÔNG được liên hệ.** Khách chỉ vào danh sách mời (trang *Khách hàng* `/customers`, đã gộp từ `/contacts`; địa chỉ cũ tự chuyển hướng) khi đồng thời: mua đúng 1 lần, không bị gắn "cần kiểm tra", đã được duyệt, và SĐT không nằm trong danh sách từ chối. Điều kiện nằm ngay trong truy vấn, nên khách mua từ 2 lần **không bao giờ** vào danh sách này (có test ép dòng sai vẫn bị chặn).
 - Duyệt hàng loạt bắt buộc tích ô *"Chủ cửa hàng chịu trách nhiệm"* (quyết định D3). Mỗi lần duyệt ghi bằng chứng (vận đơn giao thành công), người duyệt và nhật ký. **Duyệt chưa gửi tin cho ai.**
 - *Từ chối / ngừng liên hệ* là vĩnh viễn trong ứng dụng (không có nút gỡ), kể cả khi nhập lại file.
 - *Xóa dữ liệu một khách* (gõ `XOA` để xác nhận): xóa khách, mọi vận đơn, dòng lỗi nhập chứa SĐT đó và các lô nhập chưa xác nhận. Chỉ giữ **mã băm** SĐT để không nhập lại hay liên hệ lại, và nhật ký chỉ có 3 số cuối.

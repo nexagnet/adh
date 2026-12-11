@@ -55,6 +55,9 @@ public class ReviewDiagnosisService {
 
     /** Hồ sơ của một khách; rỗng nếu khách không còn lý do nào bị gắn cờ theo dữ liệu hiện tại. */
     public java.util.Optional<ReviewDiagnosis> forCustomer(String phone) {
+        if (phone == null) {
+            return java.util.Optional.empty(); // khách chỉ có ID TikTok chưa có số: chưa có đơn nào để chẩn đoán
+        }
         return java.util.Optional.ofNullable(diagnose(List.of(phone)).get(phone));
     }
 

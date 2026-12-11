@@ -279,9 +279,9 @@ public class InviteService {
         List<ContactService.Invitee> picked = contacts.eligibleNotInvited(count, scope, filter);
         if (picked.isEmpty()) {
             throw new ImportException(scope == null
-                    ? "Chưa có khách nào đủ điều kiện mời và chưa từng được mời. Hãy duyệt khách ở mục Danh sách mời trước."
+                    ? "Chưa có khách nào đủ điều kiện mời và chưa từng được mời. Hãy duyệt khách ở trang Khách hàng (danh sách mời) trước."
                     : "Chưa có khách nào ở khu vực này đủ điều kiện mời và chưa từng được mời. "
-                    + "Hãy duyệt thêm khách ở mục Danh sách mời, hoặc chọn khu vực khác.");
+                    + "Hãy duyệt thêm khách ở trang Khách hàng (danh sách mời), hoặc chọn khu vực khác.");
         }
         long campaignId = jdbc.sql("""
                         INSERT INTO invitation_campaign (name, message_template, expires_days, created_by, geo_scope, customer_filter, max_purchases, pinned_group_id)

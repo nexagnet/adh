@@ -58,6 +58,12 @@ public final class CustomerFilterChips {
         if (q.note() != null) {
             chips.add(new Chip("Ghi chú: " + q.note().label(), links.without("note")));
         }
+        if (q.source() != null) {
+            chips.add(new Chip("Khách từ: " + q.source().label(), links.without("source")));
+        }
+        if (q.messaged() != null) {
+            chips.add(new Chip("Đã nhắn: " + q.messaged().label(), links.without("messaged")));
+        }
         return chips;
     }
 

@@ -35,7 +35,7 @@
             <ul>
                 <li th:if="${contact.candidates > 0}">
                     <span><span class="todo-num blue" th:text="${contact.candidates}">0</span>khách mua 1 lần đang chờ bạn duyệt để được mời vào nhóm</span>
-                    <a class="btn" th:href="@{/contacts}">Duyệt danh sách mời</a>
+                    <a class="btn" th:href="@{/customers(segment='ONE_TIME', approval='PENDING')}">Duyệt danh sách mời</a>
                 </li>
                 <li th:if="${friend.readyToAdd > 0}">
                     <span><span class="todo-num" th:classappend="${friend.overdue > 0} ? 'red'" th:text="${friend.readyToAdd}">0</span><th:block

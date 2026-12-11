@@ -52,6 +52,10 @@ public class CustomerController {
         model.addAttribute("states", contacts.inviteStates(ids));
         model.addAttribute("notes", contacts.notes(ids));
         model.addAttribute("latestZalo", zaloHistory.latest(ids));
+        model.addAttribute("basis", contacts.approvedBasis(ids));
+        // Phần "danh sách mời" (trước là trang /contacts): số khách theo tình trạng duyệt và nút duyệt hàng loạt.
+        model.addAttribute("stats", contacts.stats());
+        model.addAttribute("statement", ContactService.STATEMENT);
         // Số trên hai nút "Tất cả" và "Cần kiểm tra" theo đúng bộ lọc đang chọn.
         model.addAttribute("allCount", query.review() ? customers.search(query.withReview(false), 1).total() : pageResult.total());
         model.addAttribute("reviewCount", query.review() ? pageResult.total() : customers.search(query.withReview(true), 1).total());
@@ -131,12 +135,16 @@ public class CustomerController {
         Segment segment = query.segment();
         boolean review = query.review();
         List<List<String>> rows = customers.listAll(query).stream().map(c -> List.of(
-                PhoneNormalizer.toDisplay(c.phone()), c.name() == null ? "" : c.name(),
+                c.hasPhone() ? PhoneNormalizer.toDisplay(c.phone()) : "", c.name() == null ? "" : c.name(),
                 c.address() == null ? "" : c.address(), c.provinceLabel(), c.regionLabel(), String.valueOf(c.successfulPurchases()),
                 c.segment().label(), c.lastOrderOn() == null ? "" : c.lastOrderOn().format(DATE),
-                c.needsReview() ? c.reviewReasonLabels().stream().collect(Collectors.joining("; ")) : "")).toList();
+                c.needsReview() ? c.reviewReasonLabels().stream().collect(Collectors.joining("; ")) : "",
+                c.sources().stream().map(CustomerQuery.Source::label).collect(Collectors.joining("; ")),
+                c.messagedAt() == null ? "Chưa nhắn" : "Đã nhắn " + c.messagedAt().format(DATE),
+                c.tiktokId() == null ? "" : c.tiktokId())).toList();
         byte[] body = CsvOut.write(List.of("so_dien_thoai", "ten", "dia_chi",
-                "tinh_thanh", "mien", "so_lan_mua_thanh_cong", "phan_loai", "lan_mua_gan_nhat", "can_kiem_tra"), rows);
+                "tinh_thanh", "mien", "so_lan_mua_thanh_cong", "phan_loai", "lan_mua_gan_nhat", "can_kiem_tra",
+                "khach_tu", "da_nhan", "id_tiktok"), rows);
         String name = "khach_" + (segment == null ? "tat_ca" : segment.name()) + (review ? "_can_kiem_tra" : "") + ".csv";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,

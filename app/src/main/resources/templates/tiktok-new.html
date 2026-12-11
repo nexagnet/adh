@@ -19,9 +19,11 @@
 
     <div class="notice info">
         <strong>Những gì hệ thống làm và không làm với file này</strong>
-        File TikTok có tên, số điện thoại và địa chỉ người mua, nhưng Adh chỉ đọc bốn cột bạn chọn (mã vận đơn, tên sản phẩm, SKU, phân loại hàng)
-        và chỉ lưu mã vận đơn cùng thông tin sản phẩm. Không lưu thông tin người mua. File gốc bị xóa ngay sau khi xác nhận.
-        File này không tạo đơn hay khách mới và không đổi trạng thái đơn.
+        Adh chỉ đọc các cột bạn chọn. Bốn cột sản phẩm (mã vận đơn, tên sản phẩm, SKU, phân loại hàng) dùng để gán nhóm hàng. Nếu bạn cũng chọn cột
+        người mua (ID tài khoản TikTok, số điện thoại, tên, địa chỉ), Adh sẽ <strong>tạo hoặc ghép khách</strong> từ các đơn đã có mã vận đơn:
+        khách có số điện thoại thật được ghép với khách J&amp;T cùng số; TikTok thường che số nên đơn không có số thì khách được lưu bằng ID tài khoản TikTok.
+        Khách chỉ có ID TikTok <strong>không được mời, không nhắn Zalo, không vào nhóm</strong>. Không ghi đè tên, địa chỉ hay số của khách đã có.
+        File gốc bị xóa ngay sau khi xác nhận. File này không tạo đơn và không đổi trạng thái đơn.
     </div>
 
     <section data-sub="Cách xuất file">
@@ -30,7 +32,7 @@
             <li>Đăng nhập <strong>seller-vn.tiktok.com</strong> trên máy tính, vào <strong>Đơn hàng</strong> (Quản lý đơn hàng).</li>
             <li>Chọn khoảng thời gian cần lấy (nên lấy cả những tháng đã có đơn J&amp;T trong Adh), ở tab <strong>Tất cả đơn hàng</strong>.</li>
             <li>Bấm nút <strong>Xuất</strong> (Export), chọn xuất tất cả đơn, rồi tải file về (Excel .xlsx hoặc CSV).</li>
-            <li>Tải file lên ở bên dưới. Không cần xóa cột người mua: Adh không đọc các cột đó.</li>
+            <li>Tải file lên ở bên dưới. Cột người mua chỉ được đọc khi bạn chọn ở bước sau; để trống thì Adh không tạo khách và không đọc các cột đó.</li>
         </ol>
         <p class="hint">Cần có cột mã vận đơn (Tracking ID) và tên sản phẩm. Đơn chưa có mã vận đơn (chưa giao cho hãng, hoặc đã hủy) sẽ được bỏ qua.</p>
     </section>
