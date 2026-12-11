@@ -78,6 +78,21 @@
         </details>
     </section>
 
+    <section class="notice" th:if="${reviewSummary != null and !reviewSummary.isEmpty()}" aria-labelledby="review-summary-title">
+        <strong id="review-summary-title">Vì sao khách bị gắn "Cần kiểm tra"</strong>
+        <p class="hint">Tính từ dữ liệu có sẵn (không dùng AI) cho
+            <span th:text="${reviewSummary.total}">0</span> khách cần kiểm tra<span th:if="${reviewSummary.truncated}"> (chỉ xét phần đầu danh sách)</span>.
+            Mở từng khách để xem bằng chứng; hệ thống không tự bỏ cờ.</p>
+        <table class="review-summary">
+            <tr th:each="g : ${reviewSummary.groups}">
+                <td class="num" th:text="${g.customers}">12</td>
+                <td><span th:text="${g.cause.label}">Đơn mới hơn các file đối soát đã nhập</span></td>
+                <td><span class="muted" th:text="${g.cause.action}">Nhập file đối soát mới hơn.</span>
+                    <a th:if="${g.cause.href != null}" th:href="@{${g.cause.href}}">Mở</a></td>
+            </tr>
+        </table>
+    </section>
+
     <div class="activebar" th:if="${!chips.isEmpty()}" aria-label="Điều kiện đang lọc">
         <span class="ab-title">Đang lọc:</span>
         <a class="achip" th:each="c : ${chips}" th:href="@{${c.removeUrl}}" th:title="'Bỏ điều kiện: ' + ${c.label}">

@@ -30,11 +30,14 @@ public class CustomerController {
     private final CustomerService customers;
     private final ContactService contacts;
     private final CustomerZaloHistory zaloHistory;
+    private final ReviewDiagnosisService diagnoses;
 
-    public CustomerController(CustomerService customers, ContactService contacts, CustomerZaloHistory zaloHistory) {
+    public CustomerController(CustomerService customers, ContactService contacts, CustomerZaloHistory zaloHistory,
+                              ReviewDiagnosisService diagnoses) {
         this.customers = customers;
         this.contacts = contacts;
         this.zaloHistory = zaloHistory;
+        this.diagnoses = diagnoses;
     }
 
     @GetMapping
@@ -53,6 +56,8 @@ public class CustomerController {
         model.addAttribute("allCount", query.review() ? customers.search(query.withReview(false), 1).total() : pageResult.total());
         model.addAttribute("reviewCount", query.review() ? pageResult.total() : customers.search(query.withReview(true), 1).total());
         model.addAttribute("shown", pageResult.items().size());
+        // Khi đang xem khách cần kiểm tra: tổng hợp nguyên nhân chi tiết (chỉ đọc) để biết nên xử lý nhóm nào trước.
+        model.addAttribute("reviewSummary", query.review() ? diagnoses.summary() : null);
         var byRegion = customers.countByRegion();
         model.addAttribute("regions", java.util.Arrays.stream(vn.shop.crm.geo.Region.values())
                 .map(r -> new RegionCount(vn.shop.crm.geo.GeoArea.region(r).code(), r.label(), byRegion.get(r))).toList());
@@ -114,6 +119,8 @@ public class CustomerController {
         model.addAttribute("note", contacts.note(id));
         model.addAttribute("today", java.time.LocalDate.now());
         model.addAttribute("staleDays", vn.shop.crm.shipping.StaleOrders.AFTER_DAYS);
+        model.addAttribute("diagnosis", detail.customer().needsReview()
+                ? diagnoses.forCustomer(detail.customer().phone()).orElse(null) : null);
         return "customers-detail";
     }
 

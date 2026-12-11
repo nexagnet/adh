@@ -18,6 +18,13 @@
     <div class="notice" th:if="${detail.customer.needsReview}">
         <strong>Cần kiểm tra</strong>
         <ul class="choices"><li th:each="r : ${detail.customer.reviewReasonLabels()}" th:text="${r}">Lý do</li></ul>
+        <div class="review-file" th:if="${diagnosis != null}">
+            <p><strong>Nguyên nhân chi tiết:</strong> <span th:text="${diagnosis.headline}">Đơn mới hơn các file đối soát đã nhập</span></p>
+            <ul class="choices"><li th:each="l : ${diagnosis.evidence}" th:text="${l}">Bằng chứng</li></ul>
+            <p><strong>Nên làm:</strong> <span th:text="${diagnosis.action}">Nhập file đối soát mới hơn.</span>
+                <a th:if="${diagnosis.href != null}" th:href="@{${diagnosis.href}}">Mở trang này</a></p>
+            <p class="hint">Gợi ý tính từ dữ liệu đã có trong hệ thống. Hệ thống không tự đổi trạng thái đơn hay bỏ cờ cho khách.</p>
+        </div>
     </div>
 
     <div class="cols2">
