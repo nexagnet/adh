@@ -16,7 +16,7 @@ import java.util.Set;
 public record CustomerQuery(Segment segment, boolean review, String q, String area,
                             String phone, String name, String address,
                             Integer buyFrom, Integer buyTo, LocalDate lastFrom, LocalDate lastTo,
-                            Approval approval, Invite invite, NoteFilter note,
+                            Approval approval, Invite invite, NoteFilter note, Source source, Messaged messaged,
                             SortKey sort, boolean desc, int page) {
 
     /** Trạng thái duyệt mời; mã lưu trong URL, nhãn khớp chữ hiện trong bảng. */
@@ -57,6 +57,36 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         }
     }
 
+    /** Khách từ đâu: hãng vận chuyển có đơn của khách, TikTok (có trong file đơn TikTok), hoặc chưa có số điện thoại (chỉ có ID TikTok). */
+    public enum Source {
+        JT("J&T"), VTP("Viettel Post"), TIKTOK("TikTok"), NO_PHONE("Chưa có số điện thoại");
+
+        private final String label;
+
+        Source(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /** Đã nhắn cho khách chưa: có Tin 1 đã gửi (lời mời có giờ gửi) hay chưa. */
+    public enum Messaged {
+        YES("Đã nhắn"), NO("Chưa nhắn");
+
+        private final String label;
+
+        Messaged(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
     public enum NoteFilter {
         HAS("Có ghi chú"), NONE("Chưa có ghi chú");
 
@@ -74,7 +104,7 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     /** Cột có thể sắp xếp; {@code param} là giá trị tham số {@code sort} trong URL. */
     public enum SortKey {
         PHONE("phone"), NAME("name"), ADDRESS("address"), AREA("area"), PURCHASES("purchases"), LAST("last"),
-        SEGMENT("segment"), APPROVAL("approval"), INVITE("invite"), NOTE("note");
+        SEGMENT("segment"), APPROVAL("approval"), INVITE("invite"), NOTE("note"), SOURCE("source"), MESSAGED("messaged");
 
         private final String param;
 
@@ -97,10 +127,12 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     }
 
     /** Tham số lọc của từng cột (khóa cột = giá trị {@code sort} của cột đó). */
-    private static final Map<String, List<String>> COLUMN_PARAMS = Map.of(
-            "phone", List.of("phone"), "name", List.of("name"), "address", List.of("address"),
-            "area", List.of("area"), "purchases", List.of("buyFrom", "buyTo"), "last", List.of("lastFrom", "lastTo"),
-            "approval", List.of("approval"), "invite", List.of("invite"), "note", List.of("note"));
+    private static final Map<String, List<String>> COLUMN_PARAMS = Map.ofEntries(
+            Map.entry("phone", List.of("phone")), Map.entry("name", List.of("name")), Map.entry("address", List.of("address")),
+            Map.entry("area", List.of("area")), Map.entry("purchases", List.of("buyFrom", "buyTo")),
+            Map.entry("last", List.of("lastFrom", "lastTo")), Map.entry("approval", List.of("approval")),
+            Map.entry("invite", List.of("invite")), Map.entry("note", List.of("note")),
+            Map.entry("source", List.of("source")), Map.entry("messaged", List.of("messaged")));
 
     private static final int MAX_TEXT = 100;
 
@@ -154,7 +186,8 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
                 text(raw.get("phone")), text(raw.get("name")), text(raw.get("address")),
                 buyFrom, buyTo, lastFrom, lastTo,
                 enumOf(Approval.class, raw.get("approval")), enumOf(Invite.class, raw.get("invite")),
-                enumOf(NoteFilter.class, raw.get("note")), sort, desc, page);
+                enumOf(NoteFilter.class, raw.get("note")), enumOf(Source.class, raw.get("source")),
+                enumOf(Messaged.class, raw.get("messaged")), sort, desc, page);
     }
 
     /** Sắp xếp đang dùng; mặc định mới mua nhất trước. */
@@ -183,6 +216,8 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         put(p, "approval", approval == null ? null : approval.name());
         put(p, "invite", invite == null ? null : invite.name());
         put(p, "note", note == null ? null : note.name());
+        put(p, "source", source == null ? null : source.name());
+        put(p, "messaged", messaged == null ? null : messaged.name());
         if (sort != null) {
             p.put("sort", sort.param());
             p.put("dir", desc ? "desc" : "asc");

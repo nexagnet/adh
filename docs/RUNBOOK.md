@@ -21,7 +21,7 @@ Mở địa chỉ web của cửa hàng, nhập tên đăng nhập và mật kh�
 5. Trạng thái đơn lạ hiện ở **Trạng thái đơn**: chọn nghĩa cho từng trạng thái (ví dụ "Đã ký nhận" = Giao thành công).
 
 ### 3. Duyệt khách được mời
-Vào **Danh sách mời**. Chỉ khách **mua đúng 1 lần**, không bị "cần kiểm tra", chưa từ chối mới hiện ở đây.
+Vào **Khách hàng** (trang này đã gộp danh sách mời; địa chỉ cũ `/contacts` tự chuyển sang đây). Chỉ khách **mua đúng 1 lần**, không bị "cần kiểm tra", chưa từ chối mới hiện ở đây.
 Tích ô xác nhận trách nhiệm rồi bấm duyệt. Duyệt **chưa gửi tin cho ai**. Khách mua từ 2 lần không bao giờ vào danh sách này; họ ở **Khách mua từ 2 lần** để bố mẹ chủ động tư vấn.
 
 ### 4. Nhóm Zalo

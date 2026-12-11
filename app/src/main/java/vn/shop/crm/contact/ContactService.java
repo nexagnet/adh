@@ -154,6 +154,26 @@ public class ContactService {
         return result;
     }
 
+    /** Bằng chứng và giờ duyệt của cơ sở liên hệ (hiện dưới trạng thái duyệt ở bảng khách). */
+    public record BasisBrief(String evidenceRef, LocalDateTime recordedAt) {
+    }
+
+    /** Cơ sở liên hệ "đã duyệt" của các khách trong danh sách (khách chưa duyệt, bị chặn hay từ chối không có dòng ở đây). */
+    public java.util.Map<Long, BasisBrief> approvedBasis(java.util.Collection<Long> ids) {
+        java.util.Map<Long, BasisBrief> result = new java.util.HashMap<>();
+        if (ids.isEmpty()) {
+            return result;
+        }
+        jdbc.sql("""
+                        SELECT customer_id, evidence_ref, recorded_at FROM contact_basis
+                        WHERE purpose = :p AND status = 'ELIGIBLE' AND customer_id IN (:ids)""")
+                .param("p", PURPOSE).param("ids", ids)
+                .query((rs, i) -> java.util.Map.entry(rs.getLong("customer_id"),
+                        new BasisBrief(rs.getString("evidence_ref"), local(rs.getObject("recorded_at", OffsetDateTime.class)))))
+                .list().forEach(e -> result.put(e.getKey(), e.getValue()));
+        return result;
+    }
+
     private long count(String sql) {
         return jdbc.sql(sql).query(Long.class).single();
     }
@@ -855,6 +875,9 @@ public class ContactService {
     }
 
     public boolean isSuppressed(String phone) {
+        if (phone == null) {
+            return false; // khách chỉ có ID TikTok: chưa có số nên chưa thể nằm trong danh sách từ chối
+        }
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM suppression WHERE phone_hash = :h AND lifted_at IS NULL)")
                 .param("h", PhoneHash.of(phone)).query(Boolean.class).single();
     }
@@ -901,7 +924,7 @@ public class ContactService {
 
     @Transactional
     public void saveNote(long customerId, String note) {
-        phoneOf(customerId); // báo lỗi nếu khách không tồn tại
+        phoneOrNull(customerId); // báo lỗi nếu khách không tồn tại (khách chỉ có ID TikTok vẫn ghi chú được)
         String text = note == null ? "" : note.strip();
         if (text.length() > 2000) {
             throw new ImportException("Ghi chú quá dài (tối đa 2000 ký tự).");
@@ -918,10 +941,23 @@ public class ContactService {
 
     // ---------- nội bộ ----------
 
+    /**
+     * Số điện thoại của khách. Khách chỉ có ID TikTok (chưa có số) không có số để duyệt, mời hay nhắn: báo lỗi rõ ràng thay vì để các chỗ
+     * gọi Zalo hay ghi cơ sở liên hệ chạy tiếp với số trống.
+     */
     public String phoneOf(long customerId) {
+        String phone = phoneOrNull(customerId);
+        if (phone == null) {
+            throw new ImportException("Khách này chưa có số điện thoại (chỉ có ID TikTok) nên không thể duyệt, mời hay nhắn Zalo.");
+        }
+        return phone;
+    }
+
+    /** Số điện thoại của khách hoặc null khi khách chưa có số; báo lỗi nếu không có khách. */
+    public String phoneOrNull(long customerId) {
         return jdbc.sql("SELECT phone FROM customer WHERE id = :id").param("id", customerId)
-                .query(String.class).optional()
-                .orElseThrow(() -> new ImportException("Không tìm thấy khách."));
+                .query((rs, i) -> java.util.Optional.ofNullable(rs.getString("phone"))).optional()
+                .orElseThrow(() -> new ImportException("Không tìm thấy khách.")).orElse(null);
     }
 
     public void event(Long customerId, String phone, String event, String detail) {
