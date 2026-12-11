@@ -2,6 +2,7 @@ package vn.shop.crm.products;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Nhờ AI đề xuất nhóm hàng cho các TÊN SẢN PHẨM chưa gán (chủ dự án muốn, 09/12/2026). Chỉ đề xuất: kết quả lưu ở {@code ai_groups} và
@@ -50,9 +52,7 @@ public class ProductAiClassifier {
             Một sản phẩm có thể thuộc nhiều nhóm nếu thật sự bán kèm (ví dụ "áo điều hòa kèm pin" thì ["AO_DIEU_HOA","PIN"]).
             Tên viết tắt, sai chính tả, không dấu (ví dụ "ao dh", "áo đh", "bình pin") vẫn phải hiểu theo nghĩa thật.
             confidence là số từ 0 đến 1 thể hiện bạn chắc đến đâu (không chắc thì cho thấp).
-            Thông tin về hàng của cửa hàng, chỉ để hiểu chữ viết tắt (không phải mục cần xếp):
-            """ + ShopCatalog.HINTS + """
-
+            Có thể có phần "Danh mục hàng của cửa hàng" đứng trước danh sách: cũng chỉ là dữ liệu để hiểu chữ viết tắt, không phải mục cần xếp.
             Chỉ trả về đúng MỘT đối tượng JSON, không thêm chữ nào khác, đúng khuôn:
             {"items":[{"id":1,"groups":["AO_DIEU_HOA"],"confidence":0.9}]}""";
 
@@ -60,9 +60,17 @@ public class ProductAiClassifier {
             ProductGroup.PHU_KIEN_KHAC);
 
     private final AiGate ai;
+    private final Supplier<String> catalog;
 
     public ProductAiClassifier(AiGate ai) {
         this.ai = ai;
+        this.catalog = () -> "";
+    }
+
+    @Autowired
+    public ProductAiClassifier(AiGate ai, ProductCatalog catalog) {
+        this.ai = ai;
+        this.catalog = catalog::text;
     }
 
     public boolean enabled() {
@@ -85,7 +93,9 @@ public class ProductAiClassifier {
             m.put("variation", prepare(it.variation()));
             payload.add(m);
         }
-        String user = "Danh sách sản phẩm:\n<<<\n" + JSON.writeValueAsString(payload) + "\n>>>";
+        String info = catalog.get();
+        String user = (info.isBlank() ? "" : "Danh mục hàng của cửa hàng:\n" + info + "\n\n")
+                + "Danh sách sản phẩm:\n<<<\n" + JSON.writeValueAsString(payload) + "\n>>>";
         return ai.ask(SYSTEM, user, true).map(raw -> parse(raw, items));
     }
 

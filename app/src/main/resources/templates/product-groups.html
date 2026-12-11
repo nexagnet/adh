@@ -104,6 +104,17 @@
         </div>
     </section>
 
+    <section id="thong-tin-hang" data-sub="Thông tin hàng cho AI">
+        <h2>Thông tin hàng cho AI</h2>
+        <p class="hint">AI đọc phần này mỗi khi xếp nhóm, để hiểu chữ viết tắt và đơn tùy chỉnh không có trên TikTok.
+            Chỉ ghi thông tin sản phẩm, không ghi thông tin khách.</p>
+        <form th:action="@{/product-groups/catalog}" method="post">
+            <textarea name="text" rows="14" aria-label="Thông tin hàng cho AI" th:attr="maxlength=${catalogMax}"
+                      th:text="${catalog}"></textarea>
+            <button type="submit" class="btn">Lưu thông tin hàng</button>
+        </form>
+    </section>
+
     <section id="chay-mot-lan" data-sub="Chạy một lần">
         <h2>Chạy một lần: phân loại toàn bộ tên hàng bố mẹ gõ bằng AI</h2>
         <meta http-equiv="refresh" content="5" th:if="${runningNow}">

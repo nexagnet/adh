@@ -50,8 +50,8 @@ class JevProductClassifierTest {
     @Test
     void chiGuiTenSanPhamVaBaCauNoulRoiDoiXacSuatThanhNhom() {
         var out = jev(true, 0, 3000, Optional.of(answers(0.97, 0.02, 0.01))).classify(one());
-        assertThat(states).singleElement().asString().contains("Áo điều hòa quạt đôi").contains("Size L")
-                .contains(ShopCatalog.HINTS).containsSubsequence("KHÔNG phải sản phẩm đang hỏi", "Sản phẩm đang hỏi:", "Áo điều hòa quạt đôi");
+        // chưa nạp thông tin hàng: chỉ gửi tên và phân loại
+        assertThat(states).singleElement().asString().isEqualTo("Tên sản phẩm: Áo điều hòa quạt đôi\nPhân loại hàng: Size L");
         assertThat(asked.getFirst()).containsOnlyKeys("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC")
                 .allSatisfy((k, q) -> assertThat(q).isInstanceOf(DecisionClient.Noul.class));
         assertThat(out).isPresent();
@@ -60,6 +60,14 @@ class JevProductClassifierTest {
             assertThat(s.groups()).containsExactly(ProductGroup.AO_DIEU_HOA);
             assertThat(s.confidence()).isEqualTo(0.97);
         });
+    }
+
+    @Test
+    void daNapThongTinHangThiGuiKemTruocSanPhamDangHoi() {
+        jev(true, 0, 3000, Optional.of(answers(0.1, 0.9, 0.9)));
+        new JevProductClassifier(gate, () -> "Bộ mẫu gồm pin và quạt.").classify(one());
+        assertThat(states).singleElement().asString()
+                .containsSubsequence("KHÔNG phải sản phẩm đang hỏi", "Bộ mẫu gồm pin và quạt.", "Sản phẩm đang hỏi:", "Áo điều hòa quạt đôi");
     }
 
     @Test
