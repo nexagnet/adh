@@ -1127,3 +1127,15 @@ label.field:has(> input[type=radio]) > .sub-line { grid-column: 2; font-weight: 
 label.field:has(> input[type=radio]):hover { border-color: var(--field); }
 label.field:has(> input[type=radio]:checked) { background: var(--info-bg); border-color: var(--primary); }
 label.field:has(> input[type=radio]:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Một khối lọc duy nhất: thanh tìm, các hàng chọn nhiều giá trị và "Đang lọc" nằm chung. */
+.filterbar .fb-note { margin: 0; font-size: 15px; }
+.filterbar .activebar { margin-top: 2px; }
+.activebar .ab-total { margin-left: auto; }
+.activebar .clear-all { margin-left: 0; }
+.fpop .multi { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.fpop .multi .check { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+.fpop .multi .check input { width: auto; flex: none; min-width: 0; }
+.fpop .multi-group { margin-top: 6px; color: var(--muted); }
+tr.filter-row .multi { display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+tr.filter-row .multi .check input { width: auto; min-width: 0; }

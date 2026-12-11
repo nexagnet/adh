@@ -14,7 +14,9 @@
     if (apply) apply.hidden = true;
 
     function hasValue(controls) {
-        return controls.some(function (el) { return el.value !== ''; });
+        return controls.some(function (el) {
+            return el.type === 'checkbox' ? el.checked : el.value !== '';
+        });
     }
 
     // Điện thoại: bảng hiện từng khách thành một thẻ, cần tên cột gắn vào từng ô.
@@ -79,7 +81,9 @@
             clear.className = 'btn secondary sm';
             clear.textContent = 'Bỏ lọc cột này';
             clear.addEventListener('click', function () {
-                controls.forEach(function (el) { el.value = ''; });
+                controls.forEach(function (el) {
+                    if (el.type === 'checkbox') el.checked = false; else el.value = '';
+                });
                 form.submit();
             });
             foot.appendChild(clear);
@@ -91,6 +95,7 @@
     });
     table.querySelectorAll('tr.filter-row').forEach(function (tr) { tr.remove(); });
 
+    // Ô chọn nhiều giá trị (hộp tick) chỉ áp dụng khi bấm "Áp dụng" để chọn xong nhiều ô rồi mới lọc.
     document.querySelectorAll('select[form="colfilters"], input[type="date"][form="colfilters"]').forEach(function (el) {
         el.addEventListener('change', function () { form.submit(); });
     });

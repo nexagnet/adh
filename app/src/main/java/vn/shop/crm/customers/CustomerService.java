@@ -383,10 +383,10 @@ public class CustomerService {
 
     private static String where(CustomerQuery q, Map<String, Object> params) {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
-        appendArea(where, params, q.area());
-        if (q.segment() != null) {
-            where.append(" AND c.segment = :segment");
-            params.put("segment", q.segment().name());
+        appendAreas(where, params, q.areas());
+        if (!q.segments().isEmpty()) {
+            where.append(" AND c.segment IN (:segments)");
+            params.put("segments", q.segments().stream().map(Enum::name).toList());
         }
         if (q.review()) {
             where.append(" AND c.needs_review");
@@ -434,34 +434,42 @@ public class CustomerService {
             where.append(" AND c.last_order_on < :lastTo");
             params.put("lastTo", Timestamp.valueOf(q.lastTo().plusDays(1).atStartOfDay()));
         }
-        if (q.approval() == CustomerQuery.Approval.REVIEW) {
-            where.append(" AND c.needs_review");
-        } else if (q.approval() != null) {
+        if (!q.approvals().isEmpty()) {
             // Khách cần kiểm tra hiện "Cần kiểm tra" thay cho trạng thái duyệt nên không nằm trong các nhóm còn lại.
-            where.append(" AND NOT c.needs_review AND (").append(APPROVAL_EXPR).append(") = :approval");
-            params.put("approval", q.approval().name());
-        }
-        if (q.invite() != null) {
-            where.append(" AND (").append(INVITE_EXPR).append(") = :invite");
-            params.put("invite", q.invite().name());
-        }
-        if (q.source() != null) {
-            switch (q.source()) {
-                case JT -> where.append(" AND EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'JT_EXPRESS')");
-                case VTP -> where.append(" AND EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST')");
-                case TIKTOK -> where.append(" AND c.tiktok_seen_at IS NOT NULL");
-                case NO_PHONE -> where.append(" AND c.phone IS NULL");
+            List<String> parts = new ArrayList<>();
+            if (q.approvals().contains(CustomerQuery.Approval.REVIEW)) {
+                parts.add("c.needs_review");
             }
+            List<String> codes = q.approvals().stream().filter(a -> a != CustomerQuery.Approval.REVIEW).map(Enum::name).toList();
+            if (!codes.isEmpty()) {
+                parts.add("(NOT c.needs_review AND (" + APPROVAL_EXPR + ") IN (:approvals))");
+                params.put("approvals", codes);
+            }
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
         }
-        if (q.messaged() == CustomerQuery.Messaged.YES) {
-            where.append(" AND ").append(MESSAGED_EXPR).append(" IS NOT NULL");
-        } else if (q.messaged() == CustomerQuery.Messaged.NO) {
-            where.append(" AND ").append(MESSAGED_EXPR).append(" IS NULL");
+        if (!q.invites().isEmpty()) {
+            where.append(" AND (").append(INVITE_EXPR).append(") IN (:invites)");
+            params.put("invites", q.invites().stream().map(Enum::name).toList());
         }
-        if (q.note() == CustomerQuery.NoteFilter.HAS) {
-            where.append(" AND COALESCE(n.note, '') <> ''");
-        } else if (q.note() == CustomerQuery.NoteFilter.NONE) {
-            where.append(" AND COALESCE(n.note, '') = ''");
+        if (!q.sources().isEmpty()) {
+            List<String> parts = new ArrayList<>();
+            for (CustomerQuery.Source src : q.sources()) {
+                parts.add(switch (src) {
+                    case JT -> "EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'JT_EXPRESS')";
+                    case VTP -> "EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST')";
+                    case TIKTOK -> "c.tiktok_seen_at IS NOT NULL";
+                    case NO_PHONE -> "c.phone IS NULL";
+                });
+            }
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
+        }
+        if (q.messageds().size() == 1) {
+            where.append(" AND ").append(MESSAGED_EXPR)
+                    .append(q.messageds().contains(CustomerQuery.Messaged.YES) ? " IS NOT NULL" : " IS NULL");
+        }
+        if (q.notes().size() == 1) {
+            where.append(q.notes().contains(CustomerQuery.NoteFilter.HAS)
+                    ? " AND COALESCE(n.note, '') <> ''" : " AND COALESCE(n.note, '') = ''");
         }
         return where.toString();
     }
@@ -482,6 +490,12 @@ public class CustomerService {
                 + " LIMIT " + safeSize + " OFFSET " + ((long) (safePage - 1) * safeSize);
         List<CustomerRow> items = bind(jdbc.sql(pageSql), params).query(CustomerService::mapCustomer).list();
         return new Page<>(items, total, safePage, safeSize);
+    }
+
+    /** Số khách khớp đúng một bộ lọc (cùng điều kiện với bảng nên số đếm luôn khớp bảng). */
+    public long count(CustomerQuery query) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        return bind(jdbc.sql("SELECT count(*)" + FROM_JOINED + where(query, params)), params).query(Long.class).single();
     }
 
     /** Toàn bộ khách theo bộ lọc, dùng để xuất CSV. */
@@ -583,18 +597,28 @@ public class CustomerService {
         return rows.size();
     }
 
-    private static void appendArea(StringBuilder where, Map<String, Object> params, String area) {
-        if (area == null || area.isBlank()) {
+    /** Nhiều khu vực chọn cùng lúc là HOẶC: khách thuộc bất kỳ khu vực nào đã chọn. */
+    private static void appendAreas(StringBuilder where, Map<String, Object> params, List<String> areas) {
+        if (areas.isEmpty()) {
             return;
         }
-        if (vn.shop.crm.geo.GeoArea.UNKNOWN.equals(area)) {
-            where.append(" AND c.province IS NULL");
-            return;
+        List<String> parts = new ArrayList<>();
+        List<String> codes = new ArrayList<>();
+        for (String area : areas) {
+            if (vn.shop.crm.geo.GeoArea.UNKNOWN.equals(area)) {
+                parts.add("c.province IS NULL");
+            } else {
+                vn.shop.crm.geo.GeoArea.parse(area).ifPresent(a -> vn.shop.crm.geo.VnGeo.in(a)
+                        .forEach(p -> codes.add(p.code())));
+            }
         }
-        vn.shop.crm.geo.GeoArea.parse(area).ifPresent(a -> {
-            where.append(" AND c.province IN (:areaCodes)");
-            params.put("areaCodes", vn.shop.crm.geo.VnGeo.in(a).stream().map(vn.shop.crm.geo.Province::code).toList());
-        });
+        if (!codes.isEmpty()) {
+            parts.add("c.province IN (:areaCodes)");
+            params.put("areaCodes", codes.stream().distinct().toList());
+        }
+        if (!parts.isEmpty()) {
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
+        }
     }
 
     // ---------- helpers ----------
