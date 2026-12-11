@@ -2,7 +2,7 @@
 
 **Chủ dự án chốt 09/12/2026 (phương án B).** Tên hàng ở file J&T/Viettel Post là chữ bố mẹ tự gõ ("áo đh", "bình pin"...), nên từ khóa cũ (`ProductGroup`) hay xếp sai vào "Phụ kiện khác". File đơn xuất từ TikTok Seller Center có tên sản phẩm và SKU thật; Adh nối nó với đơn J&T/Viettel Post bằng **mã vận đơn**.
 
-Phương án tự động xuất file bằng extension Chrome (phương án C) **chưa làm**: `CLAUDE.md` mục 4 mới chỉ cho extension với J&T, nên với TikTok cần chủ dự án duyệt riêng trước.
+**Phương án C (extension Chrome tự xuất file, chủ dự án yêu cầu 11/12/2026):** `tools/tiktok-chrome-ext` (xem README ở đó). Nó bấm Xuất/Tải xuống trên Seller Center đã đăng nhập, bỏ hết cột người mua ngay trong trình duyệt rồi tải lên trang này; dừng ở đăng nhập, captcha, xác minh; không lưu mật khẩu TikTok. **Chưa chạy trên Seller Center thật**, nên cách làm tay bên dưới vẫn dùng được.
 
 ## Việc của bạn: xuất file từ Seller Center
 1. Đăng nhập **seller-vn.tiktok.com** trên máy tính, vào **Đơn hàng**.
