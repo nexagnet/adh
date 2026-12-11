@@ -17,6 +17,12 @@
     <div th:replace="~{fragments :: testModeAlert}"></div>
     <div th:replace="~{fragments :: zaloAlert}"></div>
 
+    <div class="notice bad" role="alert" th:if="${safetyOpen > 0}">
+        <strong>Nguy cơ an toàn pin</strong>
+        Có <span th:text="${safetyOpen}">1</span> tin khách có thể đang nhắc pin nóng, phồng hoặc khét. Mở tin, nhắn khách ngừng dùng và báo người xử lý ngay.
+        <a th:href="@{/handoffs#v-an-toan}">Xem tin</a>
+    </div>
+
     <div class="notice" th:if="${totalShipments == 0}">
         <strong>Chưa có dữ liệu</strong>
         Hãy bắt đầu bằng <a th:href="@{/imports/new}">nhập file đơn hàng</a> của Viettel Post hoặc J&amp;T.
@@ -93,7 +99,7 @@
                     <a class="btn secondary" th:href="@{/imports/new}">Nhập file mới</a>
                 </li>
                 <li class="todo-empty"
-                    th:if="${contact.candidates == 0 and friend.friended == 0 and friend.noReply == 0 and privacyOpen == 0 and handoffOpen == 0 and proposalsOpen == 0 and refusalHeld == 0 and unmapped == 0 and review == 0 and groupsNeedRecount == 0 and exportDue.isEmpty()}">
+                    th:if="${safetyOpen == 0 and contact.candidates == 0 and friend.friended == 0 and friend.noReply == 0 and privacyOpen == 0 and handoffOpen == 0 and proposalsOpen == 0 and refusalHeld == 0 and unmapped == 0 and review == 0 and groupsNeedRecount == 0 and exportDue.isEmpty()}">
                     Hôm nay chưa có việc nào cần làm.
                 </li>
             </ul>

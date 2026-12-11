@@ -42,17 +42,20 @@ public class HandoffAlert {
     private final JdbcClient jdbc;
     private final AppSettings settings;
     private final ZaloInboundStore inbound;
+    private final vn.shop.crm.inbox.SafetyWatch safety;
     private final Supplier<ZaloHealthNotifier> notifier;
     private final Clock clock;
     private Instant lastSent = Instant.EPOCH;
 
     @Autowired
-    public HandoffAlert(JdbcClient jdbc, AppSettings settings, ZaloInboundStore inbound, ObjectProvider<ZaloHealthNotifier> notifier,
-                        Clock clock) {
-        this(jdbc, settings, inbound, (Supplier<ZaloHealthNotifier>) notifier::getIfAvailable, clock);
+    public HandoffAlert(JdbcClient jdbc, AppSettings settings, ZaloInboundStore inbound, vn.shop.crm.inbox.SafetyWatch safety,
+                        ObjectProvider<ZaloHealthNotifier> notifier, Clock clock) {
+        this(jdbc, settings, inbound, safety, (Supplier<ZaloHealthNotifier>) notifier::getIfAvailable, clock);
     }
 
-    HandoffAlert(JdbcClient jdbc, AppSettings settings, ZaloInboundStore inbound, Supplier<ZaloHealthNotifier> notifier, Clock clock) {
+    HandoffAlert(JdbcClient jdbc, AppSettings settings, ZaloInboundStore inbound, vn.shop.crm.inbox.SafetyWatch safety,
+                 Supplier<ZaloHealthNotifier> notifier, Clock clock) {
+        this.safety = safety;
         this.jdbc = jdbc;
         this.settings = settings;
         this.inbound = inbound;
@@ -84,8 +87,27 @@ public class HandoffAlert {
         String stored = settings.get(SEEN).orElse("");
         Set<String> seen = Set.copyOf(Arrays.asList(stored.split(",")));
         long fresh = open.stream().filter(k -> !seen.contains(k)).count();
+        long freshSafety = open.stream().filter(k -> k.startsWith("A") && !seen.contains(k)).count();
+        Instant now = clock.instant();
+        if (freshSafety > 0) {
+            // Cảnh báo an toàn pin (nóng, phồng, khét) báo cả ban đêm, không chờ 07:00. Việc thường (nếu có) báo ở lần kiểm sau.
+            if (Duration.between(lastSent, now).compareTo(MIN_GAP) < 0) {
+                return;
+            }
+            if (!n.send("Adh KHẨN: có " + freshSafety + " tin khách có thể nhắc nguy cơ an toàn của pin (nóng, phồng, khét...). "
+                    + "Mở Adh xem ngay ở Tổng quan hoặc trang \"Việc cần người thật xử lý\".")) {
+                return;
+            }
+            lastSent = now;
+            Set<String> told = new java.util.LinkedHashSet<>(seen);
+            open.stream().filter(k -> k.startsWith("A")).forEach(told::add);
+            String partial = open.stream().filter(told::contains).collect(java.util.stream.Collectors.joining(","));
+            if (!partial.equals(stored)) {
+                settings.set(SEEN, partial, "system");
+            }
+            return;
+        }
         if (fresh > 0) {
-            Instant now = clock.instant();
             LocalTime vn = now.atZone(VN).toLocalTime();
             if (vn.isBefore(FROM) || !vn.isBefore(UNTIL) || Duration.between(lastSent, now).compareTo(MIN_GAP) < 0) {
                 return;
@@ -112,6 +134,7 @@ public class HandoffAlert {
                         UNION ALL SELECT 'C' || id FROM comeback WHERE state = 'TASK'
                         ORDER BY 1""")
                 .query(String.class).list());
+        safety.openIds().forEach(id -> keys.add("A" + id));
         inbound.stuck().forEach(s -> keys.add("S" + s.customerId()));
         return keys;
     }

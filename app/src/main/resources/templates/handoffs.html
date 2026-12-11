@@ -22,6 +22,27 @@
     <p class="notice info" th:unless="${handoffAlertOn}">Việc chỉ hiện ở trang này và trên Tổng quan. Hệ thống chưa gửi thông báo Zalo cho người xử lý.</p>
     <p class="notice info" th:if="${handoffAlertOn}">Có việc mới từ tin nhắn riêng thì hệ thống báo ra ứng dụng thông báo, từ 07:00 đến 22:00, chỉ ghi số việc. Việc từ nhóm Zalo không được báo.</p>
 
+    <section class="stack" id="v-an-toan" th:if="${!safetyAlerts.isEmpty()}" aria-label="Tin khách có thể nhắc nguy cơ an toàn pin">
+        <div class="notice bad" role="alert">
+            <strong>Nguy cơ an toàn pin: xem ngay</strong>
+            Jev nghe ra các tin này có thể nhắc pin hoặc áo nóng bất thường, phồng, khét, chập hoặc cháy. Đây chỉ là gợi ý của máy, chưa chắc đúng:
+            hãy đọc tin gốc. Nếu đúng, nhắn khách ngừng dùng và rút sạc ngay rồi mới xử lý tiếp. Hệ thống không tự nhắn gì cho khách.
+        </div>
+        <div class="job" th:each="a : ${safetyAlerts}">
+            <div class="meta">
+                <span class="badge bad">An toàn pin</span>
+                <span><a th:href="@{/customers/{id}(id=${a.customerId})}" th:text="${a.customerName} ?: 'Khách chưa có tên'">Khách</a>
+                    · <span th:text="${#temporals.format(a.at, 'dd/MM HH:mm')}">21/11 09:12</span></span>
+            </div>
+            <div class="actions">
+                <a class="btn sm" th:href="@{/zalo/chat(customer=${a.customerId},account=${a.accountId})}">Đọc tin của khách</a>
+                <form th:action="@{/handoffs/safety/{id}/seen(id=${a.readingId})}" method="post">
+                    <button type="submit" class="btn sm secondary">Đã xem</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
     <nav class="chips" aria-label="Đi nhanh tới nhóm việc"
          th:if="${!stuckInbound.isEmpty() or !heldRefusals.isEmpty() or !warrantyCases.isEmpty() or !replyHandoffs.isEmpty() or !comebackTasks.isEmpty() or !comebackLifted.isEmpty() or !autoRefusals.isEmpty()}">
         <a class="chip" href="#v-tin-ket" th:if="${!stuckInbound.isEmpty()}">Tin chưa xử lý được <span class="n" th:text="${stuckInbound.size()}">0</span></a>
