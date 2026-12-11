@@ -57,7 +57,12 @@ public class SafetyWatch {
 
     /** Mã các cảnh báo đang mở, cho kênh báo ngoài (chỉ mã, không dữ liệu khách). */
     public List<Long> openIds() {
-        return open().stream().map(Alert::readingId).toList();
+        // Không giới hạn 50 dòng như danh sách hiển thị: cảnh báo an toàn nào cũng phải vào kênh báo ngoài.
+        return jdbc.sql("""
+                        SELECT r.id FROM inbox_second_reading r JOIN zalo_message m ON m.id = r.message_id
+                        WHERE r.p_safety >= :t AND r.safety_acked_at IS NULL AND m.at > now() - make_interval(days => :d)
+                        ORDER BY r.id""")
+                .param("t", props.safetyThreshold()).param("d", DAYS).query(Long.class).list();
     }
 
     /** Người thật đã xem cảnh báo này. @return true khi có dòng được đóng. */
