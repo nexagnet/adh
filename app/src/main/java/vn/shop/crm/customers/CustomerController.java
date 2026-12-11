@@ -1,5 +1,6 @@
 package vn.shop.crm.customers;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -41,8 +42,9 @@ public class CustomerController {
     }
 
     @GetMapping
-    public String list(@RequestParam Map<String, String> params, Model model) {
-        var columns = CustomerColumn.forSegment(CustomerQuery.parse(params).segment());
+    public String list(HttpServletRequest request, Model model) {
+        Map<String, String> params = flat(request);
+        var columns = CustomerColumn.forSegment(CustomerQuery.parse(params).singleSegment());
         var shown = CustomerColumn.keys(columns);
         // Bỏ bộ lọc của cột không hiện trong bảng này để không lọc ngầm mà người dùng không thấy.
         CustomerQuery query = CustomerQuery.parse(params).restrictedTo(shown);
@@ -53,25 +55,17 @@ public class CustomerController {
         model.addAttribute("notes", contacts.notes(ids));
         model.addAttribute("latestZalo", zaloHistory.latest(ids));
         model.addAttribute("basis", contacts.approvedBasis(ids));
-        // Phần "danh sách mời" (trước là trang /contacts): số khách theo tình trạng duyệt và nút duyệt hàng loạt.
         model.addAttribute("stats", contacts.stats());
         model.addAttribute("statement", ContactService.STATEMENT);
-        // Số trên hai nút "Tất cả" và "Cần kiểm tra" theo đúng bộ lọc đang chọn.
-        model.addAttribute("allCount", query.review() ? customers.search(query.withReview(false), 1).total() : pageResult.total());
-        model.addAttribute("reviewCount", query.review() ? pageResult.total() : customers.search(query.withReview(true), 1).total());
         model.addAttribute("shown", pageResult.items().size());
         // Khi đang xem khách cần kiểm tra: tổng hợp nguyên nhân chi tiết (chỉ đọc) để biết nên xử lý nhóm nào trước.
-        model.addAttribute("reviewSummary", query.review() ? diagnoses.summary() : null);
-        var byRegion = customers.countByRegion();
-        model.addAttribute("regions", java.util.Arrays.stream(vn.shop.crm.geo.Region.values())
-                .map(r -> new RegionCount(vn.shop.crm.geo.GeoArea.region(r).code(), r.label(), byRegion.get(r))).toList());
-        model.addAttribute("unknownCount", customers.countUnknownRegion());
+        boolean reviewing = query.review() || query.approvals().contains(CustomerQuery.Approval.REVIEW);
+        model.addAttribute("reviewSummary", reviewing ? diagnoses.summary() : null);
         model.addAttribute("areaGroups", areaGroups());
-        model.addAttribute("segment", query.segment());
-        model.addAttribute("review", query.review());
+        model.addAttribute("segment", query.singleSegment());
+        model.addAttribute("review", reviewing);
         model.addAttribute("q", query.q() == null ? "" : query.q());
-        model.addAttribute("area", query.area() == null ? "" : query.area());
-        model.addAttribute("segments", Segment.values());
+        model.addAttribute("query", query);
         // Cột của bảng, giá trị đang lọc và các đường dẫn (sắp xếp, trang, xuất file) giữ nguyên trạng thái trên URL.
         var links = new CustomerListLinks(query, shown);
         model.addAttribute("columns", columns);
@@ -80,13 +74,23 @@ public class CustomerController {
         model.addAttribute("ownParams", CustomerColumn.ownParams(columns));
         model.addAttribute("hiddenFields", links.hiddenExcept(CustomerColumn.ownParams(columns)));
         model.addAttribute("searchHidden", links.hiddenExcept(List.of("q")));
-        model.addAttribute("moreHidden", links.hiddenExcept(List.of("segment", "area", "q", "review")));
+        model.addAttribute("moreHidden", links.hiddenExcept(List.of("areaAdd")));
         model.addAttribute("activeFilters", links.activeFilters());
         model.addAttribute("chips", CustomerFilterChips.of(query, links));
+        model.addAttribute("facets", CustomerFacets.of(query, links, customers, shown));
         return "customers-list";
     }
 
-    public record RegionCount(String code, String label, long count) {
+    /** Gom các giá trị lặp của cùng một tham số (ô chọn nhiều giá trị của biểu mẫu) thành một chuỗi cách nhau dấu phẩy. */
+    private static Map<String, String> flat(HttpServletRequest request) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        request.getParameterMap().forEach((k, v) -> {
+            String joined = java.util.Arrays.stream(v).filter(x -> x != null && !x.isBlank()).collect(Collectors.joining(","));
+            if (!joined.isEmpty()) {
+                out.put(k, joined);
+            }
+        });
+        return out;
     }
 
     public record AreaOption(String code, String label) {
@@ -129,10 +133,10 @@ public class CustomerController {
     }
 
     @GetMapping("/export.csv")
-    public ResponseEntity<byte[]> export(@RequestParam Map<String, String> params) {
-        var first = CustomerQuery.parse(params);
-        CustomerQuery query = first.restrictedTo(CustomerColumn.keys(CustomerColumn.forSegment(first.segment())));
-        Segment segment = query.segment();
+    public ResponseEntity<byte[]> export(HttpServletRequest request) {
+        var first = CustomerQuery.parse(flat(request));
+        CustomerQuery query = first.restrictedTo(CustomerColumn.keys(CustomerColumn.forSegment(first.singleSegment())));
+        Segment segment = query.singleSegment();
         boolean review = query.review();
         List<List<String>> rows = customers.listAll(query).stream().map(c -> List.of(
                 c.hasPhone() ? PhoneNormalizer.toDisplay(c.phone()) : "", c.name() == null ? "" : c.name(),
