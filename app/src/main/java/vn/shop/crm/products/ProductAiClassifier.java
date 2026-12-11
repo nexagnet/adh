@@ -50,6 +50,9 @@ public class ProductAiClassifier {
             Một sản phẩm có thể thuộc nhiều nhóm nếu thật sự bán kèm (ví dụ "áo điều hòa kèm pin" thì ["AO_DIEU_HOA","PIN"]).
             Tên viết tắt, sai chính tả, không dấu (ví dụ "ao dh", "áo đh", "bình pin") vẫn phải hiểu theo nghĩa thật.
             confidence là số từ 0 đến 1 thể hiện bạn chắc đến đâu (không chắc thì cho thấp).
+            Thông tin về hàng của cửa hàng, chỉ để hiểu chữ viết tắt (không phải mục cần xếp):
+            """ + ShopCatalog.HINTS + """
+
             Chỉ trả về đúng MỘT đối tượng JSON, không thêm chữ nào khác, đúng khuôn:
             {"items":[{"id":1,"groups":["AO_DIEU_HOA"],"confidence":0.9}]}""";
 

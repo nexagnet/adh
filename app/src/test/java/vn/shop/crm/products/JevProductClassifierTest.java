@@ -50,7 +50,8 @@ class JevProductClassifierTest {
     @Test
     void chiGuiTenSanPhamVaBaCauNoulRoiDoiXacSuatThanhNhom() {
         var out = jev(true, 0, 3000, Optional.of(answers(0.97, 0.02, 0.01))).classify(one());
-        assertThat(states).singleElement().asString().contains("Áo điều hòa quạt đôi").contains("Size L");
+        assertThat(states).singleElement().asString().contains("Áo điều hòa quạt đôi").contains("Size L")
+                .contains(ShopCatalog.HINTS).containsSubsequence("KHÔNG phải sản phẩm đang hỏi", "Sản phẩm đang hỏi:", "Áo điều hòa quạt đôi");
         assertThat(asked.getFirst()).containsOnlyKeys("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC")
                 .allSatisfy((k, q) -> assertThat(q).isInstanceOf(DecisionClient.Noul.class));
         assertThat(out).isPresent();

@@ -91,7 +91,9 @@ public class JevProductClassifier implements ProductClassifierBackend {
     private Optional<Map<ProductGroup, Double>> ask(ProductAiClassifier.Item it) {
         Map<String, DecisionClient.Question> questions = new LinkedHashMap<>();
         QUESTIONS.forEach((g, text) -> questions.put(g.name(), new DecisionClient.Noul(text, null, null)));
-        String state = "Tên sản phẩm: " + ProductAiClassifier.prepare(it.name())
+        String state = "Thông tin về hàng của cửa hàng (chỉ để hiểu chữ viết tắt, KHÔNG phải sản phẩm đang hỏi):\n"
+                + ShopCatalog.HINTS
+                + "\n\nSản phẩm đang hỏi:\nTên sản phẩm: " + ProductAiClassifier.prepare(it.name())
                 + (it.variation() == null || it.variation().isBlank() ? "" : "\nPhân loại hàng: " + ProductAiClassifier.prepare(it.variation()));
         Optional<DecisionClient.Answers> answers = gate.ask(state, questions);
         if (answers.isEmpty()) {
