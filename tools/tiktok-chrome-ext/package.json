@@ -1,0 +1,13 @@
+{
+  "name": "adh-tiktok-chrome-ext",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extension Chrome đồng bộ đơn TikTok vào adh (chỉ để chạy test; extension không cần build)",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.5"
+  }
+}
