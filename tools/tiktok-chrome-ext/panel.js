@@ -17,14 +17,6 @@ let client = null;
 let cancelled = false;
 let pending = null; // { preview }
 
-/** Cần cấp quyền đọc file tải về từ máy chủ lưu file của TikTok (một lần). */
-class NeedsPermission extends NeedsHuman {
-  constructor(origin) {
-    super(`Cần cho phép extension đọc file tải về từ ${origin}. Bấm "Cho phép đọc file tải về" rồi chạy lại.`);
-    this.origin = origin;
-  }
-}
-
 function log(msg) {
   const line = `[${new Date().toLocaleTimeString('vi-VN')}] ${msg}`;
   $('log').textContent += line + '\n';
@@ -37,7 +29,6 @@ function setStatus(id, msg, bad = false) {
 function fail(e) {
   log(`LỖI: ${e.message}`);
   setStatus('advice', e.message, true);
-  if (e instanceof NeedsPermission) { $('grant').dataset.origin = e.origin; $('grant').hidden = false; }
 }
 function setBusy(busy) {
   $('run').disabled = busy;
@@ -122,15 +113,6 @@ $('logout').addEventListener('click', async () => {
   try { await client.logout(); } catch (e) { log(`Đăng xuất: ${e.message}`); }
   pending = null;
   await refreshSession();
-});
-
-$('grant').addEventListener('click', async () => {
-  const origin = $('grant').dataset.origin;
-  try {
-    const ok = await chrome.permissions.request({ origins: [`${origin}/*`] });
-    log(ok ? `Đã cho phép đọc file từ ${origin}. Bấm "Lấy đơn từ TikTok" lại.` : 'Bạn chưa cấp quyền.');
-    if (ok) $('grant').hidden = true;
-  } catch (e) { log(`LỖI: ${e.message}`); }
 });
 
 // ---------- tab TikTok Seller Center ----------
@@ -241,29 +223,28 @@ function watchDownloads() {
   };
 }
 
-async function fetchBytes(url) {
-  const origin = new URL(url).origin;
-  try {
-    const r = await fetch(url, { credentials: 'include' });
-    if (!r.ok) throw new Error(`Tải lại file từ TikTok lỗi (mã ${r.status}).`);
-    return new Uint8Array(await r.arrayBuffer());
-  } catch (e) {
-    if (e instanceof TypeError && !(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) throw new NeedsPermission(origin);
-    throw e;
-  }
-}
-
 /** Lấy file đơn từ Seller Center: tự bấm Xuất/Tải xuống (tùy chọn) hoặc chờ bạn tự bấm; trả { name, bytes }. */
 async function exportOrders(tabId, { autoclick }) {
   await run(tabId, seller.sellerInstall);
   await run(tabId, seller.sellerDrain); // bỏ file cũ còn sót
   const watch = watchDownloads();
+  const startedAt = Date.now();
   try {
     if (autoclick) {
+      // Hộp thoại xuất mặc định là "Đơn hàng đã lọc" theo tab đang mở (ví dụ "Chờ vận chuyển", có thể 0 đơn): chuyển sang tab "Tất cả" trước.
+      const t = await run(tabId, seller.sellerClick, ['select-all-tab']);
+      if (t.ok) { log(`Đã chọn thẻ "${t.label}" để xuất tất cả đơn, không chỉ đơn của tab đang mở.`); await sleep(3000); }
+      else log(`Không thấy thẻ "Tất cả" (${t.reason}). Nút đang thấy: ${JSON.stringify(t.labels)}. Sẽ xuất theo tab đang mở.`);
       const o = await run(tabId, seller.sellerClick, ['open-export']);
       if (o.ok) {
         log(`Đã bấm "${o.label}" trên trang Đơn hàng.`);
         await sleep(3000);
+        const scope = await run(tabId, seller.sellerExportScope);
+        log(`Phạm vi xuất trong hộp thoại: ${scope.selected.length ? JSON.stringify(scope.selected) : '(không đọc được)'}.`);
+        if (scope.zero) {
+          await focusTab(tabId);
+          throw new NeedsHuman('Hộp thoại xuất báo 0 đơn (bộ lọc đang trống) nên TikTok sẽ không tạo file mới. Đổi sang tab "Tất cả" hoặc chọn khoảng ngày có đơn rồi chạy lại. Extension không lấy file cũ trong lịch sử xuất.');
+        }
         const c = await run(tabId, seller.sellerClick, ['confirm-export']);
         if (c.ok) log(`Đã bấm "${c.label}" trong hộp thoại xuất.`);
         else log(`Chưa tự bấm được nút xác nhận (${c.reason}). Nút đang thấy: ${JSON.stringify(c.labels)}. Nếu hộp thoại đang mở, hãy tự chọn khoảng ngày và bấm Xuất; extension chờ file.`);
@@ -277,23 +258,28 @@ async function exportOrders(tabId, { autoclick }) {
       log('Hãy tự bấm Xuất (và Tải xuống nếu có) trong tab TikTok; extension chờ file.');
       await focusTab(tabId);
     }
-    const started = Date.now();
     const name = `tiktok_${compactDay(new Date())}.csv`;
-    let downloadClicks = 0; let lastClick = 0; let warned = false;
+    let downloadClicks = 0; let lastClick = 0; let warned = false; let stray = 0;
     for (;;) {
       checkCancel();
       await sleep(1000);
+      // Link tải của TikTok chỉ dùng được MỘT lần: bộ bắt trong tab TikTok tự tải nó một lần và giữ file trong bộ nhớ.
       const got = await run(tabId, seller.sellerDrain);
-      if (got.files.length) return { name: got.files.at(-1).name || name, bytes: base64ToBytes(got.files.at(-1).b64) };
-      const item = watch.items.find((i) => /^https:/.test(i.finalUrl || i.url) && watch.ours(i));
-      const httpUrl = got.urls[0]?.url ?? (item ? item.finalUrl || item.url : null);
-      if (httpUrl) { log('TikTok đã trả file, đang đọc...'); return { name, bytes: await fetchBytes(httpUrl) }; }
-      const elapsed = Date.now() - started;
-      // File xuất thường xong sau vài chục giây và hiện nút "Tải xuống" trong hộp thoại/ngăn lịch sử xuất.
-      if (autoclick && elapsed > 15000 && Date.now() - lastClick > 15000 && downloadClicks < 8) {
+      if (got.files.length) {
+        const f = got.files.at(-1);
+        log(`TikTok đã trả file${f.name ? ` "${f.name}"` : ''} (${f.size} byte), đang đọc...`);
+        return { name: f.name || name, bytes: base64ToBytes(f.b64) };
+      }
+      if (got.errors.length) throw new NeedsHuman(`TikTok không cho tải file xuất (${got.errors[0]}). Hãy thử lại; nếu vẫn lỗi, tải tay rồi nhập ở trang Nhập đơn TikTok của adh.`);
+      // Có file rơi xuống thư mục Tải xuống mà bộ bắt không thấy: TikTok tải theo cách khác. Không lấy lại được (link một lần), chỉ xóa file.
+      if (watch.items.some((i) => watch.ours(i))) stray++;
+      if (stray >= 5 && !got.pending) throw new NeedsHuman('TikTok tải file theo cách extension không bắt được (file đã bị xóa khỏi thư mục Tải xuống). Hãy báo để chỉnh extension, hoặc tải tay rồi nhập ở trang Nhập đơn TikTok của adh.');
+      const elapsed = Date.now() - startedAt;
+      // File xuất xong hiện ở lịch xuất trong hộp thoại; chỉ bấm "Tải xuống" của dòng VỪA xuất (giờ trong tên file từ lúc bắt đầu), không bao giờ file cũ.
+      if (autoclick && elapsed > 8000 && Date.now() - lastClick > 10000 && downloadClicks < 6 && !got.pending) {
         lastClick = Date.now();
-        const d = await run(tabId, seller.sellerClick, ['download']);
-        if (d.ok) { downloadClicks++; log(`Đã bấm "${d.label}".`); }
+        const d = await run(tabId, seller.sellerClick, ['download', startedAt]);
+        if (d.ok) { downloadClicks++; log(`Đã bấm "Tải xuống" của file vừa xuất.`); }
       }
       if (AUTO && !warned && elapsed > 90000) {
         warned = true;
@@ -303,7 +289,7 @@ async function exportOrders(tabId, { autoclick }) {
       if (elapsed > FILE_WAIT_MS) {
         const s = await run(tabId, seller.sellerState);
         log(`Hết thời gian chờ file. Nút đang thấy: ${JSON.stringify(s.buttons)}`);
-        throw new NeedsHuman('TikTok không trả file đơn trong 6 phút. Hãy xem tab TikTok (có thể cần chọn khoảng ngày hoặc bấm Xuất tay).');
+        throw new NeedsHuman('TikTok không tạo file đơn mới trong 6 phút (bộ lọc có thể đang 0 đơn). Hãy xem tab TikTok. Extension không lấy file cũ trong lịch sử xuất.');
       }
     }
   } finally {
@@ -392,7 +378,7 @@ $('cancel').addEventListener('click', () => { cancelled = true; log('Đang dừn
 $('run').addEventListener('click', async () => {
   cancelled = false;
   pending = null;
-  $('preview').hidden = true; $('result').hidden = true; $('grant').hidden = true;
+  $('preview').hidden = true; $('result').hidden = true;
   setBusy(true);
   try {
     const preview = await syncOrders({ autoclick: $('autoclick').checked });
