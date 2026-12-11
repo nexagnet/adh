@@ -167,6 +167,22 @@ class TikTokCustomersTest extends AbstractPostgresTest {
     }
 
     @Test
+    void soDaBiXoaBiKhoaVinhVienKhongTaoLaiKhachTuDonTikTok() {
+        jdbc.sql("INSERT INTO suppression (phone_hash, reason, source, recorded_by) VALUES (:h, 'ERASED', 'test', 'test')")
+                .param("h", vn.shop.crm.common.PhoneHash.of("+84912345678")).update();
+        var report = importTikTok(
+                // chỉ có số đã xóa: bỏ hẳn dòng
+                "1,AO,Áo,L,TT1,,Đã Xóa,0912345678,Hà Nội,x,y\n"
+                        // có số đã xóa kèm ID TikTok: chỉ giữ ID, không gắn lại số
+                        + "2,AO,Áo,L,TT2,id_con_lai,Đã Xóa,0912345678,Hà Nội,x,y\n");
+        assertThat(count("SELECT count(*) FROM customer WHERE phone = '+84912345678'")).isZero();
+        assertThat(count("SELECT count(*) FROM customer WHERE phone IS NULL AND tiktok_id = 'id_con_lai'")).isEqualTo(1);
+        assertThat(report.customers().created()).isZero();
+        assertThat(report.customers().createdIdOnly()).isEqualTo(1);
+        assertThat(report.customers().noIdentity()).isEqualTo(1);
+    }
+
+    @Test
     void khiCoSoThatSauNayBanGhiChiCoIdDuocNangLenThanhKhachCoSoKhongTrung() {
         importTikTok("1,AO,Áo,L,TT1,nguoi_a,N*** A,(+84)******12,Hà Nội,x,y\n");
         long placeholder = jdbc.sql("SELECT id FROM customer WHERE tiktok_id = 'nguoi_a'").query(Long.class).single();

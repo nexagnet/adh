@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.crm.common.ImportException;
+import vn.shop.crm.common.PhoneHash;
 import vn.shop.crm.common.PhoneNormalizer;
 import vn.shop.crm.contact.ProductGroup;
 import vn.shop.crm.shipping.StatusKey;
@@ -456,7 +457,21 @@ public class TikTokImportService {
      * một khách có số và không có ghi chú.
      */
     private Customers customers(Parsed parsed, boolean apply) {
-        List<Buyer> buyers = parsed.buyers();
+        // Số đã bị chủ shop xóa bị khóa vĩnh viễn: không tạo lại khách, không gắn lại số đó (giống nhập đơn J&T và đối soát).
+        Set<String> erasedHashes = new HashSet<>(jdbc.sql("SELECT phone_hash FROM suppression WHERE reason = 'ERASED'")
+                .query(String.class).list());
+        List<Buyer> buyers = new ArrayList<>();
+        int skippedErased = 0;
+        for (Buyer b : parsed.buyers()) {
+            if (b.phone() != null && erasedHashes.contains(PhoneHash.of(b.phone()))) {
+                if (b.tiktokId() == null) {
+                    skippedErased++;
+                    continue;
+                }
+                b = new Buyer(b.trackingNo(), b.tiktokId(), null, b.name(), b.address());
+            }
+            buyers.add(b);
+        }
         Map<String, String> shipPhone = new HashMap<>();
         Set<String> trackings = new LinkedHashSet<>();
         Set<String> phones = new LinkedHashSet<>();
@@ -562,7 +577,7 @@ public class TikTokImportService {
             target.touched = true;
         }
         return new Customers(identities.size(), matchedSet.size(), created, createdIdOnly, idAdded, conflictIds.size(),
-                parsed.noIdentity());
+                parsed.noIdentity() + skippedErased);
     }
 
     private void loadCustomers(String column, List<String> values, Map<Long, Cust> byId, Map<String, Cust> byPhone,

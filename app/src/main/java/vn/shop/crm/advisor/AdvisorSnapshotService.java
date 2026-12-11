@@ -72,7 +72,7 @@ public class AdvisorSnapshotService {
      * Toàn bộ số liệu cho AI chỉ tính khách và chiến dịch THẬT: bỏ khách thuộc danh sách số thử (chế độ thử, chạy thử, pilot). Điều kiện cho truy vấn có bảng customer
      * mang tên bí danh {@code c} (hoặc {@code customer}).
      */
-    static final String NOT_TEST = "c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)";
+    static final String NOT_TEST = "(c.phone IS NOT NULL AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t))";
 
     public AdvisorSnapshotService(JdbcClient jdbc, ContactService contacts, WeatherService weather,
                                   ZaloMessageService messages, ZaloAutoSettings autoSettings, InviteService invites,
