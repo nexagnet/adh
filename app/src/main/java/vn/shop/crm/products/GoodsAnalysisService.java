@@ -130,6 +130,11 @@ public class GoodsAnalysisService {
     void checkImages(List<String> codes) {
         int done = 0;
         for (String code : codes) {
+            var st = gate.status();
+            if (st.paused() || st.dailyLimit() - st.callsToday() <= JevProductClassifier.RESERVE) {
+                finish(done, codes.size(), "Tạm dừng để chừa lượt Jev cho tin khách. Bấm xem ảnh lại sau để chạy tiếp.");
+                return;
+            }
             var row = jdbc.sql("SELECT format, image FROM catalog_model_image WHERE code = :c").param("c", code)
                     .query((rs, i) -> Map.entry(rs.getString("format"), rs.getBytes("image"))).single();
             String ref = "img-" + UUID.randomUUID();

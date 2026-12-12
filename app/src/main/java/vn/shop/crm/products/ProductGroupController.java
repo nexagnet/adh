@@ -32,13 +32,18 @@ public class ProductGroupController {
     public String uploadImages(@RequestParam("files") List<org.springframework.web.multipart.MultipartFile> files, RedirectAttributes redirect)
             throws java.io.IOException {
         int n = 0;
+        List<String> errors = new ArrayList<>();
         for (var file : files) {
             if (!file.isEmpty()) {
-                analysis.saveImage(file.getOriginalFilename(), file.getBytes());
-                n++;
+                try {
+                    analysis.saveImage(file.getOriginalFilename(), file.getBytes());
+                    n++;
+                } catch (vn.shop.crm.common.ImportException e) {
+                    errors.add(e.getMessage());
+                }
             }
         }
-        redirect.addFlashAttribute("done", "Đã lưu " + n + " ảnh mẫu.");
+        redirect.addFlashAttribute("done", "Đã lưu " + n + " ảnh mẫu." + (errors.isEmpty() ? "" : " Không lưu được: " + String.join(" ", errors)));
         return "redirect:/product-groups#anh-mau";
     }
 
