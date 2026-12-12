@@ -92,6 +92,7 @@ Adh **không** lấy đơn TikTok. Adh chỉ biết khách qua **vận đơn c�
 - Nhiều vận đơn cùng một mã đơn bán hàng là **một** lần mua. Vận đơn không có mã đơn thì mỗi vận đơn tính một lần (không đoán gộp). **Từ 28/11/2026 (chủ dự án duyệt) chỉ thiếu mã đơn thì khách KHÔNG còn bị gắn cờ "cần kiểm tra"**; các lý do khác (trạng thái chưa rõ, đơn kẹt) giữ nguyên.
 - Đúng 1 lần mua thành công là **ONE_TIME** ("mua một lần"): đây là danh sách để mời. Từ 2 lần là **REPEAT**: chỉ có danh sách riêng cho bố mẹ tự tư vấn, **mặc định không được mời**, kể cả có duyệt. **Ngoại lệ đã duyệt (25/11/2026):** một chiến dịch có thể đặt "số lần mua từ ... đến ..." lớn hơn 1 để mời cả khách mua nhiều lần; khi đó họ được duyệt riêng cho chiến dịch đó và ngừng nhắn nếu mua thêm vượt mức (xem `docs/THIET-KE-CAU-HINH-CHIEN-DICH-LINH-DONG.md` mục 7).
 - Đơn "đã lấy hàng / đang giao" quá 30 ngày hãng không cập nhật là **đơn kẹt**: không tính thành công, không tính hủy, khách bị gắn cờ kiểm tra.
+- **Hồ sơ kiểm tra (11/12/2026, không dùng AI, chỉ đọc):** trang khách bị gắn cờ có thêm "Nguyên nhân chi tiết" và việc nên làm, trang `/customers?review=true` có bảng đếm theo nguyên nhân. Nguyên nhân suy ra từ bằng chứng đã có (bảng dịch trạng thái, dòng đối soát J&T, ngày file đối soát phủ tới, lịch sử đổi trạng thái, tuổi đơn, từ khóa đơn đổi chủ shop đã khai). Hệ thống không tự đổi trạng thái đơn hay bỏ cờ; mã ở `ReviewDiagnosis`, `ReviewDiagnosisService`. Chưa có bộ lọc danh sách theo nguyên nhân.
 - Màn *Trạng thái đơn*: những trạng thái lạ của hãng (ví dụ "Kiện vấn đề", "Kết thúc") mặc định **chưa gán nghĩa** nên không tính là thành công. Bạn gán nghĩa tay ở đó.
 - Hệ thống tự phân loại lại khách mỗi đêm lúc 03:15.
 
@@ -110,7 +111,7 @@ Adh **không** lấy đơn TikTok. Adh chỉ biết khách qua **vận đơn c�
 - Mặc định hệ thống **không liên hệ ai**. Khách là "ứng viên" khi: ONE_TIME, không bị gắn "cần kiểm tra", không nằm trong sổ từ chối, không bị chặn. Ứng viên phải được **duyệt** thì mới vào chiến dịch.
 - Mỗi lần duyệt ghi **cơ sở liên hệ**: "chủ cửa hàng chịu trách nhiệm, khách đã mua và nhận hàng". Bạn đã nhận rủi ro pháp lý về việc nhắn người chưa đồng ý (D3); chưa có xác nhận của luật sư.
 - **Hai cách duyệt:**
-  1. **Duyệt tay** ở màn *Danh sách mời* (từng khách hoặc "Duyệt N khách").
+  1. **Duyệt tay** ở màn *Khách hàng* (đã gộp danh sách mời, 11/12/2026) (từng khách hoặc "Duyệt N khách").
   2. **Chiến dịch tự nhận khách mới** (chốt 23/11, thay cho việc duyệt từng người): ở trang chiến dịch bấm "Bật tự nhận khách mới". Từ lúc bật, **khách mới nhập về** mà mua một lần, không cần kiểm tra, chưa từ chối, chưa từng được mời, đúng khu vực của chiến dịch thì **được tự duyệt** (người duyệt ghi là `chien-dich-tu-nhan`) rồi được mời. Mỗi lúc chỉ **một** chiến dịch được tự nhận. Khách **có từ trước lúc bật không bao giờ bị tự duyệt** (vì mẹ có thể chủ ý giữ lại). Hàng chờ có trần: không quá 300 và không quá (hạn mức ngày x số ngày link còn hạn), mỗi nhịp nhận tối đa 50 khách. Tắt ngay khi bỏ duyệt, tạm dừng tất cả hoặc tắt công tắc tự gửi. **[CÓ MÃ, TẮT, CHƯA THỬ THẬT]**
 - **Khi nào được mời:** bạn đã chốt **mời ngay khi được duyệt và vào chiến dịch**, không chờ thêm số ngày sau khi giao.
 
@@ -463,3 +464,9 @@ Gửi Tin 1 và Tin 2; hàm tìm người theo số và gửi tin của bộ n�
 - **Cờ "không nhắn nữa":** đánh dấu trên khách; không xóa số điện thoại.
 - **Bộ nối (cầu nối) Zalo:** dịch vụ nhỏ chạy cạnh Adh, nói chuyện với Zalo qua thư viện không chính thức.
 - **Trợ lý AI:** tên gọi trên giao diện cho phần AI; luôn tự nhận là trợ lý, không giả làm người.
+
+## Khách từ đơn TikTok và cột "Khách từ", "Đã nhắn" (11/12/2026, V83)
+
+- Trang **Khách hàng** (`/customers`) là MỘT màn thể hiện tất cả: khách từ J&T, Viettel Post và TikTok, kèm phần danh sách mời (số khách theo tình trạng duyệt, nút duyệt hàng loạt) mà trước đây ở `/contacts` (nay tự chuyển hướng). Hai cột mới: **Khách từ** (J&T, Viettel Post, TikTok, suy ra từ vận đơn và từ file đơn TikTok; lọc được, kể cả "Chưa có số điện thoại") và **Đã nhắn** (đã có Tin 1 gửi đi hay chưa, kèm giờ).
+- **Nhập đơn TikTok tạo hoặc ghép khách** khi người dùng chọn cột người mua (ID tài khoản, số điện thoại, tên, tỉnh/quận/địa chỉ), chỉ từ dòng đã có mã vận đơn. Ghép theo thứ tự: khách của đơn J&T/Viettel Post cùng mã vận đơn, rồi số điện thoại thật, rồi ID TikTok. TikTok che số (có dấu *): số bị che bỏ qua, khách lưu bằng ID TikTok (`customer.tiktok_id`, `phone` trống). Không ghi đè tên, địa chỉ hay số có sẵn; không bao giờ xóa khách có số.
+- **Khách chỉ có ID TikTok không bao giờ được mời, nhắn Zalo hay xếp nhóm**: cơ sở dữ liệu khóa (`customer_chua_co_so_khong_duoc_moi`: không số thì bắt buộc "chưa có đơn giao thành công", 0 lần mua, không cờ kiểm tra), nên mọi danh sách mời đã loại sẵn. Khi sau này có số thật (hoặc đơn khớp với khách J&T), bản ghi được nâng lên hoặc gộp, không tạo trùng.

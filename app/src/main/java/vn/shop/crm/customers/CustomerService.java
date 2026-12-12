@@ -29,9 +29,56 @@ public class CustomerService {
 
     public record CustomerRow(long id, String phone, String name, String address, LocalDateTime lastOrderOn,
                               Segment segment, int successfulPurchases, boolean needsReview, String reviewReasons,
-                              String province) {
+                              String province, String tiktokId, String sourceCodes, LocalDateTime messagedAt) {
+        /** Khách chỉ có ID TikTok chưa có số điện thoại: không bao giờ được mời hay nhắn Zalo. */
+        public boolean hasPhone() {
+            return phone != null;
+        }
+
         public String displayPhone() {
-            return vn.shop.crm.common.PhoneNormalizer.toDisplay(phone);
+            return phone == null ? "Chưa có số" : vn.shop.crm.common.PhoneNormalizer.toDisplay(phone);
+        }
+
+        /** Các nguồn của khách (J&T, Viettel Post, TikTok) theo thứ tự cố định; rỗng nếu chưa rõ. */
+        public List<CustomerQuery.Source> sources() {
+            List<CustomerQuery.Source> out = new ArrayList<>();
+            if (sourceCodes != null && !sourceCodes.isBlank()) {
+                for (String code : sourceCodes.split(",")) {
+                    out.add(CustomerQuery.Source.valueOf(code));
+                }
+            }
+            return out;
+        }
+
+        public boolean messaged() {
+            return messagedAt != null;
+        }
+
+        /** Tiêu đề trang chi tiết: tên, không có tên thì số điện thoại, không có số thì ID TikTok. */
+        public String headline() {
+            if (name != null && !name.isBlank()) {
+                return name;
+            }
+            return phone != null ? displayPhone() : "Khách TikTok " + tiktokId;
+        }
+
+        /** Dòng thông tin dưới tiêu đề: số (khi tiêu đề là tên), ID TikTok, khách từ, địa chỉ, khu vực; các phần cách nhau bằng dấu chấm giữa. */
+        public String infoLine() {
+            List<String> parts = new ArrayList<>();
+            if (phone != null && name != null && !name.isBlank()) {
+                parts.add(displayPhone());
+            }
+            if (tiktokId != null) {
+                parts.add("ID TikTok: " + tiktokId);
+            }
+            if (!sources().isEmpty()) {
+                parts.add("Khách từ " + sources().stream().map(CustomerQuery.Source::label).collect(Collectors.joining(", ")));
+            }
+            if (address != null && !address.isEmpty()) {
+                parts.add(address);
+            }
+            provinceInfo().ifPresent(p -> parts.add(p.name() + " (" + p.region().label() + ")"));
+            return String.join(" · ", parts);
         }
 
         public java.util.Optional<vn.shop.crm.geo.Province> provinceInfo() {
@@ -152,6 +199,9 @@ public class CustomerService {
         List<ShipmentWithContact> sorted = rows.stream().sorted(newestLast).toList();
         String name = latestNonBlank(sorted, ShipmentWithContact::name);
         String address = latestNonBlank(sorted, ShipmentWithContact::address);
+        // Vận đơn không có địa chỉ mà khách đã có địa chỉ từ file đơn TikTok: tỉnh vẫn tính từ địa chỉ đang giữ.
+        String addressForProvince = address != null ? address
+                : jdbc.sql("SELECT address FROM customer WHERE phone = :phone").param("phone", phone).query(String.class).optional().orElse(null);
         // "Mua gần nhất" = ngày của đơn giao thành công gần nhất (không tính đơn hủy/hoàn/kẹt); chưa có thì để trống.
         LocalDateTime lastOrder = result.lastSuccessfulOn();
         String reasons = result.reasons().stream().map(Enum::name).sorted().collect(Collectors.joining(","));
@@ -165,7 +215,8 @@ public class CustomerService {
                                                                      WHERE cu.phone = :phone AND g.state = 'ACCEPTED' AND g.tail_hash = :tailHash)),
                                 :geoVersion, :calcVersion)
                         ON CONFLICT (phone) DO UPDATE SET
-                            name = EXCLUDED.name, address = EXCLUDED.address,
+                            -- khách đã có tên/địa chỉ từ file đơn TikTok mà vận đơn chưa có thì giữ, không xóa thành trống
+                            name = COALESCE(EXCLUDED.name, customer.name), address = COALESCE(EXCLUDED.address, customer.address),
                             last_order_on = EXCLUDED.last_order_on, segment = EXCLUDED.segment,
                             successful_purchases = EXCLUDED.successful_purchases,
                             needs_review = EXCLUDED.needs_review, review_reasons = EXCLUDED.review_reasons,
@@ -180,9 +231,9 @@ public class CustomerService {
                 .param("count", result.successfulPurchases())
                 .param("review", result.needsReview())
                 .param("reasons", reasons)
-                .param("province", vn.shop.crm.geo.VnGeo.detect(address).map(vn.shop.crm.geo.Province::code).orElse(null),
+                .param("province", vn.shop.crm.geo.VnGeo.detect(addressForProvince).map(vn.shop.crm.geo.Province::code).orElse(null),
                         Types.VARCHAR)
-                .param("tailHash", vn.shop.crm.geo.ProvinceTail.hash(address), Types.VARCHAR)
+                .param("tailHash", vn.shop.crm.geo.ProvinceTail.hash(addressForProvince), Types.VARCHAR)
                 .param("geoVersion", vn.shop.crm.geo.VnGeo.VERSION)
                 .param("calcVersion", CALC_VERSION)
                 .update();
@@ -203,7 +254,7 @@ public class CustomerService {
     @Transactional
     public int refreshStale() {
         List<String> openNames = vn.shop.crm.shipping.StaleOrders.openNames();
-        Set<String> phones = new LinkedHashSet<>(jdbc.sql("SELECT phone FROM customer WHERE calc_version < :v")
+        Set<String> phones = new LinkedHashSet<>(jdbc.sql("SELECT phone FROM customer WHERE phone IS NOT NULL AND calc_version < :v")
                 .param("v", CALC_VERSION).query(String.class).list());
         phones.addAll(jdbc.sql("""
                         SELECT DISTINCT s.receiver_phone FROM shipment s
@@ -249,9 +300,23 @@ public class CustomerService {
         return search(CustomerQuery.of(segment, reviewOnly, area, query, page), size);
     }
 
+    /**
+     * Khách từ đâu: J&T và Viettel Post suy ra từ các vận đơn của khách, TikTok từ lần khách xuất hiện trong file đơn TikTok. Mã cách nhau bằng dấu
+     * phẩy theo thứ tự cố định (JT, VTP, TIKTOK); rỗng nếu chưa rõ nguồn.
+     */
+    private static final String SOURCES_EXPR = """
+            concat_ws(',',
+                CASE WHEN EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'JT_EXPRESS') THEN 'JT' END,
+                CASE WHEN EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST') THEN 'VTP' END,
+                CASE WHEN c.tiktok_seen_at IS NOT NULL THEN 'TIKTOK' END)""";
+
+    /** Giờ gửi Tin 1 (lời mời của khách có giờ gửi = đã nhắn). Mỗi khách tối đa một lời mời nên không nhân dòng. */
+    private static final String MESSAGED_EXPR = "(SELECT i.sent_at FROM invitation i WHERE i.customer_id = c.id)";
+
     private static final String SELECT_COLUMNS = """
             SELECT c.id, c.phone, c.name, c.address, c.last_order_on, c.segment, c.successful_purchases,
-                   c.needs_review, c.review_reasons, c.province\n""";
+                   c.needs_review, c.review_reasons, c.province, c.tiktok_id,
+                   %s AS source_codes, %s AS messaged_at\n""".formatted(SOURCES_EXPR, MESSAGED_EXPR);
 
     /** Khách + cơ sở liên hệ + lời mời + ghi chú. Mỗi bảng nối có tối đa một dòng cho mỗi khách nên không nhân dòng. */
     private static final String FROM_JOINED = """
@@ -309,6 +374,8 @@ public class CustomerService {
             case INVITE -> rankExpr(INVITE_EXPR, java.util.Arrays.stream(CustomerQuery.Invite.values())
                     .map(Enum::name).toList());
             case NOTE -> vn.shop.crm.common.VnText.sqlFold("NULLIF(n.note, '')");
+            case SOURCE -> "NULLIF(" + SOURCES_EXPR + ", '')";
+            case MESSAGED -> MESSAGED_EXPR;
         };
         // Trống luôn xuống cuối dù tăng hay giảm; cùng giá trị thì theo mã khách để thứ tự ổn định giữa các trang.
         return " ORDER BY " + expr + (q.effectiveDesc() ? " DESC" : " ASC") + " NULLS LAST, c.id";
@@ -316,10 +383,10 @@ public class CustomerService {
 
     private static String where(CustomerQuery q, Map<String, Object> params) {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
-        appendArea(where, params, q.area());
-        if (q.segment() != null) {
-            where.append(" AND c.segment = :segment");
-            params.put("segment", q.segment().name());
+        appendAreas(where, params, q.areas());
+        if (!q.segments().isEmpty()) {
+            where.append(" AND c.segment IN (:segments)");
+            params.put("segments", q.segments().stream().map(Enum::name).toList());
         }
         if (q.review()) {
             where.append(" AND c.needs_review");
@@ -367,21 +434,42 @@ public class CustomerService {
             where.append(" AND c.last_order_on < :lastTo");
             params.put("lastTo", Timestamp.valueOf(q.lastTo().plusDays(1).atStartOfDay()));
         }
-        if (q.approval() == CustomerQuery.Approval.REVIEW) {
-            where.append(" AND c.needs_review");
-        } else if (q.approval() != null) {
+        if (!q.approvals().isEmpty()) {
             // Khách cần kiểm tra hiện "Cần kiểm tra" thay cho trạng thái duyệt nên không nằm trong các nhóm còn lại.
-            where.append(" AND NOT c.needs_review AND (").append(APPROVAL_EXPR).append(") = :approval");
-            params.put("approval", q.approval().name());
+            List<String> parts = new ArrayList<>();
+            if (q.approvals().contains(CustomerQuery.Approval.REVIEW)) {
+                parts.add("c.needs_review");
+            }
+            List<String> codes = q.approvals().stream().filter(a -> a != CustomerQuery.Approval.REVIEW).map(Enum::name).toList();
+            if (!codes.isEmpty()) {
+                parts.add("(NOT c.needs_review AND (" + APPROVAL_EXPR + ") IN (:approvals))");
+                params.put("approvals", codes);
+            }
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
         }
-        if (q.invite() != null) {
-            where.append(" AND (").append(INVITE_EXPR).append(") = :invite");
-            params.put("invite", q.invite().name());
+        if (!q.invites().isEmpty()) {
+            where.append(" AND (").append(INVITE_EXPR).append(") IN (:invites)");
+            params.put("invites", q.invites().stream().map(Enum::name).toList());
         }
-        if (q.note() == CustomerQuery.NoteFilter.HAS) {
-            where.append(" AND COALESCE(n.note, '') <> ''");
-        } else if (q.note() == CustomerQuery.NoteFilter.NONE) {
-            where.append(" AND COALESCE(n.note, '') = ''");
+        if (!q.sources().isEmpty()) {
+            List<String> parts = new ArrayList<>();
+            for (CustomerQuery.Source src : q.sources()) {
+                parts.add(switch (src) {
+                    case JT -> "EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'JT_EXPRESS')";
+                    case VTP -> "EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST')";
+                    case TIKTOK -> "c.tiktok_seen_at IS NOT NULL";
+                    case NO_PHONE -> "c.phone IS NULL";
+                });
+            }
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
+        }
+        if (q.messageds().size() == 1) {
+            where.append(" AND ").append(MESSAGED_EXPR)
+                    .append(q.messageds().contains(CustomerQuery.Messaged.YES) ? " IS NOT NULL" : " IS NULL");
+        }
+        if (q.notes().size() == 1) {
+            where.append(q.notes().contains(CustomerQuery.NoteFilter.HAS)
+                    ? " AND COALESCE(n.note, '') <> ''" : " AND COALESCE(n.note, '') = ''");
         }
         return where.toString();
     }
@@ -404,6 +492,12 @@ public class CustomerService {
         return new Page<>(items, total, safePage, safeSize);
     }
 
+    /** Số khách khớp đúng một bộ lọc (cùng điều kiện với bảng nên số đếm luôn khớp bảng). */
+    public long count(CustomerQuery query) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        return bind(jdbc.sql("SELECT count(*)" + FROM_JOINED + where(query, params)), params).query(Long.class).single();
+    }
+
     /** Toàn bộ khách theo bộ lọc, dùng để xuất CSV. */
     public List<CustomerRow> listAll(Segment segment, boolean reviewOnly) {
         return listAll(segment, reviewOnly, null);
@@ -420,12 +514,10 @@ public class CustomerService {
     }
 
     public Detail detail(long id) {
-        CustomerRow customer = jdbc.sql("""
-                        SELECT id, phone, name, address, last_order_on, segment, successful_purchases, needs_review,
-                               review_reasons, province FROM customer WHERE id = :id""")
+        CustomerRow customer = jdbc.sql(SELECT_COLUMNS + " FROM customer c WHERE c.id = :id")
                 .param("id", id).query(CustomerService::mapCustomer).optional()
                 .orElseThrow(() -> new ImportException("Không tìm thấy khách."));
-        List<ShipmentRow> shipments = jdbc.sql("""
+        List<ShipmentRow> shipments = customer.phone() == null ? List.of() : jdbc.sql("""
                         SELECT id, carrier, tracking_no, order_ref, raw_status, canonical_status,
                                created_on, delivered_on, goods, receiver_name, receiver_address
                         FROM shipment WHERE receiver_phone = :phone""")
@@ -505,18 +597,28 @@ public class CustomerService {
         return rows.size();
     }
 
-    private static void appendArea(StringBuilder where, Map<String, Object> params, String area) {
-        if (area == null || area.isBlank()) {
+    /** Nhiều khu vực chọn cùng lúc là HOẶC: khách thuộc bất kỳ khu vực nào đã chọn. */
+    private static void appendAreas(StringBuilder where, Map<String, Object> params, List<String> areas) {
+        if (areas.isEmpty()) {
             return;
         }
-        if (vn.shop.crm.geo.GeoArea.UNKNOWN.equals(area)) {
-            where.append(" AND c.province IS NULL");
-            return;
+        List<String> parts = new ArrayList<>();
+        List<String> codes = new ArrayList<>();
+        for (String area : areas) {
+            if (vn.shop.crm.geo.GeoArea.UNKNOWN.equals(area)) {
+                parts.add("c.province IS NULL");
+            } else {
+                vn.shop.crm.geo.GeoArea.parse(area).ifPresent(a -> vn.shop.crm.geo.VnGeo.in(a)
+                        .forEach(p -> codes.add(p.code())));
+            }
         }
-        vn.shop.crm.geo.GeoArea.parse(area).ifPresent(a -> {
-            where.append(" AND c.province IN (:areaCodes)");
-            params.put("areaCodes", vn.shop.crm.geo.VnGeo.in(a).stream().map(vn.shop.crm.geo.Province::code).toList());
-        });
+        if (!codes.isEmpty()) {
+            parts.add("c.province IN (:areaCodes)");
+            params.put("areaCodes", codes.stream().distinct().toList());
+        }
+        if (!parts.isEmpty()) {
+            where.append(" AND (").append(String.join(" OR ", parts)).append(")");
+        }
     }
 
     // ---------- helpers ----------
@@ -532,7 +634,8 @@ public class CustomerService {
         return new CustomerRow(rs.getLong("id"), rs.getString("phone"), rs.getString("name"),
                 rs.getString("address"), toLocal(rs.getTimestamp("last_order_on")),
                 Segment.valueOf(rs.getString("segment")), rs.getInt("successful_purchases"),
-                rs.getBoolean("needs_review"), rs.getString("review_reasons"), rs.getString("province"));
+                rs.getBoolean("needs_review"), rs.getString("review_reasons"), rs.getString("province"),
+                rs.getString("tiktok_id"), rs.getString("source_codes"), vietnamTime(rs.getObject("messaged_at", java.time.OffsetDateTime.class)));
     }
 
     private static ShipmentWithContact mapShipmentWithContact(ResultSet rs, int i) throws SQLException {
@@ -542,6 +645,10 @@ public class CustomerService {
                 toLocal(rs.getTimestamp("created_on")), toLocal(rs.getTimestamp("delivered_on")),
                 rs.getString("goods"));
         return new ShipmentWithContact(row, rs.getString("receiver_name"), rs.getString("receiver_address"));
+    }
+
+    private static LocalDateTime vietnamTime(java.time.OffsetDateTime t) {
+        return t == null ? null : t.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDateTime();
     }
 
     private static LocalDateTime toLocal(Timestamp ts) {

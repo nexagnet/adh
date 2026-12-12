@@ -172,6 +172,7 @@ public class PrivacyService {
     /** Toàn bộ dữ liệu về một khách dưới dạng CSV (mỗi vận đơn một dòng, kèm thông tin khách). */
     @Transactional
     public byte[] exportCustomer(long customerId, LocalDate receivedOn) {
+        contacts.phoneOf(customerId); // khách chỉ có ID TikTok (chưa có số) không có vận đơn để xuất: báo lỗi rõ ràng
         var customer = jdbc.sql("""
                         SELECT phone, name, address, segment, successful_purchases FROM customer WHERE id = :id""")
                 .param("id", customerId)
@@ -211,6 +212,12 @@ public class PrivacyService {
 
     @Transactional
     public void erase(long customerId, LocalDate receivedOn, String note) {
+        if (contacts.phoneOrNull(customerId) == null) {
+            // Khách chỉ có ID TikTok (chưa có số điện thoại): không có vận đơn, số hay lời mời nào để xử lý, chỉ xóa chính bản ghi khách
+            // (ghi chú theo xóa). Lần nhập đơn TikTok sau có thể tạo lại khách này nếu đơn còn trong file.
+            jdbc.sql("DELETE FROM customer WHERE id = :id").param("id", customerId).update();
+            return;
+        }
         String phone = contacts.phoneOf(customerId);
         String digits = phone.replaceAll("\\D", "");
         String last9 = digits.length() > 9 ? digits.substring(digits.length() - 9) : digits;

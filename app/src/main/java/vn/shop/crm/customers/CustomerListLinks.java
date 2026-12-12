@@ -62,6 +62,21 @@ public final class CustomerListLinks {
         return url(LIST, query.withoutAnyFilter().params());
     }
 
+    /** Bật hoặc tắt MỘT giá trị của tham số nhiều giá trị (chip của khối lọc). */
+    public String toggle(String key, String code) {
+        return url(LIST, query.toggle(key, code).params());
+    }
+
+    /** Bỏ riêng MỘT giá trị khỏi tham số nhiều giá trị (thẻ "Đang lọc"). */
+    public String withoutValue(String key, String code) {
+        return url(LIST, query.withoutValue(key, code).params());
+    }
+
+    /** Bỏ sắp xếp, về thứ tự mặc định. */
+    public String withoutSort() {
+        return url(LIST, query.withoutSort().params());
+    }
+
     /** Bỏ riêng các tham số nêu tên (một chip lọc). */
     public String without(String... keys) {
         return url(LIST, query.without(keys).params());

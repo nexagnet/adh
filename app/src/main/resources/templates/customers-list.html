@@ -4,6 +4,7 @@
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
 <main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
     <header class="page-head">
         <div class="titles">
             <h1>
@@ -12,15 +13,28 @@
                 <span th:if="${review}" th:text="${segment == null} ? 'Khách cần kiểm tra' : '— cần kiểm tra'">Khách cần kiểm tra</span>
             </h1>
             <p class="hint" th:if="${segment != null and segment.name() == 'REPEAT'}">Xem lịch sử mua và tư vấn riêng cho khách.</p>
-            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Danh sách gộp theo số điện thoại nhận hàng.</p>
+            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Mọi khách ở một nơi: khách từ J&amp;T, Viettel Post và TikTok, gộp theo số điện thoại.
+                Khách TikTok chưa có số điện thoại được ghi bằng ID tài khoản TikTok và không bao giờ được mời hay nhắn Zalo.</p>
         </div>
         <div class="actions">
+            <a class="btn" th:href="@{/campaigns}">Tạo chiến dịch mời</a>
             <a class="btn secondary" th:href="@{${links.export()}}">Tải bảng tính Excel</a>
         </div>
     </header>
 
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã xóa.</div>
 
+    <form class="panel strong stack" th:if="${stats.candidates > 0}" th:action="@{/contacts/approve-all}" method="post">
+        <h2>Duyệt <span th:text="${stats.candidates}">0</span> khách đang chờ</h2>
+        <label class="check inline-label fw-normal">
+            <input type="checkbox" name="confirm" value="true">
+            <span th:text="'Tôi xác nhận: ' + ${statement}">Chủ cửa hàng chịu trách nhiệm</span>
+        </label>
+        <div class="actions">
+            <button type="submit" class="btn">Duyệt <span th:text="${stats.candidates}">0</span> khách</button>
+            <span class="muted">Duyệt chưa gửi tin cho ai. Mỗi lần duyệt được ghi vào nhật ký của từng khách.</span>
+        </div>
+    </form>
 
     <p class="notice info" th:if="${segment != null and segment.name() == 'REPEAT'}">
         <strong>Không có nút mời vào nhóm</strong> Liên hệ riêng theo cách khách đã đồng ý.
@@ -32,64 +46,56 @@
             <input type="search" class="search" name="q" th:value="${q}" placeholder="Tìm theo số điện thoại hoặc tên" aria-label="Tìm khách">
             <button type="submit" class="btn">Tìm</button>
         </form>
-        <div class="fb-group">
-            <span class="fb-label" id="fb-seg">Loại khách</span>
-            <div class="chips" aria-labelledby="fb-seg">
-                <a class="chip" th:classappend="${segment == null} ? 'on'" th:href="@{${links.with('segment', null)}}">Tất cả</a>
-                <a class="chip" th:classappend="${segment != null and segment.name() == 'ONE_TIME'} ? 'on'" th:href="@{${links.with('segment', 'ONE_TIME')}}">Mua 1 lần</a>
-                <a class="chip" th:classappend="${segment != null and segment.name() == 'REPEAT'} ? 'on'" th:href="@{${links.with('segment', 'REPEAT')}}">Mua từ 2 lần</a>
+        <p class="hint fb-note">Bấm nhiều ô trong cùng một hàng để xem khách thuộc một trong các ô đó. Số trên mỗi ô là số khách sẽ có khi chọn ô đó, đã tính cả các bộ lọc ở hàng khác.</p>
+        <div class="fb-group" th:each="f : ${facets}">
+            <span class="fb-label" th:id="'fb-' + ${f.key}" th:text="${f.label}">Loại khách</span>
+            <div class="chips" th:aria-labelledby="'fb-' + ${f.key}">
+                <a class="chip" th:classappend="${f.allOn} ? 'on'" th:href="@{${f.allUrl}}">Tất cả <span class="n" th:text="${f.allCount}">0</span></a>
+                <a class="chip" th:each="o : ${f.options}" th:classappend="${o.on} ? 'on'" th:href="@{${o.url}}"
+                   th:attr="aria-pressed=${o.on}">
+                    <span th:text="${o.label}">Miền Nam</span> <span class="n" th:text="${o.count}">0</span></a>
             </div>
+            <form class="fb-area-pick" th:if="${f.key == 'area'}" th:action="@{/customers}" method="get">
+                <input type="hidden" th:each="h : ${moreHidden}" th:name="${h.name}" th:value="${h.value}">
+                <select name="areaAdd" aria-label="Thêm vùng hoặc tỉnh cụ thể" data-autosubmit>
+                    <option value="">Thêm vùng, tỉnh cụ thể…</option>
+                    <optgroup th:each="g : ${areaGroups}" th:label="${g.label}">
+                        <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}">Hà Nội</option>
+                    </optgroup>
+                </select>
+                <noscript><button type="submit" class="btn secondary sm">Thêm</button></noscript>
+            </form>
         </div>
-        <details class="more" th:attr="open=${review or area != ''} ? 'open'">
-            <summary>Lọc theo tình trạng và khu vực</summary>
-            <div class="fb-group">
-                <span class="fb-label" id="fb-review">Tình trạng</span>
-                <div class="chips" aria-labelledby="fb-review">
-                    <a class="chip" th:classappend="${!review} ? 'on'" th:href="@{${links.with('review', null)}}">Tất cả
-                        <span class="n" th:text="${allCount}">0</span></a>
-                    <a class="chip" th:classappend="${review} ? 'on'" th:href="@{${links.with('review', 'true')}}">Cần kiểm tra
-                        <span class="n" th:text="${reviewCount}">0</span></a>
-                </div>
-            </div>
-            <div class="fb-group">
-                <span class="fb-label" id="fb-area">Khu vực</span>
-                <div class="chips" aria-labelledby="fb-area">
-                    <a class="chip" th:classappend="${area == ''} ? 'on'" th:href="@{${links.with('area', null)}}">Tất cả</a>
-                    <a class="chip" th:each="r : ${regions}" th:classappend="${area == r.code} ? 'on'" th:href="@{${links.with('area', r.code)}}">
-                        <span th:text="${r.label}">Miền Nam</span> <span class="n" th:text="${r.count}">0</span></a>
-                    <a class="chip" th:classappend="${area == 'U'} ? 'on'" th:href="@{${links.with('area', 'U')}}">Chưa rõ khu vực
-                        <span class="n" th:text="${unknownCount}">0</span></a>
-                </div>
-                <form class="fb-area-pick" th:action="@{/customers}" method="get">
-                    <input type="hidden" th:each="h : ${moreHidden}" th:name="${h.name}" th:value="${h.value}">
-                    <input type="hidden" name="segment" th:value="${segment != null} ? ${segment.name()} : ''" th:disabled="${segment == null}">
-                    <input type="hidden" name="review" value="true" th:disabled="${!review}">
-                    <input type="hidden" name="q" th:value="${q}" th:disabled="${q == ''}">
-                    <select name="area" aria-label="Chọn vùng hoặc tỉnh cụ thể" data-autosubmit>
-                        <option value="">Hoặc chọn vùng, tỉnh cụ thể…</option>
-                        <optgroup th:each="g : ${areaGroups}" th:label="${g.label}">
-                            <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}" th:selected="${area == o.code}">Hà Nội</option>
-                        </optgroup>
-                    </select>
-                    <noscript><button type="submit" class="btn secondary sm">Lọc</button></noscript>
-                </form>
-                <p class="hint">Khu vực suy ra từ địa chỉ trên vận đơn. Địa chỉ không ghi rõ tỉnh thì để "Chưa rõ", hệ thống không đoán bừa.</p>
-            </div>
-        </details>
+        <div class="activebar" aria-label="Điều kiện đang lọc">
+            <span class="ab-title">Đang lọc:</span>
+            <span class="muted" th:if="${chips.isEmpty()}">chưa có điều kiện nào, đang xem tất cả khách</span>
+            <a class="achip" th:each="c : ${chips}" th:href="@{${c.removeUrl}}" th:title="'Bỏ điều kiện: ' + ${c.label}">
+                <span th:text="${c.label}">Khu vực: Miền Nam</span><span class="x" aria-hidden="true">×</span></a>
+            <a class="btn secondary sm clear-all" th:if="${!chips.isEmpty()}" th:href="@{${links.clearAll()}}">Xóa tất cả bộ lọc</a>
+            <span class="ab-total muted">Khớp <strong th:text="${page.total}">0</strong> khách</span>
+        </div>
     </section>
 
-    <div class="activebar" th:if="${!chips.isEmpty()}" aria-label="Điều kiện đang lọc">
-        <span class="ab-title">Đang lọc:</span>
-        <a class="achip" th:each="c : ${chips}" th:href="@{${c.removeUrl}}" th:title="'Bỏ điều kiện: ' + ${c.label}">
-            <span th:text="${c.label}">Khu vực: Miền Nam</span><span class="x" aria-hidden="true">×</span></a>
-        <a class="btn secondary sm clear-all" th:href="@{${links.clearAll()}}">Xóa tất cả bộ lọc</a>
-    </div>
+    <section class="notice" th:if="${reviewSummary != null and !reviewSummary.isEmpty()}" aria-labelledby="review-summary-title">
+        <strong id="review-summary-title">Vì sao khách bị gắn "Cần kiểm tra"</strong>
+        <p class="hint">Tính từ dữ liệu có sẵn (không dùng AI) cho
+            <span th:text="${reviewSummary.total}">0</span> khách cần kiểm tra<span th:if="${reviewSummary.truncated}"> (chỉ xét phần đầu danh sách)</span>.
+            Mở từng khách để xem bằng chứng; hệ thống không tự bỏ cờ.</p>
+        <table class="review-summary">
+            <tr th:each="g : ${reviewSummary.groups}">
+                <td class="num" th:text="${g.customers}">12</td>
+                <td><span th:text="${g.cause.label}">Đơn mới hơn các file đối soát đã nhập</span></td>
+                <td><span class="muted" th:text="${g.cause.action}">Nhập file đối soát mới hơn.</span>
+                    <a th:if="${g.cause.href != null}" th:href="@{${g.cause.href}}">Mở</a></td>
+            </tr>
+        </table>
+    </section>
 
     <form id="colfilters" th:action="@{/customers}" method="get">
         <input type="hidden" th:each="h : ${hiddenFields}" th:name="${h.name}" th:value="${h.value}">
     </form>
     <div class="table-tools">
-        <span class="muted">Sắp xếp và lọc theo cột</span>
+        <span class="muted">Bấm tiêu đề cột để sắp xếp, bấm phễu để lọc cột đó (chọn được nhiều giá trị)</span>
         <button type="submit" form="colfilters" class="btn sm" id="applyfilters">Lọc</button>
     </div>
 
@@ -118,19 +124,19 @@
                 <td th:each="col : ${columns}" th:switch="${col.kind.name()}" th:attr="data-col=${col.key}">
                     <input th:case="'TEXT'" type="search" form="colfilters" th:name="${col.param}" th:value="${values.get(col.param)}"
                            placeholder="Lọc…" th:attr="aria-label='Lọc theo ' + ${#strings.toLowerCase(col.label)}">
-                    <select th:case="'AREA'" form="colfilters" name="area" aria-label="Lọc theo khu vực">
-                        <option value="">Tất cả</option>
-                        <option value="U" th:selected="${area == 'U'}">Chưa rõ</option>
-                        <optgroup th:each="g : ${areaGroups}" th:label="${g.label}">
-                            <option th:each="o : ${g.options}" th:value="${o.code}" th:text="${o.label}" th:selected="${area == o.code}">Hà Nội</option>
-                        </optgroup>
-                    </select>
-                    <select th:case="'SELECT'" form="colfilters" th:name="${col.param}"
-                            th:attr="aria-label='Lọc theo ' + ${#strings.toLowerCase(col.label)}">
-                        <option value="">Tất cả</option>
-                        <option th:each="o : ${col.options}" th:value="${o.code}" th:text="${o.label}"
-                                th:selected="${values.get(col.param) == o.code}">Đã duyệt</option>
-                    </select>
+                    <div th:case="'AREA'" class="multi">
+                        <label class="check"><input type="checkbox" form="colfilters" name="area" value="U"
+                                                                   th:checked="${query.values('area').contains('U')}"> Chưa rõ</label>
+                        <th:block th:each="g : ${areaGroups}">
+                            <strong class="multi-group" th:text="${g.label}">Miền</strong>
+                            <label class="check" th:each="o : ${g.options}"><input type="checkbox" form="colfilters" name="area"
+                                       th:value="${o.code}" th:checked="${query.values('area').contains(o.code)}"> <span th:text="${o.label}">Hà Nội</span></label>
+                        </th:block>
+                    </div>
+                    <div th:case="'SELECT'" class="multi">
+                        <label class="check" th:each="o : ${col.options}"><input type="checkbox" form="colfilters" th:name="${col.param}"
+                                   th:value="${o.code}" th:checked="${query.values(col.param).contains(o.code)}"> <span th:text="${o.label}">Đã duyệt</span></label>
+                    </div>
                     <div th:case="'NUMBER_RANGE'" class="range">
                         <input type="number" min="0" form="colfilters" th:name="${col.param + 'From'}" th:value="${values.get(col.param + 'From')}"
                                placeholder="Từ" th:attr="aria-label='Lọc ' + ${#strings.toLowerCase(col.label)} + ' từ'">
@@ -150,11 +156,15 @@
             <tr th:each="c : ${page.items}">
                 <td th:each="col : ${columns}" th:switch="${col.key}" th:classappend="${col.key == 'purchases'} ? 'num'" th:attr="data-col=${col.key}">
                     <th:block th:case="'phone'" th:with="delivery=${latestZalo[c.id]}">
-                        <a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.displayPhone()}">0912 345 678</a>
+                        <a th:href="@{/customers/{id}(id=${c.id})}" th:text="${c.displayPhone()}" th:classappend="${!c.hasPhone()} ? 'muted'">0912 345 678</a>
+                        <span class="sub-line" th:if="${!c.hasPhone()}" th:text="|ID TikTok: ${c.tiktokId}|">ID TikTok: nguoimua123</span>
                         <span class="sub-line" th:if="${delivery != null}">
                             <span th:text="|Zalo gửi gần nhất · ${delivery.accountLabel}|">Zalo gửi gần nhất · Tài khoản phụ 1</span>
                             <span th:text="|· ${#temporals.format(delivery.at, 'dd/MM HH:mm')}|">· 20/11 15:03</span>
                             <span th:if="${delivery.partial}">· một phần</span>
+                        </span>
+                        <span class="sub-line" th:with="intent=${buyIntents[c.id]}" th:if="${buyIntents[c.id] != null and buyIntents[c.id].code != 'KHONG_RO'}">
+                            <span class="badge" th:classappend="${intent.good} ? 'ok' : (${intent.bad} ? 'bad' : '')" th:text="|Jev đoán: ${intent.text}|">Jev đoán: Sắp mua</span>
                         </span>
                     </th:block>
                     <strong th:case="'name'" th:text="${c.name}">Nguyễn Văn An</strong>
@@ -164,12 +174,32 @@
                     <span th:case="'last'" th:text="${c.lastOrderOn != null} ? ${#temporals.format(c.lastOrderOn, 'dd/MM/yyyy')} : ''">01/01/2026</span>
                     <span th:case="'segment'" th:text="${c.segment.label()}">Mua 1 lần</span>
                     <th:block th:case="'approval'">
-                        <span class="badge warn" th:if="${c.needsReview}">Cần kiểm tra</span>
-                        <th:block th:unless="${c.needsReview}" th:with="a=${states.get(c.id).approval}">
-                            <span class="badge ok" th:if="${a == 'Đã duyệt'}">Đã duyệt</span>
-                            <span class="badge" th:if="${a == 'Chưa duyệt'}">Chờ duyệt</span>
-                            <span class="badge bad" th:if="${a == 'Bị chặn'}">Đã chặn</span>
-                            <span class="badge bad" th:if="${a == 'Không được liên hệ'}">Đã từ chối</span>
+                        <span class="muted" th:if="${!c.hasPhone()}">—</span>
+                        <th:block th:if="${c.hasPhone()}">
+                            <span class="badge warn" th:if="${c.needsReview}">Cần kiểm tra</span>
+                            <th:block th:unless="${c.needsReview}" th:with="a=${states.get(c.id).approval}">
+                                <span class="badge ok" th:if="${a == 'Đã duyệt'}">Đã duyệt</span>
+                                <span class="badge" th:if="${a == 'Chưa duyệt' and c.segment.name() == 'ONE_TIME'}">Chờ duyệt</span>
+                                <span class="muted" th:if="${a == 'Chưa duyệt' and c.segment.name() != 'ONE_TIME'}">—</span>
+                                <span class="badge bad" th:if="${a == 'Bị chặn'}">Đã chặn</span>
+                                <span class="badge bad" th:if="${a == 'Không được liên hệ'}">Đã từ chối</span>
+                            </th:block>
+                            <span class="sub-line" th:if="${basis[c.id] != null and !c.needsReview and basis[c.id].recordedAt != null}"
+                                  th:title="|Bằng chứng: ${@labels.evidence(basis[c.id].evidenceRef)}|"
+                                  th:text="|duyệt ${#temporals.format(basis[c.id].recordedAt, 'dd/MM/yyyy')}|">duyệt 01/01/2026</span>
+                        </th:block>
+                    </th:block>
+                    <th:block th:case="'source'">
+                        <span class="badge" th:each="src : ${c.sources()}" th:text="${src.label()}">J&amp;T</span>
+                        <span class="muted" th:if="${c.sources().isEmpty()}">Chưa rõ</span>
+                        <span class="sub-line" th:if="${c.hasPhone() and c.tiktokId != null}" th:text="|ID TikTok: ${c.tiktokId}|">ID TikTok: nguoimua123</span>
+                    </th:block>
+                    <th:block th:case="'messaged'">
+                        <span class="badge ok" th:if="${c.messaged()}">Đã nhắn</span>
+                        <span class="sub-line" th:if="${c.messaged()}" th:text="${#temporals.format(c.messagedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026 10:00</span>
+                        <th:block th:unless="${c.messaged()}">
+                            <span class="badge">Chưa nhắn</span>
+                            <span class="sub-line" th:if="${!c.hasPhone()}">Chưa có số để nhắn</span>
                         </th:block>
                     </th:block>
                     <th:block th:case="'invite'">

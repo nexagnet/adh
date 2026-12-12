@@ -77,12 +77,15 @@ class ContactWebTest extends AbstractPostgresTest {
         assertThat(jdbc.sql("SELECT count(*) FROM contact_basis").query(Long.class).single()).isZero();
 
         mvc.perform(post("/contacts/approve-all").with(owner).with(csrf()).param("confirm", "true"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/contacts"));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/customers?segment=ONE_TIME&approval=ELIGIBLE"));
         assertThat(jdbc.sql("SELECT count(*) FROM contact_basis WHERE status = 'ELIGIBLE'").query(Long.class).single())
                 .isEqualTo(2);
 
-        mvc.perform(get("/contacts").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Đủ điều kiện mời")))
+        // Trang "Danh sách mời" đã gộp vào danh sách khách: địa chỉ cũ chuyển sang bảng khách, lọc sẵn khách đã duyệt.
+        mvc.perform(get("/contacts").with(owner)).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/customers?segment=ONE_TIME&approval=ELIGIBLE"));
+        mvc.perform(get("/customers?segment=ONE_TIME&approval=ELIGIBLE").with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Duyệt mời")))
                 .andExpect(content().string(containsString("0912 345 678")));
     }
 

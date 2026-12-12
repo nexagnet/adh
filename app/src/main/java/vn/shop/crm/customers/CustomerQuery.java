@@ -3,6 +3,8 @@ package vn.shop.crm.customers;
 import vn.shop.crm.geo.GeoArea;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,11 +15,11 @@ import java.util.Set;
  * Bộ lọc, sắp xếp và trang của danh sách khách. Toàn bộ trạng thái nằm trong địa chỉ trang (URL), đọc lỏng tay: giá
  * trị lạ bị bỏ qua chứ không báo lỗi. {@link #params()} cho ra đúng các tham số đã hợp lệ để dựng lại đường dẫn.
  */
-public record CustomerQuery(Segment segment, boolean review, String q, String area,
+public record CustomerQuery(Set<Segment> segments, boolean review, String q, List<String> areas,
                             String phone, String name, String address,
                             Integer buyFrom, Integer buyTo, LocalDate lastFrom, LocalDate lastTo,
-                            Approval approval, Invite invite, NoteFilter note,
-                            SortKey sort, boolean desc, int page) {
+                            Set<Approval> approvals, Set<Invite> invites, Set<NoteFilter> notes, Set<Source> sources,
+                            Set<Messaged> messageds, SortKey sort, boolean desc, int page) {
 
     /** Trạng thái duyệt mời; mã lưu trong URL, nhãn khớp chữ hiện trong bảng. */
     public enum Approval {
@@ -57,6 +59,36 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         }
     }
 
+    /** Khách từ đâu: hãng vận chuyển có đơn của khách, TikTok (có trong file đơn TikTok), hoặc chưa có số điện thoại (chỉ có ID TikTok). */
+    public enum Source {
+        JT("J&T"), VTP("Viettel Post"), TIKTOK("TikTok"), NO_PHONE("Chưa có số điện thoại");
+
+        private final String label;
+
+        Source(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /** Đã nhắn cho khách chưa: có Tin 1 đã gửi (lời mời có giờ gửi) hay chưa. */
+    public enum Messaged {
+        YES("Đã nhắn"), NO("Chưa nhắn");
+
+        private final String label;
+
+        Messaged(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
     public enum NoteFilter {
         HAS("Có ghi chú"), NONE("Chưa có ghi chú");
 
@@ -74,7 +106,7 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     /** Cột có thể sắp xếp; {@code param} là giá trị tham số {@code sort} trong URL. */
     public enum SortKey {
         PHONE("phone"), NAME("name"), ADDRESS("address"), AREA("area"), PURCHASES("purchases"), LAST("last"),
-        SEGMENT("segment"), APPROVAL("approval"), INVITE("invite"), NOTE("note");
+        SEGMENT("segment"), APPROVAL("approval"), INVITE("invite"), NOTE("note"), SOURCE("source"), MESSAGED("messaged");
 
         private final String param;
 
@@ -97,10 +129,12 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     }
 
     /** Tham số lọc của từng cột (khóa cột = giá trị {@code sort} của cột đó). */
-    private static final Map<String, List<String>> COLUMN_PARAMS = Map.of(
-            "phone", List.of("phone"), "name", List.of("name"), "address", List.of("address"),
-            "area", List.of("area"), "purchases", List.of("buyFrom", "buyTo"), "last", List.of("lastFrom", "lastTo"),
-            "approval", List.of("approval"), "invite", List.of("invite"), "note", List.of("note"));
+    private static final Map<String, List<String>> COLUMN_PARAMS = Map.ofEntries(
+            Map.entry("phone", List.of("phone")), Map.entry("name", List.of("name")), Map.entry("address", List.of("address")),
+            Map.entry("area", List.of("area")), Map.entry("purchases", List.of("buyFrom", "buyTo")),
+            Map.entry("last", List.of("lastFrom", "lastTo")), Map.entry("approval", List.of("approval")),
+            Map.entry("invite", List.of("invite")), Map.entry("note", List.of("note")),
+            Map.entry("source", List.of("source")), Map.entry("messaged", List.of("messaged")));
 
     private static final int MAX_TEXT = 100;
 
@@ -126,7 +160,6 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     }
 
     public static CustomerQuery parse(Map<String, String> raw) {
-        Segment segment = enumOf(Segment.class, raw.get("segment"));
         boolean review = "true".equals(raw.get("review"));
         Integer buyFrom = intOf(raw.get("buyFrom"));
         Integer buyTo = intOf(raw.get("buyTo"));
@@ -150,11 +183,45 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         } catch (NumberFormatException ignored) {
             // trang sai thì về trang 1
         }
-        return new CustomerQuery(segment, review, text(raw.get("q")), validArea(raw.get("area")),
+        return new CustomerQuery(enumSet(Segment.class, raw.get("segment"), true), review, text(raw.get("q")),
+                areaList(raw.get("area"), raw.get("areaAdd")),
                 text(raw.get("phone")), text(raw.get("name")), text(raw.get("address")),
                 buyFrom, buyTo, lastFrom, lastTo,
-                enumOf(Approval.class, raw.get("approval")), enumOf(Invite.class, raw.get("invite")),
-                enumOf(NoteFilter.class, raw.get("note")), sort, desc, page);
+                enumSet(Approval.class, raw.get("approval"), true), enumSet(Invite.class, raw.get("invite"), true),
+                enumSet(NoteFilter.class, raw.get("note"), true), enumSet(Source.class, raw.get("source"), false),
+                enumSet(Messaged.class, raw.get("messaged"), true), sort, desc, page);
+    }
+
+    /** Phân loại khi đúng MỘT loại được chọn (để chọn các cột của bảng); chọn nhiều loại hoặc không chọn thì null. */
+    public Segment singleSegment() {
+        return segments.size() == 1 ? segments.iterator().next() : null;
+    }
+
+    /** Các mã đang chọn của một tham số lọc (rỗng nếu không lọc). */
+    public List<String> values(String key) {
+        String v = params().get(key);
+        return v == null ? List.of() : List.of(v.split(","));
+    }
+
+    /** Bật hoặc tắt một giá trị của tham số nhiều giá trị (bấm lần nữa thì bỏ). */
+    public CustomerQuery toggle(String key, String code) {
+        List<String> cur = new ArrayList<>(values(key));
+        if (!cur.remove(code)) {
+            cur.add(code);
+        }
+        return with(key, String.join(",", cur));
+    }
+
+    /** Bỏ riêng một giá trị khỏi tham số nhiều giá trị. */
+    public CustomerQuery withoutValue(String key, String code) {
+        List<String> cur = new ArrayList<>(values(key));
+        cur.remove(code);
+        return with(key, String.join(",", cur));
+    }
+
+    /** Bỏ riêng sắp xếp (về thứ tự mặc định). */
+    public CustomerQuery withoutSort() {
+        return without("sort", "dir");
     }
 
     /** Sắp xếp đang dùng; mặc định mới mua nhất trước. */
@@ -169,10 +236,10 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
     /** Các tham số hợp lệ, theo thứ tự cố định; chỉ có giá trị đã dùng. */
     public Map<String, String> params() {
         Map<String, String> p = new LinkedHashMap<>();
-        put(p, "segment", segment == null ? null : segment.name());
+        put(p, "segment", join(segments));
         put(p, "review", review ? "true" : null);
         put(p, "q", q);
-        put(p, "area", area);
+        put(p, "area", areas.isEmpty() ? null : String.join(",", areas));
         put(p, "phone", phone);
         put(p, "name", name);
         put(p, "address", address);
@@ -180,9 +247,11 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         put(p, "buyTo", buyTo == null ? null : buyTo.toString());
         put(p, "lastFrom", lastFrom == null ? null : lastFrom.toString());
         put(p, "lastTo", lastTo == null ? null : lastTo.toString());
-        put(p, "approval", approval == null ? null : approval.name());
-        put(p, "invite", invite == null ? null : invite.name());
-        put(p, "note", note == null ? null : note.name());
+        put(p, "approval", join(approvals));
+        put(p, "invite", join(invites));
+        put(p, "note", join(notes));
+        put(p, "source", join(sources));
+        put(p, "messaged", join(messageds));
         if (sort != null) {
             p.put("sort", sort.param());
             p.put("dir", desc ? "desc" : "asc");
@@ -305,15 +374,52 @@ public record CustomerQuery(Segment segment, boolean review, String q, String ar
         }
     }
 
-    private static <E extends Enum<E>> E enumOf(Class<E> type, String value) {
-        if (value == null || value.isBlank()) {
-            return null;
+    private static String join(Set<? extends Enum<?>> set) {
+        return set.isEmpty() ? null : set.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","));
+    }
+
+    /**
+     * Đọc danh sách giá trị cách nhau dấu phẩy; giá trị lạ bị bỏ, thứ tự theo khai báo để địa chỉ trang ổn định.
+     * {@code allMeansNone}: chọn đủ mọi giá trị thì coi như không lọc.
+     */
+    private static <E extends Enum<E>> Set<E> enumSet(Class<E> type, String value, boolean allMeansNone) {
+        EnumSet<E> out = EnumSet.noneOf(type);
+        if (value != null) {
+            for (String part : value.split(",")) {
+                String t = part.strip();
+                if (t.isEmpty()) {
+                    continue;
+                }
+                try {
+                    out.add(Enum.valueOf(type, t));
+                } catch (IllegalArgumentException ignored) {
+                    // giá trị lạ bị bỏ qua
+                }
+            }
         }
-        try {
-            return Enum.valueOf(type, value.strip());
-        } catch (IllegalArgumentException e) {
-            return null;
+        if (allMeansNone && out.size() == type.getEnumConstants().length) {
+            out.clear();
         }
+        return java.util.Collections.unmodifiableSet(out);
+    }
+
+    private static final int MAX_AREAS = 30;
+
+    /** Các mã khu vực hợp lệ ({@code R:}/{@code S:}/{@code P:} hoặc "U" = chưa rõ), không trùng; {@code areaAdd} là mã vừa chọn thêm. */
+    private static List<String> areaList(String area, String areaAdd) {
+        List<String> out = new ArrayList<>();
+        for (String raw : new String[] {area, areaAdd}) {
+            if (raw == null) {
+                continue;
+            }
+            for (String part : raw.split(",")) {
+                String code = validArea(part.strip());
+                if (code != null && !out.contains(code) && out.size() < MAX_AREAS) {
+                    out.add(code);
+                }
+            }
+        }
+        return java.util.Collections.unmodifiableList(out);
     }
 
     /** Chỉ nhận mã khu vực hợp lệ (hoặc "U" = chưa rõ); mã lạ bị bỏ qua. */

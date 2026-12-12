@@ -25,6 +25,7 @@ class JevClientTest {
     private static final String KEY = "khoa-thu-khong-that-123456";
     private HttpServer server;
     private final AtomicReference<String> auth = new AtomicReference<>();
+    private final AtomicReference<String> imagesHeader = new AtomicReference<>();
     private final AtomicReference<String> body = new AtomicReference<>();
     private final AtomicReference<String> path = new AtomicReference<>();
     private volatile int status = 200;
@@ -43,6 +44,7 @@ class JevClientTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", ex -> {
             auth.set(ex.getRequestHeaders().getFirst("Authorization"));
+            imagesHeader.set(ex.getRequestHeaders().getFirst("TypeSafe-Danger-Zone-Images"));
             path.set(ex.getRequestURI().getPath());
             body.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] out = reply.getBytes(StandardCharsets.UTF_8);
@@ -64,6 +66,20 @@ class JevClientTest {
 
     private static JevProperties props(String model, String key, String base) {
         return new JevProperties(true, key, model, base, 100, 2, "SHADOW", 0.9, 0.9);
+    }
+
+    @Test
+    void guiKemAnhVaDocSoToken() {
+        reply = """
+                {"model":"jev-1.14.0","answers":{"co_pin":{"type":"noul","noul":0.8}},"usage":{"input_tokens":900,"output_tokens":1}}""";
+        Map<String, Question> q = Map.of("co_pin", new Noul("Ảnh img-1 có pin không?", null, null));
+
+        var seen = client("jev-1.14.0").decideImage("Ảnh sản phẩm: img-1", q, new DecisionClient.Image("img-1", "jpg", new byte[] {1, 2, 3}));
+
+        assertThat(seen.inputTokens()).isEqualTo(900);
+        assertThat(seen.answers().noul("co_pin").probability()).isEqualTo(0.8);
+        assertThat(imagesHeader.get()).isEqualTo("true");
+        assertThat(body.get()).contains("\"assets\"").contains("\"img-1\"").contains("\"data_base64\":\"AQID\"").contains("\"format\":\"jpg\"");
     }
 
     private static Map<String, Question> questions() {

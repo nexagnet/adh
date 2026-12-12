@@ -23,6 +23,7 @@ class HandoffAlertTest extends AbstractPostgresTest {
 
     @Autowired AppSettings settings;
     @Autowired ZaloInboundStore inbound;
+    @Autowired vn.shop.crm.inbox.SafetyWatch safety;
 
     private final List<String> sent = new ArrayList<>();
     private boolean channelUp = true;
@@ -51,7 +52,7 @@ class HandoffAlertTest extends AbstractPostgresTest {
     void setUp() {
         gio(10, 0);
         customer = jdbc.sql("INSERT INTO customer (phone, name, segment, successful_purchases) VALUES ('+84900000009', 'Khach Kin', 'ONE_TIME', 1) RETURNING id").query(Long.class).single();
-        alert = new HandoffAlert(jdbc, settings, inbound, () -> text -> {
+        alert = new HandoffAlert(jdbc, settings, inbound, safety, () -> text -> {
             if (channelUp) {
                 sent.add(text);
             }
@@ -76,7 +77,7 @@ class HandoffAlertTest extends AbstractPostgresTest {
     @Test
     void chuaDatKenhThiBaoLaTat() {
         assertThat(alert.on()).isTrue();
-        assertThat(new HandoffAlert(jdbc, settings, inbound, () -> null, clock).on()).isFalse();
+        assertThat(new HandoffAlert(jdbc, settings, inbound, safety, () -> null, clock).on()).isFalse();
     }
 
     @Test
@@ -145,5 +146,42 @@ class HandoffAlertTest extends AbstractPostgresTest {
         jdbc.sql("UPDATE reply_draft SET state = 'DONE'").update();
         alert.tick();
         assertThat(settings.get(HandoffAlert.SEEN)).contains("");
+    }
+
+    private long canhBaoAnToan() {
+        long account = jdbc.sql("SELECT id FROM zalo_account ORDER BY id LIMIT 1").query(Long.class).single();
+        long msg = jdbc.sql("INSERT INTO zalo_message (account_id, customer_id, direction, source, body, at) VALUES (:a, :c, 'IN', 'KHACH', 'pin nóng và phồng', now()) RETURNING id")
+                .param("a", account).param("c", customer).query(Long.class).single();
+        return jdbc.sql("""
+                INSERT INTO inbox_second_reading (message_id, account_id, route, mode, model, prompt_version, deepseek_outcome, jev_intent, jev_intent_conf,
+                    p_tu_choi, p_khieu_nai, p_muon_mua, p_cau_hoi, p_dong_y, p_khac, p_khong_ro, p_stop, p_human, p_safety, urgency, latency_ms)
+                VALUES (:m, :a, 'JOINED', 'SHADOW', 'jev-1.14.0', 'v1', 'OK', 'KHIEU_NAI', 0.9, 0, 0.9, 0, 0, 0, 0, 0, 0, 0.5, 0.97, 2, 10) RETURNING id""")
+                .param("m", msg).param("a", account).query(Long.class).single();
+    }
+
+    @Test
+    void canhBaoAnToanBaoCaDemVaKhongLoDuLieuKhach() {
+        gio(2, 30);
+        canhBaoAnToan();
+        alert.tick();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0)).startsWith("Adh KHẨN").contains("có 1 tin").doesNotContain("Khach").doesNotContain("900000009").doesNotContain("nóng và phồng");
+        qua(10);
+        alert.tick();
+        assertThat(sent).hasSize(1);
+    }
+
+    @Test
+    void canhBaoDaXemThiKhongBaoLaiVaViecThuongVanChoSangRa() {
+        gio(2, 30);
+        long id = canhBaoAnToan();
+        safety.seen(id);
+        viec("8001");
+        alert.tick();
+        assertThat(sent).isEmpty();
+        gio(7, 5);
+        alert.tick();
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0)).startsWith("Adh: có 1 việc mới");
     }
 }

@@ -75,6 +75,26 @@ public class DecisionGate {
         }
     }
 
+    /** Kết quả hỏi kèm ảnh: có {@code answers} hoặc có {@code error} để hiện ra cho người dùng. */
+    public record ImageReply(DecisionClient.Answers answers, int inputTokens, String error) {
+    }
+
+    /** Hỏi Jev kèm một ảnh sản phẩm. Vẫn tính vào trần lượt ngày; lỗi ảnh không làm Jev nghỉ việc đọc tin khách. */
+    public ImageReply askImage(String state, Map<String, DecisionClient.Question> questions, DecisionClient.Image image) {
+        if (!props.enabled()) {
+            return new ImageReply(null, 0, "Jev đang tắt");
+        }
+        if (!acquire()) {
+            return new ImageReply(null, 0, "Jev đã hết trần lượt hôm nay");
+        }
+        try {
+            DecisionClient.Seen seen = client.decideImage(state, questions, image);
+            return new ImageReply(seen.answers(), seen.inputTokens(), null);
+        } catch (DecisionClient.DecisionUnavailableException e) {
+            return new ImageReply(null, 0, e.getMessage());
+        }
+    }
+
     private LocalDate today() {
         return LocalDate.now(clock.withZone(ZONE));
     }

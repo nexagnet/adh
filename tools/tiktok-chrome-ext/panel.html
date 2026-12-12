@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADH: đồng bộ đơn TikTok</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>ADH: đồng bộ đơn TikTok</h1>
+    <p class="muted">Lấy file đơn hàng từ TikTok Seller Center (cửa sổ bạn đã đăng nhập sẵn), bỏ hết cột người mua ngay trong trình duyệt, rồi nhập vào adh để phân nhóm hàng. Chỉ nhập khi bạn bấm xác nhận (trừ khi bạn bật lịch tự động).</p>
+  </header>
+
+  <section class="card" id="adh-card">
+    <h2>1. Đăng nhập adh</h2>
+    <div class="row">
+      <label for="adh-url">Địa chỉ adh</label>
+      <input id="adh-url" type="url" placeholder="https://...">
+      <button id="adh-url-save" class="secondary">Lưu</button>
+    </div>
+    <p id="adh-status" class="status">Đang kiểm tra...</p>
+    <form id="login-form" hidden>
+      <div class="row"><label for="username">Tên đăng nhập</label><input id="username" autocomplete="username" required></div>
+      <div class="row"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div class="row"><label for="remember-adh">Chạy tự động</label><label class="inline"><input id="remember-adh" type="checkbox"> Nhớ tài khoản này để lịch hằng ngày tự đăng nhập adh</label></div>
+      <div class="row"><button type="submit">Đăng nhập</button></div>
+      <p class="muted small">Mật khẩu chỉ gửi tới adh để đăng nhập. Chỉ khi bạn tích ô "Nhớ tài khoản" thì extension mới lưu nó trong bộ nhớ riêng của extension trên máy này (cần cho lịch hằng ngày vì phiên adh hết sau khoảng 30 phút).</p>
+    </form>
+    <div id="logged-in" hidden><button id="logout" class="secondary">Đăng xuất adh</button></div>
+  </section>
+
+  <section id="work" hidden>
+    <div class="card">
+      <h2>2. Lấy đơn từ TikTok Seller Center</h2>
+      <p class="muted">Đăng nhập <b>seller-vn.tiktok.com</b> trong Chrome trước (extension không đăng nhập hộ, không lưu mật khẩu TikTok, không giải captcha). Extension mở trang Đơn hàng, bấm <b>Xuất</b> và <b>Tải xuống</b> giúp bạn rồi bỏ hết cột người mua khỏi file trước khi gửi cho adh: chỉ giữ Mã vận đơn, Tên sản phẩm, SKU và Phân loại hàng.</p>
+      <p class="muted small">Extension không đổi bộ lọc ngày của TikTok: khoảng ngày là khoảng TikTok đang để sẵn trong hộp thoại Xuất. Nhập lại đơn đã có không bị trùng. Nếu cần nhiều tháng (lần đầu), hãy tự chọn khoảng ngày và bấm Xuất trong TikTok khi extension đang chờ file (extension vẫn nhận file giúp bạn).</p>
+      <div class="row">
+        <label class="inline"><input id="autoclick" type="checkbox" checked> Tự bấm nút Xuất / Tải xuống giúp tôi (bỏ tích nếu muốn tự bấm; extension vẫn nhận file)</label>
+      </div>
+      <div class="row">
+        <button id="run">Lấy đơn từ TikTok và xem trước</button>
+        <button id="cancel" class="secondary" hidden>Dừng</button>
+      </div>
+      <p id="advice" class="status"></p>
+    </div>
+
+    <div class="card" id="auto-card">
+      <h2>Lịch tự động hằng ngày</h2>
+      <p class="muted small">Đến giờ, extension mở một tab bảng điều khiển ở chế độ tự động và làm cả quy trình. Chỉ tự nhập khi bản xem trước sạch (có dòng hợp lệ, 0 dòng lỗi); gặp đăng nhập TikTok, captcha, xác minh hay giao diện lạ thì dừng, giữ tab TikTok và báo bạn bằng thông báo. Chrome phải đang mở vào giờ đó (đang đóng thì chạy lúc mở lại).</p>
+      <div class="row">
+        <label for="daily-enabled">Hằng ngày</label>
+        <label class="inline"><input id="daily-enabled" type="checkbox"> Tự đồng bộ đơn TikTok lúc</label>
+        <input id="daily-time" type="time" value="07:45">
+      </div>
+      <div class="row">
+        <button id="auto-save">Lưu cài đặt</button>
+        <button id="auto-clear" class="secondary">Xóa tài khoản adh đã lưu</button>
+        <button id="auto-test" class="secondary">Chạy thử ngay như tự động</button>
+      </div>
+      <p id="auto-status" class="status"></p>
+    </div>
+
+    <div id="preview" class="card" hidden>
+      <h2>3. Xem trước (chưa lưu gì)</h2>
+      <div id="preview-cards" class="cards"></div>
+      <div id="preview-notices"></div>
+      <div class="row">
+        <button id="confirm">Xác nhận nhập vào adh</button>
+        <button id="discard" class="secondary">Hủy</button>
+      </div>
+    </div>
+
+    <div id="result" class="card ok" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>Nhật ký</h2>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+</main>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

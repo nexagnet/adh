@@ -29,10 +29,14 @@ public class ReplyController {
     private final WarrantyService warranty;
     private final vn.shop.crm.inbox.ComebackService comebacks;
     private final vn.shop.crm.inbox.ApprovedReplies approved;
+    private final vn.shop.crm.inbox.JevOverview jev;
+    private final vn.shop.crm.inbox.BuyIntent buyIntent;
 
     public ReplyController(ReplyService replies, ZaloMessageService messages, ZaloInboxService inbox, WarrantyService warranty,
-                           vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ApprovedReplies approved) {
+                           vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ApprovedReplies approved, vn.shop.crm.inbox.JevOverview jev, vn.shop.crm.inbox.BuyIntent buyIntent) {
+        this.buyIntent = buyIntent;
         this.approved = approved;
+        this.jev = jev;
         this.comebacks = comebacks;
         this.replies = replies;
         this.messages = messages;
@@ -48,7 +52,7 @@ public class ReplyController {
     }
 
     static final java.util.List<Tab> TABS = java.util.List.of(new Tab("hom-nay", "Hôm nay"), new Tab("bat-tat", "Bật tắt"),
-            new Tab("thong-tin", "Thông tin cửa hàng"), new Tab("cau-duyet", "Câu đã duyệt"),
+            new Tab("thong-tin", "Thông tin cửa hàng"), new Tab("cau-duyet", "Câu đã duyệt"), new Tab("jev", "Jev"),
             new Tab("nang-cao", "Nâng cao"));
 
     private static String tabOf(String tab) {
@@ -81,6 +85,13 @@ public class ReplyController {
         model.addAttribute("humanCheckOn", replies.humanCheck());
         model.addAttribute("warrantyOn", warranty.enabled());
         model.addAttribute("warrantyOpen", warranty.openCount());
+        if ("jev".equals(tabOf(tab))) {
+            model.addAttribute("jevState", jev.state());
+            model.addAttribute("jevTotals", jev.totals());
+            model.addAttribute("jevRecent", jev.recent(20));
+            model.addAttribute("buyQueue", buyIntent.queue(30));
+            model.addAttribute("intentLabels", vn.shop.crm.inbox.JevOverview.INTENT_LABELS);
+        }
         if ("cau-duyet".equals(tabOf(tab))) {
             model.addAttribute("pickModes", vn.shop.crm.inbox.ApprovedReplies.PickMode.values());
             model.addAttribute("pickChosen", approved.mode());
@@ -153,6 +164,17 @@ public class ReplyController {
         fill(model, "thong-tin");
         model.addAttribute("sample", text);
         model.addAttribute("preview", replies.preview(text));
+        return "reply";
+    }
+
+    // ---------- Jev: người đọc thứ hai (D24, ý 1) ----------
+
+    /** Thử một câu với Jev: che chữ, hỏi Jev, hiện kết quả. Không lưu, không gửi gì cho ai. */
+    @PostMapping("/jev-try")
+    public String jevTry(@RequestParam String text, Model model) {
+        fill(model, "jev");
+        model.addAttribute("jevSample", text);
+        model.addAttribute("jevTrial", jev.tryText(text));
         return "reply";
     }
 

@@ -42,7 +42,7 @@ Extension dừng và báo lỗi (không nhập thiếu) khi: J&T đưa về tran
 
 1. Trong bảng điều khiển, mục **Tài khoản J&T và lịch tự động**: nhập tài khoản và mật khẩu J&T, bấm **Lưu cài đặt**.
 2. Đăng nhập Gmail nhận OTP trong cùng Chrome (cùng hồ sơ); không cần là tài khoản đầu tiên. Ô **Gmail nhận OTP** quyết định hộp thư được mở: để trống thì extension tự ghi nhớ email của tài khoản J&T trong lần chạy đầu tiên mà J&T đang đăng nhập. Mở không đúng hộp thư đó thì extension dừng, không đọc thư. Ô **Tìm thư OTP** là câu tìm Gmail mặc định `(jtexpress OR "J&T") newer_than:1d`; sửa nếu thư OTP của J&T có người gửi khác.
-3. Khi chạy (tay hoặc theo lịch) mà tab J&T chưa đăng nhập: extension chụp danh sách thư Gmail hiện có, điền đăng nhập J&T, chờ thư OTP **mới** (tối đa 2 phút, tự tải lại Gmail), lấy dãy 4 đến 8 chữ số, điền vào J&T. Nó chỉ đọc tiêu đề và đoạn trích của vài thư đầu danh sách tìm kiếm, không mở, gửi, xóa hay đánh dấu thư.
+3. Khi chạy (tay hoặc theo lịch) mà tab J&T chưa đăng nhập: extension chụp danh sách thư Gmail hiện có, điền đăng nhập J&T, chờ thư OTP **mới** (tối đa 2 phút, tự tải lại Gmail), lấy dãy 4 đến 8 chữ số, điền vào J&T. Trong lúc đọc, tab Gmail được đưa lên trước vài giây rồi trả lại (Gmail ở tab nền tải chậm, mã chỉ sống 90 giây); mã đã điền không bị điền lại. Nó chỉ đọc tiêu đề và đoạn trích của vài thư đầu danh sách tìm kiếm, không mở, gửi, xóa hay đánh dấu thư.
 4. **Gặp captcha trượt ghép hình thì dừng**, đưa tab J&T lên trước và gửi thông báo. Bạn trượt tay rồi bấm chạy lại.
 
 Extension cũng dừng và báo (không thử mãi) khi: sai mật khẩu sau 2 lần, OTP không được chấp nhận sau 2 lần, không thấy thư OTP sau 2 phút, hoặc không nhận ra trang J&T (khi đó nhật ký in cấu trúc ô nhập, không có giá trị, để dễ chỉnh).

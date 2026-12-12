@@ -6,10 +6,8 @@
 <main id="noi-dung-chinh" tabindex="-1">
     <header class="page-head">
         <div class="titles">
-            <h1 th:text="${#strings.isEmpty(detail.customer.name) ? detail.customer.displayPhone() : detail.customer.name}">Nguyễn Văn An</h1>
-            <p class="hint"><span th:unless="${#strings.isEmpty(detail.customer.name)}" th:text="${detail.customer.displayPhone()}">0912 345 678</span>
-                <span th:if="${detail.customer.address != null and !detail.customer.address.isEmpty()}"> · <span th:text="${detail.customer.address}">Xóm 3, Hà Nam</span></span>
-                <span th:if="${detail.customer.province != null}"> · <span th:text="${detail.customer.provinceLabel()} + ' (' + ${detail.customer.regionLabel()} + ')'">Hà Nội (Miền Bắc)</span></span></p>
+            <h1 th:text="${detail.customer.headline()}">Nguyễn Văn An</h1>
+            <p class="hint" th:text="${detail.customer.infoLine()}">0912 345 678 · Xóm 3, Hà Nam · Hà Nội (Miền Bắc)</p>
         </div>
         <div class="actions"><a class="btn secondary" th:href="@{/customers(segment=${detail.customer.segment.name()})}">‹ Về danh sách khách</a></div>
     </header>
@@ -18,6 +16,13 @@
     <div class="notice" th:if="${detail.customer.needsReview}">
         <strong>Cần kiểm tra</strong>
         <ul class="choices"><li th:each="r : ${detail.customer.reviewReasonLabels()}" th:text="${r}">Lý do</li></ul>
+        <div class="review-file" th:if="${diagnosis != null}">
+            <p><strong>Nguyên nhân chi tiết:</strong> <span th:text="${diagnosis.headline}">Đơn mới hơn các file đối soát đã nhập</span></p>
+            <ul class="choices"><li th:each="l : ${diagnosis.evidence}" th:text="${l}">Bằng chứng</li></ul>
+            <p><strong>Nên làm:</strong> <span th:text="${diagnosis.action}">Nhập file đối soát mới hơn.</span>
+                <a th:if="${diagnosis.href != null}" th:href="@{${diagnosis.href}}">Mở trang này</a></p>
+            <p class="hint">Gợi ý tính từ dữ liệu đã có trong hệ thống. Hệ thống không tự đổi trạng thái đơn hay bỏ cờ cho khách.</p>
+        </div>
     </div>
 
     <div class="cols2">
@@ -32,6 +37,14 @@
                 <div class="label">Phân loại</div>
             </div>
         </div>
+
+        <section data-sub="Ý định gần nhất" th:if="${buyIntent != null and buyIntent.code != 'KHONG_RO'}">
+            <h2>Ý định gần nhất (Jev đoán)</h2>
+            <p><span class="badge" th:classappend="${buyIntent.good} ? 'ok' : (${buyIntent.bad} ? 'bad' : '')" th:text="${buyIntent.text}">Sắp mua</span>
+                <span class="sub-line" th:text="|Độ chắc ${#numbers.formatDecimal(buyIntent.confidence * 100, 1, 0)}% · tin lúc ${#temporals.format(buyIntent.at, 'dd/MM HH:mm')}|">Độ chắc 92%</span></p>
+            <p class="sub-line" th:if="${buyIntent.note != null}" th:text="${buyIntent.note}">Gợi ý</p>
+            <p class="sub-line">Chỉ là đoán của máy từ tin khách nhắn riêng. Hãy đọc tin gốc trước khi làm gì; hệ thống không tự đổi gì ở khách này.</p>
+        </section>
 
         <section data-sub="Lịch sử gửi Zalo">
             <h2>Lịch sử gửi Zalo</h2>
@@ -110,6 +123,11 @@
     </div>
 
     <div class="col-side">
+        <div class="panel" th:if="${!detail.customer.hasPhone()}">
+            <h2>Chưa có số điện thoại</h2>
+            <p>Khách này chỉ có ID TikTok (TikTok che số điện thoại). Hệ thống <strong>không mời, không nhắn Zalo và không xếp vào nhóm</strong> cho tới khi có số điện thoại thật, ví dụ khi đơn được nối với đơn J&amp;T/Viettel Post cùng khách.</p>
+        </div>
+        <th:block th:if="${detail.customer.hasPhone()}">
         <div class="panel">
             <h2>Cơ sở liên hệ</h2>
             <div class="stack">
@@ -177,9 +195,12 @@
             </div>
         </details>
 
+        </th:block>
+
         <details class="more panel danger">
             <summary>Xóa dữ liệu của khách</summary>
-            <p class="muted">Không hoàn tác. Xóa khách và toàn bộ vận đơn của khách. Số điện thoại chỉ còn dạng mã băm để không nhập lại và không bao giờ liên hệ lại.</p>
+            <p class="muted" th:if="${detail.customer.hasPhone()}">Không hoàn tác. Xóa khách và toàn bộ vận đơn của khách. Số điện thoại chỉ còn dạng mã băm để không nhập lại và không bao giờ liên hệ lại.</p>
+            <p class="muted" th:if="${!detail.customer.hasPhone()}">Không hoàn tác. Chỉ xóa khách TikTok này (chưa có số điện thoại, không có vận đơn). Nhập lại file đơn TikTok có thể tạo lại khách.</p>
             <form th:action="@{/customers/{id}/privacy/erase(id=${detail.customer.id})}" method="post" class="stack">
                 <input type="text" name="confirm" aria-label="Xác nhận xóa dữ liệu" placeholder="Gõ XOA để xác nhận" autocomplete="off">
                 <button type="submit" class="btn danger">Xóa vĩnh viễn</button>

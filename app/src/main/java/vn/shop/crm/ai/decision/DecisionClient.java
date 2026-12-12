@@ -73,4 +73,17 @@ public interface DecisionClient {
      * @throws DecisionUnavailableException khi không có đáp án dùng được
      */
     Answers decide(String state, Map<String, Question> questions);
+
+    /** Một ảnh gửi kèm (chỉ ảnh sản phẩm của shop). {@code ref} xuất hiện trong {@code state} hoặc câu hỏi để mô hình biết ảnh nào. */
+    record Image(String ref, String format, byte[] data) {
+    }
+
+    /** Đáp án kèm số token đầu vào Jev báo (để tính tiền ảnh). */
+    record Seen(Answers answers, int inputTokens) {
+    }
+
+    /** Hỏi kèm ảnh. Tính năng ảnh của Jev còn thử nghiệm; bản không hỗ trợ thì báo lỗi, không lặng lẽ bỏ ảnh. */
+    default Seen decideImage(String state, Map<String, Question> questions, Image image) {
+        throw new DecisionUnavailableException("Bản Jev này chưa gửi được ảnh");
+    }
 }

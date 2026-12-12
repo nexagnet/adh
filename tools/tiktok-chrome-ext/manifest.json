@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "ADH: đồng bộ đơn TikTok",
+  "version": "1.0.0",
+  "description": "Lấy file đơn hàng từ TikTok Seller Center đã đăng nhập, bỏ cột người mua ngay trong trình duyệt rồi nhập vào adh sau khi bạn xác nhận.",
+  "minimum_chrome_version": "110",
+  "incognito": "spanning",
+  "icons": { "128": "icons/icon128.png" },
+  "action": { "default_title": "ADH: đồng bộ đơn TikTok", "default_icon": { "128": "icons/icon128.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["scripting", "downloads", "storage", "tabs", "alarms", "notifications"],
+  "host_permissions": [
+    "https://adh.43-134-105-89.sslip.io/*",
+    "https://seller-vn.tiktok.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ]
+}
