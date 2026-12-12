@@ -237,6 +237,7 @@ INSERT INTO analytics_cls (tbl, col, kind) VALUES
     ('inbox_second_reading', 'urgency', 'A'),
     ('inbox_second_reading', 'latency_ms', 'A'),
     ('inbox_second_reading', 'acted', 'A'),
+    ('inbox_second_reading', 'safety_acked_at', 'A'),
     ('jev_usage', 'day', 'A'),
     ('jev_usage', 'calls', 'A'),
     ('jev_usage', 'failures', 'A'),

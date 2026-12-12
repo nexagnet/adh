@@ -40,12 +40,14 @@ public class BotController {
 
     private final vn.shop.crm.zalo.ZaloInboundStore inbound;
     private final vn.shop.crm.zalo.HandoffAlert handoffAlert;
+    private final vn.shop.crm.inbox.SafetyWatch safety;
 
     public BotController(JdbcClient jdbc, AppSettings settings, FaqService faqs, BotEngine engine,
                          HandoffService handoffs, vn.shop.crm.inbox.RefusalReviewService refusals,
                          vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ReplyService replies,
                          vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloInboundStore inbound,
-                         vn.shop.crm.zalo.HandoffAlert handoffAlert) {
+                         vn.shop.crm.zalo.HandoffAlert handoffAlert, vn.shop.crm.inbox.SafetyWatch safety) {
+        this.safety = safety;
         this.handoffAlert = handoffAlert;
         this.inbound = inbound;
         this.warranty = warranty;
@@ -176,7 +178,16 @@ public class BotController {
         model.addAttribute("warrantyCases", done ? List.of() : warranty.open());
         model.addAttribute("stuckInbound", done ? List.of() : inbound.stuck());
         model.addAttribute("handoffAlertOn", handoffAlert.on());
+        model.addAttribute("safetyAlerts", done ? List.of() : safety.open());
         return "handoffs";
+    }
+
+    /** Người thật đã đọc tin có thể nhắc nguy cơ an toàn pin: tắt cảnh báo đỏ. Chỉ ghi giờ bấm; không gửi gì cho khách. */
+    @PostMapping("/handoffs/safety/{id}/seen")
+    public String safetySeen(@PathVariable long id, RedirectAttributes redirect) {
+        safety.seen(id);
+        redirect.addFlashAttribute("flash", "Đã ghi nhận bạn đã xem tin về an toàn pin.");
+        return "redirect:/handoffs";
     }
 
     @PostMapping("/handoffs/{id}/ack")

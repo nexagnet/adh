@@ -43,6 +43,7 @@ public class DashboardController {
     private final vn.shop.crm.zalo.ZaloMessageService messages;
     private final vn.shop.crm.advisor.ProposalService proposals;
     private final vn.shop.crm.zalo.ZaloInboundStore inbound;
+    private final vn.shop.crm.inbox.SafetyWatch safety;
     private final vn.shop.crm.health.WeeklySummary weekly;
     private final int importRemindDays;
 
@@ -53,9 +54,10 @@ public class DashboardController {
                                vn.shop.crm.map.WeatherService weather, vn.shop.crm.invite.GroupService groups,
                                vn.shop.crm.imports.ExportWindowService exportWindow,
                                vn.shop.crm.zalo.ZaloMessageService messages, vn.shop.crm.advisor.ProposalService proposals,
-                               vn.shop.crm.zalo.ZaloInboundStore inbound, vn.shop.crm.health.WeeklySummary weekly,
+                               vn.shop.crm.zalo.ZaloInboundStore inbound, vn.shop.crm.inbox.SafetyWatch safety, vn.shop.crm.health.WeeklySummary weekly,
                                @org.springframework.beans.factory.annotation.Value("${app.imports.remind-days:7}") int importRemindDays) {
         this.importRemindDays = importRemindDays;
+        this.safety = safety;
         this.weekly = weekly;
         this.messages = messages;
         this.proposals = proposals;
@@ -104,6 +106,7 @@ public class DashboardController {
         model.addAttribute("noReplyList", noReplyAll.stream().limit(NO_REPLY_LIST_MAX).toList());
         model.addAttribute("noReplyMore", Math.max(0, noReplyAll.size() - NO_REPLY_LIST_MAX));
         model.addAttribute("handoffOpen", handoffs.openCount() + replies.openCount() + warranty.openCount() + inbound.stuckCount());
+        model.addAttribute("safetyOpen", safety.openCount());
         model.addAttribute("weeklyUnusual", weekly.summary().unusual().stream().limit(3).toList());
         model.addAttribute("refusalHeld", refusals.heldCount());
         model.addAttribute("privacyOpen", privacy.openCount());
