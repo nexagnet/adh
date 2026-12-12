@@ -35,11 +35,13 @@ class ZaloInboxLanesTest {
         when(accounts.active()).thenReturn(List.of(1L, 2L));
         when(inbox.reading()).thenReturn(true);
         CountDownLatch thaRa = new CountDownLatch(1);
+        CountDownLatch chamBatDau = new CountDownLatch(1);
         AtomicInteger cham = new AtomicInteger();
         AtomicInteger nhanh = new AtomicInteger();
         doAnswer(call -> {
             if (ZaloAccountContext.current() == 1L) {
                 cham.incrementAndGet();
+                chamBatDau.countDown();
                 thaRa.await(30, TimeUnit.SECONDS);
             } else {
                 nhanh.incrementAndGet();
@@ -50,6 +52,8 @@ class ZaloInboxLanesTest {
         List<CompletableFuture<Void>> lanMot = lanes.readAll();
         assertThat(lanMot).hasSize(2);
         waitFor(lanMot.get(1));
+        // Máy chậm (CI) có thể chưa kịp chạy luồng của tài khoản 1: chờ nó thật sự bắt đầu đọc dở rồi mới giao đợt hai.
+        assertThat(chamBatDau.await(10, TimeUnit.SECONDS)).isTrue();
         List<CompletableFuture<Void>> lanHai = lanes.readAll(); // tài khoản 1 còn đọc dở: chỉ giao tài khoản 2
 
         assertThat(lanHai).hasSize(1);

@@ -30,9 +30,11 @@ public class ReplyController {
     private final vn.shop.crm.inbox.ComebackService comebacks;
     private final vn.shop.crm.inbox.ApprovedReplies approved;
     private final vn.shop.crm.inbox.JevOverview jev;
+    private final vn.shop.crm.inbox.BuyIntent buyIntent;
 
     public ReplyController(ReplyService replies, ZaloMessageService messages, ZaloInboxService inbox, WarrantyService warranty,
-                           vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ApprovedReplies approved, vn.shop.crm.inbox.JevOverview jev) {
+                           vn.shop.crm.inbox.ComebackService comebacks, vn.shop.crm.inbox.ApprovedReplies approved, vn.shop.crm.inbox.JevOverview jev, vn.shop.crm.inbox.BuyIntent buyIntent) {
+        this.buyIntent = buyIntent;
         this.approved = approved;
         this.jev = jev;
         this.comebacks = comebacks;
@@ -87,6 +89,7 @@ public class ReplyController {
             model.addAttribute("jevState", jev.state());
             model.addAttribute("jevTotals", jev.totals());
             model.addAttribute("jevRecent", jev.recent(20));
+            model.addAttribute("buyQueue", buyIntent.queue(30));
             model.addAttribute("intentLabels", vn.shop.crm.inbox.JevOverview.INTENT_LABELS);
         }
         if ("cau-duyet".equals(tabOf(tab))) {
