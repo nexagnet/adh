@@ -20,10 +20,60 @@ public class ProductGroupController {
 
     private final ProductGroupService groups;
     private final ProductCatalog catalog;
+    private final GoodsAnalysisService analysis;
 
-    public ProductGroupController(ProductGroupService groups, ProductCatalog catalog) {
+    public ProductGroupController(ProductGroupService groups, ProductCatalog catalog, GoodsAnalysisService analysis) {
         this.groups = groups;
         this.catalog = catalog;
+        this.analysis = analysis;
+    }
+
+    @PostMapping("/images")
+    public String uploadImages(@RequestParam("files") List<org.springframework.web.multipart.MultipartFile> files, RedirectAttributes redirect)
+            throws java.io.IOException {
+        int n = 0;
+        List<String> errors = new ArrayList<>();
+        for (var file : files) {
+            if (!file.isEmpty()) {
+                try {
+                    analysis.saveImage(file.getOriginalFilename(), file.getBytes());
+                    n++;
+                } catch (vn.shop.crm.common.ImportException e) {
+                    errors.add(e.getMessage());
+                }
+            }
+        }
+        redirect.addFlashAttribute("done", "Đã lưu " + n + " ảnh mẫu." + (errors.isEmpty() ? "" : " Không lưu được: " + String.join(" ", errors)));
+        return "redirect:/product-groups#anh-mau";
+    }
+
+    @PostMapping("/images/check")
+    public String checkImages(@RequestParam(defaultValue = "3") int limit, RedirectAttributes redirect) {
+        analysis.startImageCheck(limit);
+        redirect.addFlashAttribute("done", "Jev đang xem ảnh ở nền. Trang tự làm mới.");
+        return "redirect:/product-groups#anh-mau";
+    }
+
+    @PostMapping("/analysis/run")
+    public String analyze(RedirectAttributes redirect) {
+        analysis.startAnalysis();
+        redirect.addFlashAttribute("done", "Đã bắt đầu phân tích chi tiết ở nền. Trang tự làm mới.");
+        return "redirect:/product-groups#phan-tich";
+    }
+
+    @PostMapping("/analysis/clear")
+    public String clearAnalysis(RedirectAttributes redirect) {
+        analysis.clear();
+        redirect.addFlashAttribute("done", "Đã xóa kết quả phân tích (tên cụm bạn đặt vẫn giữ).");
+        return "redirect:/product-groups#phan-tich";
+    }
+
+    @PostMapping("/analysis/name")
+    public String nameCluster(@RequestParam String cluster, @RequestParam(defaultValue = "") String name, Principal user,
+                              RedirectAttributes redirect) {
+        analysis.nameCluster(cluster, name, by(user));
+        redirect.addFlashAttribute("done", "Đã lưu tên cụm.");
+        return "redirect:/product-groups#phan-tich";
     }
 
     private static String by(Principal p) {
@@ -39,6 +89,11 @@ public class ProductGroupController {
         model.addAttribute("options", ProductGroupService.ASSIGNABLE);
         model.addAttribute("catalog", catalog.text());
         model.addAttribute("catalogMax", ProductCatalog.MAX_CHARS);
+        model.addAttribute("jevOn", analysis.jevEnabled());
+        model.addAttribute("jevProgress", analysis.progress());
+        model.addAttribute("modelRows", analysis.models());
+        model.addAttribute("imageCost", analysis.imageCostUsd());
+        model.addAttribute("clusters", analysis.clusters(100));
         model.addAttribute("aiEnabled", groups.aiEnabled());
         model.addAttribute("providers", groups.providers());
         model.addAttribute("aiMisses", groups.aiMisses());

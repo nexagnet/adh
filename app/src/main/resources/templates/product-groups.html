@@ -118,6 +118,78 @@
         </form>
     </section>
 
+    <section id="anh-mau" data-sub="Ảnh mẫu cho Jev">
+        <h2>Ảnh mẫu cho Jev</h2>
+        <meta http-equiv="refresh" content="5" th:if="${jevProgress.running}">
+        <p class="hint">Mỗi mẫu trong phần <strong>MẪU CHUẨN</strong> một ảnh, tên file bắt đầu bằng mã mẫu (M01.jpg). Jev xem ảnh và trả lời
+            mẫu đó có áo, pin, quạt, sạc, dây không. Tính năng ảnh của Jev còn thử nghiệm: thử 3 mẫu, so với ảnh rồi mới xem hết.
+            Chỉ tải ảnh sản phẩm, không tải ảnh có thông tin khách.</p>
+        <p class="notice info" th:if="${jevProgress.running or jevProgress.note != null}">
+            <span th:if="${jevProgress.running}">Đang chạy: [[${jevProgress.done}]] / [[${jevProgress.total}]]</span>
+            <span th:text="${jevProgress.note}"></span>
+        </p>
+        <p th:if="${modelRows.isEmpty()}">Chưa có phần MẪU CHUẨN trong «Thông tin hàng cho AI».</p>
+        <div th:if="${!modelRows.isEmpty()}">
+            <form th:action="@{/product-groups/images}" method="post" enctype="multipart/form-data">
+                <input type="file" name="files" accept="image/jpeg,image/png" multiple required aria-label="Ảnh mẫu">
+                <button type="submit" class="btn">Tải ảnh lên</button>
+            </form>
+            <form class="inline" th:action="@{/product-groups/images/check}" method="post" th:if="${jevOn and !jevProgress.running}">
+                <button type="submit" class="btn" name="limit" value="3">Jev xem thử 3 mẫu</button>
+                <button type="submit" class="btn" name="limit" value="100">Jev xem hết</button>
+            </form>
+            <p class="hint">Tiền xem ảnh theo số Jev báo: khoảng $<span th:text="${#numbers.formatDecimal(imageCost, 1, 4)}">0</span>.</p>
+            <table>
+                <tr><th>Mã</th><th>Mẫu</th><th>Ghi trong danh mục</th><th>Jev thấy trong ảnh</th><th>Token</th></tr>
+                <tr th:each="m : ${modelRows}">
+                    <td th:text="${m.code}">M01</td>
+                    <td th:text="${m.name}">mẫu</td>
+                    <td th:text="${#strings.listJoin(m.parts, ', ')}"></td>
+                    <td>
+                        <span th:if="${!m.hasImage}">chưa có ảnh</span>
+                        <span th:if="${m.detail != null}" th:text="${m.detail}"></span>
+                        <span th:if="${m.hasImage and m.detail == null and m.error == null}">chưa xem</span>
+                        <span class="notice bad" th:if="${m.error != null}" th:text="${m.error}"></span>
+                    </td>
+                    <td th:text="${m.tokens}"></td>
+                </tr>
+            </table>
+        </div>
+    </section>
+
+    <section id="phan-tich" data-sub="Phân tích chi tiết">
+        <h2>Phân tích chi tiết đơn J&amp;T theo mẫu chuẩn</h2>
+        <p class="hint">Mỗi tên hàng được ghi mẫu gần nhất, loại đơn, số lượng, cỡ, màu, loại pin. Các cách gõ gần giống gom thành một cụm,
+            đặt tên một lần. Phần này chỉ để xem, <strong>không đổi nhóm hàng của khách</strong>. Jev chỉ nhận danh mục và tên hàng.</p>
+        <form class="inline" th:action="@{/product-groups/analysis/run}" method="post" th:if="${jevOn and !jevProgress.running}">
+            <button type="submit" class="btn">Phân tích chi tiết</button>
+        </form>
+        <form class="inline" th:action="@{/product-groups/analysis/clear}" method="post" th:if="${!clusters.isEmpty() and !jevProgress.running}">
+            <button type="submit" class="btn">Xóa kết quả để làm lại</button>
+        </form>
+        <table th:if="${!clusters.isEmpty()}">
+            <tr><th>Cụm (ví dụ)</th><th>Số đơn</th><th>Mẫu gần nhất</th><th>Loại đơn</th><th>Đọc từ chữ</th><th>Khác mẫu</th><th>Tên cụm</th></tr>
+            <tr th:each="c : ${clusters}">
+                <td th:text="${c.example}">tên hàng</td>
+                <td th:text="${c.orders}">0</td>
+                <td><span th:text="${c.model}">mẫu</span> <span th:if="${c.modelConf != null}">([[${c.modelConf}]]%)</span></td>
+                <td th:text="${c.kind}">loại</td>
+                <td th:text="${c.facts}"></td>
+                <td>
+                    <span th:if="${!c.added.isEmpty()}">thêm [[${c.added}]]</span>
+                    <span th:if="${!c.removed.isEmpty()}">bớt [[${c.removed}]]</span>
+                </td>
+                <td>
+                    <form class="inline" th:action="@{/product-groups/analysis/name}" method="post">
+                        <input type="hidden" name="cluster" th:value="${c.cluster}">
+                        <input type="text" name="name" maxlength="120" th:value="${c.name}" aria-label="Tên cụm">
+                        <button type="submit" class="btn">Lưu</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </section>
+
     <section id="chay-mot-lan" data-sub="Chạy một lần">
         <h2>Chạy một lần: phân loại toàn bộ tên hàng bố mẹ gõ bằng AI</h2>
         <meta http-equiv="refresh" content="5" th:if="${runningNow}">

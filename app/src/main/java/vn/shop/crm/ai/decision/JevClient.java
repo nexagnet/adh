@@ -77,6 +77,39 @@ public class JevClient implements DecisionClient {
         }
     }
 
+    /** Ảnh đi dạng base64 trong {@code assets}; cần đầu mục bật tính năng thử nghiệm của TypeSafe (docs.typesafe.ai/go/images). */
+    @Override
+    public Seen decideImage(String state, Map<String, Question> questions, Image image) {
+        if (endpoint.getHost().endsWith("openrouter.ai")) {
+            throw new DecisionUnavailableException("Khóa OpenRouter chưa gửi được ảnh cho Jev, cần khóa TypeSafe.");
+        }
+        Map<String, Object> body = body(state, questions);
+        body.put("assets", Map.of(image.ref(), Map.of("type", "image", "format", image.format(),
+                "data_base64", java.util.Base64.getEncoder().encodeToString(image.data()))));
+        try {
+            HttpRequest req = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(60))
+                    .header("Authorization", "Bearer " + key).header("Content-Type", "application/json")
+                    .header("TypeSafe-Danger-Zone-Images", "true")
+                    .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) {
+                // lệnh này không có chữ của khách nên đưa được đoạn đầu câu trả lời lỗi ra cho người xem
+                String why = res.body() == null ? "" : res.body().replaceAll("\\s+", " ").strip();
+                log.warn("Jev (ảnh) trả mã HTTP {}", res.statusCode());
+                throw new DecisionUnavailableException("Jev trả mã " + res.statusCode() + ": " + why.substring(0, Math.min(200, why.length())));
+            }
+            JsonNode root = JSON.readTree(res.body());
+            return new Seen(parse(root, questions), root.path("usage").path("input_tokens").asInt(0));
+        } catch (DecisionUnavailableException e) {
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DecisionUnavailableException("Bị ngắt khi chờ Jev");
+        } catch (IOException | RuntimeException e) {
+            throw new DecisionUnavailableException("Không gọi được Jev (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
     private Map<String, Object> body(String state, Map<String, Question> questions) {
         Map<String, Object> qs = new LinkedHashMap<>();
         questions.forEach((name, q) -> qs.put(name, switch (q) {
