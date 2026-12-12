@@ -184,7 +184,7 @@ class CustomerListFilterTest extends AbstractPostgresTest {
         // khách mua từ 2 lần không có cột "Duyệt mời": tham số đó không được lọc ngầm
         var q = CustomerQuery.parse(Map.of("segment", "REPEAT", "approval", "BLOCKED", "sort", "invite"))
                 .restrictedTo(CustomerColumn.keys(CustomerColumn.forSegment(Segment.REPEAT)));
-        assertThat(q.approval()).isNull();
+        assertThat(q.approvals()).isEmpty();
         assertThat(q.sort()).isNull();
         assertThat(customers.search(q, 50).items()).extracting("name").containsExactly("Lê Văn Cần");
     }
@@ -250,6 +250,64 @@ class CustomerListFilterTest extends AbstractPostgresTest {
         // xóa tất cả: không còn điều kiện nào, vẫn giữ cách sắp xếp
         String all = links.clearAll();
         assertThat(all).isEqualTo("/customers?sort=name&dir=asc");
-        assertThat(CustomerFilterChips.of(CustomerQuery.parse(Map.of("sort", "name")), links)).isEmpty();
+        assertThat(CustomerFilterChips.of(CustomerQuery.parse(Map.of("sort", "name")), links)).extracting("label")
+                .containsExactly("Sắp xếp: Khách (tăng dần)");
+    }
+
+    @Test
+    void locChonNhieuGiaTriLaHoacTrongCungMotCot() {
+        assertThat(names(Map.of("area", "R:BAC,R:NAM"))).containsExactlyInAnyOrder("Nguyễn Văn An", "Hoàng Em", "Lê Văn Cần", "Trần Thị Bé");
+        assertThat(names(Map.of("area", "R:BAC,U"))).containsExactlyInAnyOrder("Nguyễn Văn An", "Hoàng Em", "Phạm Đức Dũng");
+        assertThat(names(Map.of("segment", "ONE_TIME,REPEAT")).size()).isEqualTo(5);
+        assertThat(names(Map.of("approval", "REVIEW,PENDING"))).containsExactlyInAnyOrder("Hoàng Em", "Nguyễn Văn An", "Trần Thị Bé",
+                "Lê Văn Cần", "Phạm Đức Dũng");
+        // chọn thêm vùng từ ô chọn nhanh thì cộng vào danh sách đang chọn
+        assertThat(CustomerQuery.parse(Map.of("area", "R:BAC", "areaAdd", "R:NAM")).params()).containsEntry("area", "R:BAC,R:NAM")
+                .doesNotContainKey("areaAdd");
+        // giá trị lạ bị bỏ, chọn đủ mọi loại thì coi như không lọc
+        assertThat(CustomerQuery.parse(Map.of("segment", "ONE_TIME,XXX")).segments()).containsExactly(Segment.ONE_TIME);
+        assertThat(CustomerQuery.parse(Map.of("segment", "NO_SUCCESSFUL_PURCHASE,ONE_TIME,REPEAT")).segments()).isEmpty();
+    }
+
+    @Test
+    void soDemTrenKhoiLocLuonKhopBangDangXem() {
+        var q = CustomerQuery.parse(Map.of("segment", "ONE_TIME"));
+        var links = new CustomerListLinks(q, CustomerColumn.keys(CustomerColumn.forSegment(Segment.ONE_TIME)));
+        var facets = CustomerFacets.of(q, links, customers, CustomerColumn.keys(CustomerColumn.forSegment(null)));
+        var area = facets.stream().filter(f -> f.key().equals("area")).findFirst().orElseThrow();
+        // "Tất cả" của hàng khu vực = số khách đang xem; các miền cộng với "chưa rõ" đúng bằng số đó (mỗi khách một khu vực)
+        assertThat(area.allCount()).isEqualTo(customers.search(q, 50).total()).isEqualTo(4);
+        assertThat(area.options().stream().mapToLong(CustomerFacets.Option::count).sum()).isEqualTo(area.allCount());
+        // hàng loại khách giữ các bộ lọc khác nhưng bỏ chính nó: đủ ba loại để chọn thêm
+        var seg = facets.stream().filter(f -> f.key().equals("segment")).findFirst().orElseThrow();
+        assertThat(seg.options()).extracting("label").contains("Chưa có đơn giao thành công", "Mua 1 lần", "Mua từ 2 lần");
+        assertThat(seg.allCount()).isEqualTo(5);
+        assertThat(seg.options().stream().filter(CustomerFacets.Option::on)).extracting("code").containsExactly("ONE_TIME");
+        // bấm ô đang chọn thì bỏ, bấm ô khác thì thêm
+        var repeat = seg.options().stream().filter(o -> o.code().equals("REPEAT")).findFirst().orElseThrow();
+        assertThat(repeat.url()).contains("segment=ONE_TIME%2CREPEAT");
+    }
+
+    @Test
+    void theDangLocBoTungGiaTriVaBoDuocSapXep() {
+        var q = CustomerQuery.parse(Map.of("source", "JT,TIKTOK", "area", "R:BAC,R:NAM", "sort", "name", "dir", "desc"));
+        var links = new CustomerListLinks(q, CustomerColumn.keys(CustomerColumn.forSegment(null)));
+        var chips = CustomerFilterChips.of(q, links);
+        assertThat(chips).extracting("label").contains("Khách từ: J&T", "Khách từ: TikTok", "Sắp xếp: Khách (giảm dần)");
+        var jt = chips.stream().filter(c -> c.label().equals("Khách từ: J&T")).findFirst().orElseThrow();
+        assertThat(jt.removeUrl()).contains("source=TIKTOK").doesNotContain("JT").contains("sort=name");
+        var sort = chips.stream().filter(c -> c.label().startsWith("Sắp xếp")).findFirst().orElseThrow();
+        assertThat(sort.removeUrl()).doesNotContain("sort=").doesNotContain("dir=").contains("source=");
+    }
+
+    @Test
+    void trangRenderLocNhieuGiaTriTrongMotKhoiVaDemKhop() throws Exception {
+        var owner = user("admin").roles("OWNER");
+        String html = mvc.perform(get("/customers").param("area", "R:BAC").param("area", "R:NAM").with(owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("Khu vực: Miền Bắc").contains("Khu vực: Miền Nam").contains("Khớp <strong>4</strong>")
+                .contains("Chưa có đơn giao thành công").contains("type=\"checkbox\"");
+        // chỉ còn MỘT khối lọc: không còn khối "Loại khách"/"Lọc theo tình trạng và khu vực" tách rời
+        assertThat(html).doesNotContain("Lọc theo tình trạng và khu vực").doesNotContain("invite-summary");
     }
 }

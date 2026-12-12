@@ -52,6 +52,12 @@ public record CustomerColumn(String key, String label, Kind kind, String param, 
         return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SEGMENT, SOURCE, APPROVAL, MESSAGED, NOTE);
     }
 
+    /** Tiêu đề của cột theo khóa sắp xếp (cho thẻ "Sắp xếp: ..." ở thanh đang lọc). */
+    public static String labelOf(String key) {
+        return forSegment(null).stream().filter(c -> c.key().equals(key)).map(CustomerColumn::label).findFirst()
+                .orElse(key);
+    }
+
     public static Set<String> keys(List<CustomerColumn> columns) {
         Set<String> keys = new LinkedHashSet<>();
         columns.forEach(c -> keys.add(c.key()));

@@ -38,6 +38,14 @@
             </div>
         </div>
 
+        <section data-sub="Ý định gần nhất" th:if="${buyIntent != null and buyIntent.code != 'KHONG_RO'}">
+            <h2>Ý định gần nhất (Jev đoán)</h2>
+            <p><span class="badge" th:classappend="${buyIntent.good} ? 'ok' : (${buyIntent.bad} ? 'bad' : '')" th:text="${buyIntent.text}">Sắp mua</span>
+                <span class="sub-line" th:text="|Độ chắc ${#numbers.formatDecimal(buyIntent.confidence * 100, 1, 0)}% · tin lúc ${#temporals.format(buyIntent.at, 'dd/MM HH:mm')}|">Độ chắc 92%</span></p>
+            <p class="sub-line" th:if="${buyIntent.note != null}" th:text="${buyIntent.note}">Gợi ý</p>
+            <p class="sub-line">Chỉ là đoán của máy từ tin khách nhắn riêng. Hãy đọc tin gốc trước khi làm gì; hệ thống không tự đổi gì ở khách này.</p>
+        </section>
+
         <section data-sub="Lịch sử gửi Zalo">
             <h2>Lịch sử gửi Zalo</h2>
             <p class="muted" th:if="${zaloDeliveries.isEmpty()}">Chưa ghi nhận lần gửi Zalo nào.</p>

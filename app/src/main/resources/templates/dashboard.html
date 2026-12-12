@@ -23,6 +23,12 @@
         <a th:href="@{/handoffs#v-an-toan}">Xem tin</a>
     </div>
 
+    <div class="notice" th:classappend="${weeklyUnusual[0].css()}">
+        <strong>Tuần này có gì lạ</strong>
+        <span th:each="n, st : ${weeklyUnusual}"><span th:text="${n.text}">Ghi chú</span> </span>
+        <a th:href="@{/weekly-summary}">Xem tóm tắt tuần</a>
+    </div>
+
     <div class="notice" th:if="${totalShipments == 0}">
         <strong>Chưa có dữ liệu</strong>
         Hãy bắt đầu bằng <a th:href="@{/imports/new}">nhập file đơn hàng</a> của Viettel Post hoặc J&amp;T.

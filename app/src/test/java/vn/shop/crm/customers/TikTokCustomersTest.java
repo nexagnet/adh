@@ -311,9 +311,9 @@ class TikTokCustomersTest extends AbstractPostgresTest {
         var owner = user("admin").roles("OWNER");
         mvc.perform(get("/contacts").with(owner)).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/customers?segment=ONE_TIME&approval=ELIGIBLE"));
-        // mọi thứ của trang cũ có ở danh sách khách: số khách theo tình trạng duyệt, nút duyệt hàng loạt
+        // mọi thứ của trang cũ có ở danh sách khách: số khách theo tình trạng duyệt (hàng "Duyệt mời" trong khối lọc), nút duyệt hàng loạt
         mvc.perform(get("/customers").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Đủ điều kiện mời")))
+                .andExpect(content().string(containsString("Duyệt mời")))
                 .andExpect(content().string(containsString("Chờ duyệt")))
                 .andExpect(content().string(containsString("Tôi xác nhận")))
                 .andExpect(content().string(containsString("Tạo chiến dịch mời")));
