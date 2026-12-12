@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Tóm tắt tuần')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
+    <header class="page-head">
+        <div class="titles">
+            <h1>Tóm tắt tuần</h1>
+            <p class="hint">7 ngày qua so với 7 ngày trước đó, viết cho dễ đọc. Chỉ có số đếm, không tên hay số điện thoại khách; không tính số thử và tin chạy thử.
+                Câu chữ do hệ thống tự ghép theo luật cố định, không phải AI viết.</p>
+        </div>
+    </header>
+
+    <section class="panel stack" data-sub="Có gì lạ">
+        <h2>Có gì lạ</h2>
+        <div class="notice" th:each="n : ${s.unusual}" th:classappend="${n.css()}" th:text="${n.text}">Ghi chú</div>
+    </section>
+
+    <section class="panel stack" data-sub="Các số chính">
+        <h2>Các số chính</h2>
+        <ul class="list">
+            <li class="row" th:each="n : ${s.numbers}"><div class="what" th:text="${n.text}">Đã gửi Tin 1 cho 10 khách</div></li>
+        </ul>
+    </section>
+
+    <section class="panel stack" data-sub="Chiến dịch">
+        <h2>Từng chiến dịch (7 ngày qua)</h2>
+        <p class="muted" th:if="${s.campaigns.isEmpty()}">Tuần này chưa có chiến dịch nào gửi mời hay có khách kết bạn, vào nhóm.</p>
+        <div class="table-wrap" th:if="${!s.campaigns.isEmpty()}">
+            <table class="compact-m">
+                <tr><th>Chiến dịch</th><th>Đã mời</th><th>Đồng ý kết bạn</th><th>Vào nhóm</th></tr>
+                <tr th:each="c : ${s.campaigns}">
+                    <td th:text="${c.name}">Tên</td><td th:text="${c.sent}">0</td><td th:text="${c.friended}">0</td><td th:text="${c.joined}">0</td>
+                </tr>
+            </table>
+        </div>
+        <p class="sub-line">Số kết bạn và vào nhóm tính theo ngày xảy ra, nên có thể thuộc khách được mời từ tuần trước. Chi tiết hơn ở <a th:href="@{/health-report}">Báo cáo sức khỏe</a>.</p>
+    </section>
+</main>
+</body>
+</html>
