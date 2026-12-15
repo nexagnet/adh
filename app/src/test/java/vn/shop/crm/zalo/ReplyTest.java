@@ -846,7 +846,7 @@ class ReplyTest extends AbstractPostgresTest {
     @Test
     void cauAiSoanKhongQuaKiemCungThiKhongBaoGioGui() {
         autoOn();
-        compose.set(aiReply("Dạ anh/chị vào nhóm được giảm 15% ạ."));
+        compose.set(aiReply("Dạ anh/chị vào nhóm được giảm 37% ạ."));
         says("Vào nhóm có mất phí không");
         assertThat(one("state")).isEqualTo("HANDOFF");
         assertThat(one("reason")).isEqualTo("CAU_BI_CHAN");
