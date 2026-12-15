@@ -14,10 +14,13 @@ public class GroupController {
 
     private final GroupService groups;
     private final vn.shop.crm.zalo.ZaloGroupOverview overview;
+    private final vn.shop.crm.zalo.ZaloSharedGroupAuto sharedAuto;
 
-    public GroupController(GroupService groups, vn.shop.crm.zalo.ZaloGroupOverview overview) {
+    public GroupController(GroupService groups, vn.shop.crm.zalo.ZaloGroupOverview overview,
+                           vn.shop.crm.zalo.ZaloSharedGroupAuto sharedAuto) {
         this.groups = groups;
         this.overview = overview;
+        this.sharedAuto = sharedAuto;
     }
 
     @GetMapping("/groups")
@@ -31,6 +34,7 @@ public class GroupController {
         model.addAttribute("scopes", scopeOptions());
         model.addAttribute("waiting", groups.waitingByProvince());
         model.addAttribute("overview", overview.build());
+        model.addAttribute("sharedAuto", sharedAuto.status());
         return "groups";
     }
 

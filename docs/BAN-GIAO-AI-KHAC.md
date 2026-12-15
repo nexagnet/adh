@@ -115,6 +115,7 @@ Vấn đề: tên hàng ở file J&T/Viettel Post là chữ bố mẹ tự gõ (
 
 | PR | Nội dung |
 | --- | --- |
+| (15/12) Tự bật dùng chung nhóm | Công tắc "Tự bật khi có khách chờ" (tắt mặc định, OWNER) ở `/groups`: `ZaloSharedGroupAuto` gọi lại `ZaloSharedGroupJoin.start` khi tài khoản phụ có khách đã kết bạn đang chờ mà hết nhóm hợp khu vực; chậm (30 phút, 3 lần/ngày), xác minh lại quyền sắp hết hạn bằng đọc, không động vào nhóm người đã thu hồi. Chi tiết `HUONG-DAN-NHIEU-TAI-KHOAN-ZALO.md` mục 6a. Chưa chạy với Zalo thật. |
 | (15/12) Nhóm Zalo làm lại | `/groups` thành thẻ nhóm gom theo vùng (Miền Bắc/Trung/Nam/chung): chủ nhóm, chỗ trống, link và mã, cần đếm lại, nghi trùng, tình trạng dùng chung từng tài khoản, khách đang chờ theo vùng, ô tìm và lọc nhanh. Chỉ ĐỌC (`zalo/ZaloGroupOverview`, một lượt truy vấn gom), không đổi nghiệp vụ, không migration, không gọi Zalo. |
 | #290, #289, #288, #286, #280 | Làm lại giao diện: khung trang chung; danh sách khách gọn; form tạo chiến dịch với lựa chọn thành nhãn bấm được; màn Nhóm hàng; Trợ lý AI. **Chỉ đổi CSS và class, không đổi hành vi gửi tin.** Đã rà 33 màn ở 1440px và 390px không tràn ngang. Thêm `fixtures/tiktok_sample.csv` (giả). |
 | #287 | Sửa AI nhóm hàng ra 0 (mục 8) |

@@ -62,6 +62,17 @@ Trong lần cập nhật sang bản có `APP_ZALO_LIVE_2`, giữ `APP_ZALO_MULTI
 - Trên máy cầu nối 2 của ADH, cấu hình nằm ở `/home/deploy/adh-bridge2/.env` và dịch vụ là `zalo-bridge` trong dự án Compose `adh-zalo-bridge-2`. Khi bật đọc tin, chỉ tạo lại dịch vụ này và đối chiếu volume `/data` trước và sau. Ngày 26/11/2026, kiểm tra trước triển khai thấy app và cầu nối 1 đã bật đọc tin, còn biến trên cầu nối 2 đang là `false`.
 - Nấc `AUTO` của trợ lý được dùng chung. Quyền gửi, danh tính, lời mời, con trỏ đọc và hàng chờ trả lời vẫn thuộc từng tài khoản. Kiểm tra lượt gửi bằng số bản ghi `zalo_msg_log` loại `REPLY` và trạng thái `SENT` trong `reply_draft`, nhóm theo `account_id`. So sánh trước và sau theo thời điểm triển khai, chỉ cần số đếm và mã trạng thái.
 
+## 6a. Tự bật dùng chung nhóm khi khách đang chờ (15/12/2026, tắt mặc định)
+
+Công tắc ở trang **Nhóm Zalo** (`/groups`, khối "Dùng chung nhóm giữa các tài khoản phụ"; chỉ OWNER bật được; cần `APP_ZALO_SHARED_GROUPS_ENABLED=true`). Mã: `ZaloSharedGroupAuto` (điều phối mỏng, không có đường gọi Zalo riêng; mọi bước nặng vẫn là `ZaloSharedGroupJoin` và `ZaloSharedGroupGrants`).
+
+- **Khi nào làm:** tài khoản phụ A có khách đã kết bạn đang chờ mà không còn nhóm hợp khu vực nào (của A hoặc đã được cấp quyền), còn nhóm của tài khoản phụ khác hợp khu vực (cùng tỉnh, vùng hoặc miền; không lấy nhóm chung) và còn chỗ. Hệ thống cho A vào nhóm đó qua link, đối chiếu hai phiên rồi bật dùng chung như bấm tay.
+- **Chậm và có trần:** mỗi nhịp (10 phút) tối đa một việc, cách nhau cố định 30 phút, tối đa 3 lần vào nhóm mỗi ngày, trong khung giờ gửi, dừng khi cầu dao ngắt, "Tạm dừng tất cả", chưa chạy thật hay khóa phục hồi. Không ngẫu nhiên hóa.
+- **Xác minh lại:** quyền sắp hết hạn 7 ngày (quá 5 ngày) của nhóm đang bật được ĐỌC lại hai phiên và ghi lại; việc này không bao giờ tham gia nhóm lại.
+- **Không động vào:** nhóm đã có dòng quyền bị thu hồi, hoặc đã bị tắt dùng chung bằng tay; nhóm nghi trùng; cặp nhóm và tài khoản đã thử trong 24 giờ hoặc quá 3 lần.
+- **Ghi nhận:** người ghi là `he-thong-tu-bat`; kết quả gần nhất hiện ở trang Nhóm Zalo. Khóa `app_setting` `zalo.shared.auto.*`.
+- **Mở rộng:** công tắc, trần và khoảng nghỉ nằm ở một lớp riêng để đổi khi kiến trúc backend đổi; hiện không có biến môi trường riêng.
+
 ## 7. Việc cố ý chưa làm
 
 - Chuyển khách sang tài khoản khác khi một tài khoản bị khóa: **không làm** (cấm); khách của tài khoản bị khóa chờ tài khoản đó hoặc người xử lý.
