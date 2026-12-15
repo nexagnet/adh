@@ -115,6 +115,7 @@ Vấn đề: tên hàng ở file J&T/Viettel Post là chữ bố mẹ tự gõ (
 
 | PR | Nội dung |
 | --- | --- |
+| (15/12) Nhóm Zalo làm lại | `/groups` thành thẻ nhóm gom theo vùng (Miền Bắc/Trung/Nam/chung): chủ nhóm, chỗ trống, link và mã, cần đếm lại, nghi trùng, tình trạng dùng chung từng tài khoản, khách đang chờ theo vùng, ô tìm và lọc nhanh. Chỉ ĐỌC (`zalo/ZaloGroupOverview`, một lượt truy vấn gom), không đổi nghiệp vụ, không migration, không gọi Zalo. |
 | #290, #289, #288, #286, #280 | Làm lại giao diện: khung trang chung; danh sách khách gọn; form tạo chiến dịch với lựa chọn thành nhãn bấm được; màn Nhóm hàng; Trợ lý AI. **Chỉ đổi CSS và class, không đổi hành vi gửi tin.** Đã rà 33 màn ở 1440px và 390px không tràn ngang. Thêm `fixtures/tiktok_sample.csv` (giả). |
 | #287 | Sửa AI nhóm hàng ra 0 (mục 8) |
 | #285, #284, #283, #282 | Jev (mục 7) |

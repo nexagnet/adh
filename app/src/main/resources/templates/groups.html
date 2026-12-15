@@ -20,7 +20,7 @@
         <div class="card"><div class="big" th:text="${groups.?[status.name() == 'OPEN'].size()}">0</div><div class="label">Nhóm đang nhận khách</div></div>
         <div class="card"><div class="big" th:text="${spotsLeft}">0</div><div class="label">Chỗ trống trong các nhóm</div></div>
         <div class="card"><div class="big" th:text="${groups.isEmpty()} ? 0 : ${#aggregates.sum(groups.![actual])}">0</div><div class="label">Khách ước tính trong các nhóm</div></div>
-        <div class="card"><div class="big" th:text="${groups.?[status.name() != 'OPEN' or full()].size()}">0</div><div class="label">Nhóm đã đầy hoặc tạm đóng</div></div>
+        <div class="card" th:classappend="${overview.attentionGroups > 0} ? 'warn'"><div class="big" th:text="${overview.attentionGroups}">0</div><div class="label">Nhóm cần bạn xem</div></div>
     </div>
 
     <div class="notice info" th:if="${next != null}">
@@ -31,39 +31,122 @@
         <strong>Chưa có nhóm nào còn chỗ</strong>
         Khách quét mã QR sẽ thấy "chưa có chỗ". Hãy thêm nhóm mới bên dưới hoặc mở nhóm đang tạm dừng.
     </div>
-    <div class="notice" th:if="${!waiting.isEmpty()}">
-        <strong>Khách đang chờ nhóm hợp khu vực (quét mã chọn tỉnh trong 30 ngày qua, hoặc đã kết bạn mà chưa có nhóm)</strong>
-        <span th:each="w, st : ${waiting}"><span th:text="${w.provinceName} + ' (' + ${w.count} + ')'">Hà Nội (3)</span><span th:unless="${st.last}">, </span></span>.
-        Hãy mở thêm nhóm cho khu vực này. Khách đã kết bạn sẽ được hệ thống tự thêm vào nhóm mới khi có chỗ; khách quét lại mã sẽ được xếp vào nhóm mới.
+
+    <section th:if="${!overview.sections.isEmpty()}" aria-label="Tổng quan theo vùng">
+        <h2>Tổng quan theo vùng</h2>
+        <div class="region-strip">
+            <a class="region-card" th:each="s : ${overview.sections}" th:href="'#vung-' + ${s.code}" th:classappend="${s.outOfRoom} ? 'warn'">
+                <div class="name" th:text="${s.label}">Miền Bắc</div>
+                <div class="big" th:text="${s.spotsLeft}">0</div>
+                <div class="label">chỗ trống · <span th:text="${s.cards.size()}">0</span> nhóm</div>
+                <div class="label warn-text" th:if="${s.outOfRoom}" th:text="'Hết chỗ, ' + ${s.waiting} + ' khách đang chờ'">Hết chỗ</div>
+                <div class="label" th:if="${!s.outOfRoom and s.waiting > 0}" th:text="${s.waiting} + ' khách đang chờ'">2 khách đang chờ</div>
+            </a>
+        </div>
+    </section>
+
+    <section class="panel stack" aria-label="Dùng chung nhóm giữa các tài khoản phụ">
+        <h2>Dùng chung nhóm giữa các tài khoản phụ</h2>
+        <p>
+            <span class="badge" th:classappend="${overview.systemSharing} ? 'ok' : 'warn'"
+                  th:text="${overview.systemSharing} ? 'Tính năng đang bật' : 'Tính năng đang tắt ở cấp hệ thống'">Đang tắt</span>
+            <span th:text="${overview.sharingOn} + ' nhóm đang bật dùng chung'">0 nhóm đang bật dùng chung</span>
+            <span class="warn-text" th:if="${overview.reconcile > 0}" th:text="'· ' + ${overview.reconcile} + ' nhóm có lượt cần đối chiếu'"></span>
+        </p>
+        <details class="more">
+            <summary>Dùng chung nhóm là gì?</summary>
+            <p>Mỗi nhóm Zalo do một tài khoản phụ làm chủ. Khách chỉ kết bạn với tài khoản phụ đã nhắn họ, nên tài khoản đó mới thêm được họ vào nhóm.
+                Nếu nhóm của vùng đó lại do tài khoản phụ kia làm chủ, bình thường khách sẽ phải chờ.</p>
+            <p><strong>Dùng chung</strong> cho phép tài khoản phụ này thêm khách của mình vào nhóm của tài khoản phụ kia, bằng chính phiên Zalo của nó.
+                Ví dụ: nhóm "Tây Ninh - 01" do tài khoản phụ 2 làm chủ, khách Tây Ninh lại kết bạn với tài khoản phụ 1. Khi nhóm được dùng chung,
+                tài khoản phụ 1 thêm khách vào đúng nhóm đó, còn nhóm vẫn thuộc tài khoản phụ 2.</p>
+            <p>Để an toàn, mỗi nhóm cần: link mời và mã nhóm gốc; tài khoản kia vào nhóm qua link; hai phiên Zalo cùng thấy một link ("Đối chiếu hai phiên và duyệt").
+                Quyền chỉ dùng được trong 7 ngày kể từ lần xác minh gần nhất và tự rơi về "cần xác minh lại" nếu đổi chủ, link hoặc mã nhóm.
+                Lượt chưa rõ kết quả nằm ở "Cần đối chiếu". Mở "Quản lý dùng chung" ở thẻ nhóm để bật, tắt, thu hồi hoặc xác minh lại.</p>
+        </details>
+    </section>
+
+    <div class="gtoolbar" data-group-filter th:if="${!groups.isEmpty()}">
+        <input type="search" placeholder="Tìm theo tên nhóm hoặc khu vực" aria-label="Tìm nhóm" autocomplete="off">
+        <div class="chips" role="group" aria-label="Lọc nhóm">
+            <button type="button" class="chip on" data-filter="all" aria-pressed="true">Tất cả</button>
+            <button type="button" class="chip" data-filter="attn" aria-pressed="false">Cần xem <span class="n" th:text="${overview.attentionGroups}">0</span></button>
+            <button type="button" class="chip" data-filter="open" aria-pressed="false">Đang nhận</button>
+            <button type="button" class="chip" data-filter="full" aria-pressed="false">Đã đầy</button>
+            <button type="button" class="chip" data-filter="closed" aria-pressed="false">Tạm đóng</button>
+            <button type="button" class="chip" data-filter="share" aria-pressed="false">Dùng chung <span class="n" th:text="${overview.sharingOn}">0</span></button>
+        </div>
     </div>
 
-    <div class="table-wrap" th:if="${!groups.isEmpty()}">
-        <table class="groups" data-filter data-sticky>
-            <tr><th>Tên nhóm</th><th>Link nhóm Zalo</th><th>Khách / mục tiêu</th><th>Trạng thái</th><th>Thao tác</th></tr>
-            <th:block th:each="g : ${groups}">
-            <tr>
-                <td><strong th:text="${g.name}">Nhóm 1</strong>
-                    <a class="sub-line" th:href="@{/zalo/shared-groups/{id}(id=${g.id})}">Quyền dùng chung</a>
-                    <span class="sub-line">Khu vực: <span th:text="${g.scopeLabel()}">Chung</span>
-                        · Chủ nhóm: tài khoản phụ <span th:text="${g.accountId}">1</span></span>
-                    <span class="sub-line" th:if="${g.note != null}" th:text="${g.note}">ghi chú</span></td>
-                <td><span th:if="${g.hasLink()}" th:text="${g.inviteLink}">https://zalo.me/g/x</span><span class="muted" th:unless="${g.hasLink()}">Chưa có link</span>
-                    <span class="sub-line" th:if="${g.hasZaloId()}">Đã gán mã Zalo</span>
-                    <span class="sub-line warn-text" th:unless="${g.hasZaloId()}">Chưa có mã nhóm Zalo để tự thêm khách</span></td>
-                <td><span th:text="${g.actual}">0</span> / <span th:text="${g.target}">5</span>
-                    <span class="sub-line" th:if="${g.pendingClicks > 0}" th:text="${g.pendingClicks} + ' lượt bấm chờ'">2 lượt bấm chờ</span>
-                    <span class="sub-line" th:if="${g.reserved > 0}" th:text="${g.reserved} + ' chỗ đang giữ cho khách đã kết bạn'">1 chỗ đang giữ</span>
-                    <span class="sub-line warn-text" th:if="${g.needsRecount()}">Cần đếm lại (quá 7 ngày)</span></td>
-                <td>
-                    <span class="badge ok" th:if="${g.status.name() == 'OPEN' and !g.full()}">Đang nhận</span>
-                    <span class="badge warn" th:if="${g.status.name() == 'OPEN' and g.full()}">Đã đầy</span>
-                    <span class="badge" th:if="${g.status.name() != 'OPEN'}" th:text="${g.status.name() == 'PAUSED'} ? 'Tạm đóng' : ${g.status.label()}">Tạm đóng</span>
-                </td>
-                <td><details class="rowedit"><summary class="btn secondary sm">Sửa</summary></details></td>
-            </tr>
-            <tr class="editrow">
-                <td colspan="5">
-                    <div class="stack">
+    <section class="gsection" th:each="s : ${overview.sections}" th:id="'vung-' + ${s.code}">
+        <div class="gsection-head">
+            <h2 th:text="${s.label}">Miền Bắc</h2>
+            <p class="sub" th:text="${s.openGroups} + ' nhóm đang nhận · ' + ${s.fullGroups} + ' đã đầy · ' + ${s.spotsLeft} + ' chỗ trống'">2 nhóm đang nhận</p>
+        </div>
+        <div class="notice bad" th:if="${s.outOfRoom}">
+            <strong>Vùng này hết chỗ, đang có khách chờ nhóm hợp khu vực</strong>
+            <span th:each="w, st : ${s.waitingProvinces}"><span th:text="${w.provinceName} + ' (' + ${w.count} + ')'">Hà Nội (3)</span><span th:unless="${st.last}">, </span></span>.
+            Hãy mở thêm nhóm cho khu vực này. Khách đã kết bạn sẽ được thêm vào nhóm mới khi có chỗ; khách quét lại mã sẽ được xếp vào nhóm mới.
+        </div>
+        <div class="notice" th:if="${!s.outOfRoom and s.waiting > 0}">
+            <strong>Khách đang chờ nhóm hợp khu vực</strong>
+            <span th:each="w, st : ${s.waitingProvinces}"><span th:text="${w.provinceName} + ' (' + ${w.count} + ')'">Hà Nội (3)</span><span th:unless="${st.last}">, </span></span>.
+            Vùng vẫn còn chỗ ở nhóm khác; khách sẽ được xếp khi đủ điều kiện.
+        </div>
+        <div class="gcards">
+            <article class="gcard" th:each="c : ${s.cards}" th:with="g=${c.group}"
+                     th:classappend="${c.needsAttention} ? 'attn'"
+                     th:attr="data-text=${c.filterText},data-attn=${c.needsAttention} ? '1' : '0',data-share=${c.sharing.groupOn} ? '1' : '0',data-status=${g.status.name() == 'OPEN'} ? (${g.full()} ? 'full' : 'open') : 'closed'">
+                <div class="gcard-head">
+                    <div>
+                        <h3 th:text="${g.name}">Nhóm 1</h3>
+                        <p class="sub">Khu vực: <span th:text="${g.scopeLabel()}">Chung</span> · Chủ nhóm: <span th:text="${c.ownerLabel}">Tài khoản phụ 1</span></p>
+                    </div>
+                    <div class="gcard-badges">
+                        <span class="badge ok" th:if="${g.status.name() == 'OPEN' and !g.full()}">Đang nhận</span>
+                        <span class="badge warn" th:if="${g.status.name() == 'OPEN' and g.full()}">Đã đầy</span>
+                        <span class="badge" th:if="${g.status.name() != 'OPEN'}" th:text="${g.status.name() == 'PAUSED'} ? 'Tạm đóng' : ${g.status.label()}">Tạm đóng</span>
+                        <span class="badge info" th:if="${c.qrNext}">Mã QR chung đang vào nhóm này</span>
+                    </div>
+                </div>
+                <div class="gcard-meter">
+                    <meter min="0" th:max="${g.target}" th:value="${g.score}" th:attr="aria-label='Số khách trong ' + ${g.name}"></meter>
+                    <div class="line">
+                        <span><span class="big" th:text="${g.actual}">0</span> / <span th:text="${g.target}">5</span> khách</span>
+                        <span th:text="'Còn ' + ${g.spotsLeft()} + ' chỗ'">Còn 2 chỗ</span>
+                    </div>
+                    <span class="sub" th:if="${g.pendingClicks > 0}" th:text="${g.pendingClicks} + ' lượt bấm chờ'">2 lượt bấm chờ</span>
+                    <span class="sub" th:if="${g.reserved > 0}" th:text="${g.reserved} + ' chỗ đang giữ cho khách đã kết bạn'">1 chỗ đang giữ</span>
+                </div>
+                <dl class="gcard-facts">
+                    <dt>Link mời</dt>
+                    <dd><a th:if="${g.hasLink()}" th:href="${g.inviteLink}" target="_blank" rel="noopener noreferrer" th:text="${g.inviteLink}">https://zalo.me/g/x</a>
+                        <span class="muted" th:unless="${g.hasLink()}">Chưa có link</span></dd>
+                    <dt>Mã nhóm Zalo</dt>
+                    <dd><span th:if="${g.hasZaloId()}">Đã gán (bộ nối thêm được khách)</span>
+                        <span class="muted" th:unless="${g.hasZaloId()}">Chưa có mã nhóm Zalo</span></dd>
+                    <dt th:if="${g.note != null}">Ghi chú</dt>
+                    <dd th:if="${g.note != null}" th:text="${g.note}">ghi chú</dd>
+                </dl>
+                <div class="gshare">
+                    <div>
+                        <strong>Dùng chung:</strong>
+                        <span class="badge" th:classappend="${c.sharing.level == 'ok'} ? 'ok' : (${c.sharing.level == 'warn'} ? 'warn')" th:text="${c.sharing.headline}">Chưa dùng chung</span>
+                    </div>
+                    <ul th:if="${!c.sharing.grantees.isEmpty()}">
+                        <li th:each="gr : ${c.sharing.grantees}">
+                            <strong th:text="${gr.accountLabel}">Tài khoản phụ 1</strong>
+                            <span th:classappend="${gr.level == 'warn'} ? 'warn-text'" th:text="${gr.text}">Dùng được</span>
+                        </li>
+                    </ul>
+                    <a th:href="@{/zalo/shared-groups/{id}(id=${g.id})}">Quản lý dùng chung</a>
+                </div>
+                <ul class="gattn" th:if="${c.needsAttention}">
+                    <li th:each="a : ${c.attention}" th:text="${a}">Cần đếm lại</li>
+                </ul>
+                <details class="gedit">
+                    <summary>Sửa nhóm</summary>
+            <div class="stack">
                     <form class="inline" th:action="@{/groups/{id}/count(id=${g.id})}" method="post">
                         <label class="inline-label">Số khách thật (không tính mẹ và trợ lý AI)
                             <input type="number" name="actual" min="0" max="1000" th:value="${g.actual}" class="w-100"></label>
@@ -77,8 +160,8 @@
                     </form>
                     <form class="inline" th:action="@{/groups/{id}/status(id=${g.id})}" method="post">
                         <select name="status" aria-label="Trạng thái nhóm">
-                            <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
-                                    th:selected="${s == g.status}">Đang nhận khách</option>
+                            <option th:each="stt : ${statuses}" th:value="${stt.name()}" th:text="${stt.label()}"
+                                    th:selected="${stt == g.status}">Đang nhận khách</option>
                         </select>
                         <button type="submit" class="btn secondary sm">Đổi trạng thái</button>
                     </form>
@@ -96,12 +179,12 @@
                         <button type="submit" class="btn sm">Lưu</button>
                     </form>
                     </div>
-                </td>
-            </tr>
-            </th:block>
-        </table>
-    </div>
+                </details>
+            </article>
+        </div>
+    </section>
     <p class="muted" th:if="${groups.isEmpty()}">Chưa có nhóm nào. Nên bắt đầu với 2–3 nhóm nhỏ, không tạo sẵn hàng chục nhóm.</p>
+    <p class="muted" data-group-empty hidden>Không có nhóm nào khớp bộ lọc. Bỏ chữ tìm kiếm hoặc chọn "Tất cả".</p>
 
     <form id="them-nhom" class="panel stack" th:action="@{/groups}" method="post">
         <h2>Thêm nhóm mới</h2>
@@ -123,12 +206,12 @@
     <details class="more">
         <summary>Cách quản lý nhóm và số chỗ</summary>
         <p>Mỗi nhóm cần link mời cho khách tự vào và mã nhóm cho ADH tự thêm. Bạn có thể gán mã từ
-            <a th:href="@{/zalo/groups}">danh sách nhóm của tài khoản phụ</a> hoặc nhập mã qua nút <em>Sửa</em>.</p>
+            <a th:href="@{/zalo/groups}">danh sách nhóm của tài khoản phụ</a> hoặc nhập mã qua nút <em>Sửa nhóm</em>.</p>
         <p>Số khách không tính tài khoản của mẹ và trợ lý AI. Khách được xếp theo thứ tự cùng tỉnh,
             cùng vùng, cùng miền rồi nhóm chung. ADH ghi nhận lượt bấm link riêng với số khách đã vào nhóm.</p>
         <ol>
             <li><strong>Mỗi tuần</strong> (hoặc khi thấy nhóm gần đủ), mẹ mở nhóm trên Zalo, đếm số khách thật (không tính mẹ và trợ lý AI),
-                rồi bấm <em>Sửa</em> và nhập vào ô "Số khách thật". Hệ thống tự tính nhóm nào còn chỗ.</li>
+                rồi bấm <em>Sửa nhóm</em> và nhập vào ô "Số khách thật". Hệ thống tự tính nhóm nào còn chỗ.</li>
             <li>Khi nhóm đủ khoảng 5 khách, hệ thống tự ngừng đưa khách mới vào nhóm đó. Mẹ có thể đổi trạng thái sang <em>Đã đóng</em> cho gọn.</li>
             <li>Tạo nhóm mới trên Zalo, lấy link mời nhóm, bấm <em>Thêm nhóm mới</em> và dán link vào.
                 Nhóm mới ở trạng thái <em>Đang chuẩn bị</em>: đổi sang <em>Đang nhận khách</em> khi sẵn sàng.</li>
@@ -136,5 +219,6 @@
         </ol>
     </details>
 </main>
+<script th:src="@{/group-filter.js}" defer></script>
 </body>
 </html>
