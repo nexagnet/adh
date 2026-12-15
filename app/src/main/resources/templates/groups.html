@@ -53,6 +53,24 @@
             <span th:text="${overview.sharingOn} + ' nhóm đang bật dùng chung'">0 nhóm đang bật dùng chung</span>
             <span class="warn-text" th:if="${overview.reconcile > 0}" th:text="'· ' + ${overview.reconcile} + ' nhóm có lượt cần đối chiếu'"></span>
         </p>
+        <div class="stack" th:with="a=${sharedAuto}">
+            <p>
+                <strong>Tự bật khi có khách chờ:</strong>
+                <span class="badge" th:classappend="${a.on} ? 'ok'" th:text="${a.on} ? 'Đang bật' : 'Đang tắt'">Đang tắt</span>
+                <span class="sub" th:text="${a.on} ? ('Hôm nay đã tự cho vào nhóm ' + ${a.joinsToday} + '/' + ${T(vn.shop.crm.zalo.ZaloSharedGroupAuto).DAILY_JOINS} + ' lần') : ''"></span>
+            </p>
+            <p class="sub">Khi bật, nếu tài khoản phụ có khách đã kết bạn đang chờ mà không còn nhóm hợp khu vực, hệ thống tự cho tài khoản đó vào một
+                nhóm còn chỗ của tài khoản phụ kia, đối chiếu hai phiên Zalo rồi mới bật dùng chung cho nhóm đó. Làm chậm: mỗi lần một nhóm, cách nhau
+                30 phút, tối đa 3 lần mỗi ngày, chỉ trong giờ gửi, dừng khi cầu dao ngắt hoặc bấm "Tạm dừng tất cả". Tự xác minh lại quyền trước khi hết 7 ngày.
+                Nhóm bạn đã thu hồi hoặc tắt dùng chung bằng tay thì hệ thống không động vào.</p>
+            <p class="sub" th:if="${a.last != ''}" th:text="'Lần gần nhất: ' + ${a.last}">Lần gần nhất</p>
+            <form th:action="@{/zalo/shared-groups-auto}" method="post">
+                <input type="hidden" name="on" th:value="${!a.on}">
+                <button class="btn" type="submit" th:classappend="${a.on} ? 'secondary danger'" th:disabled="${!a.on and !a.systemOn}"
+                        th:text="${a.on} ? 'Tắt tự bật dùng chung' : 'Bật tự bật dùng chung'">Bật</button>
+                <span class="sub" th:if="${!a.systemOn}">Cần bật tính năng dùng chung ở cấp hệ thống trước.</span>
+            </form>
+        </div>
         <details class="more">
             <summary>Dùng chung nhóm là gì?</summary>
             <p>Mỗi nhóm Zalo do một tài khoản phụ làm chủ. Khách chỉ kết bạn với tài khoản phụ đã nhắn họ, nên tài khoản đó mới thêm được họ vào nhóm.
