@@ -130,6 +130,8 @@ class FriendRequestSendTest extends AbstractPostgresTest {
         assertThat(fake.friendRequests).singleElement().satisfies(r -> {
             assertThat(r.uid()).isNotBlank();
             assertThat(r.text()).isNotBlank().hasSizeLessThanOrEqualTo(ZaloFriendRequestSender.MAX_TEXT);
+            // lỗi 15/12/2026: "Em là {cua_hang}" bị nuốt dấu cách thành "Em làShop..."
+            assertThat(r.text()).startsWith("Em là " + invites.shopName() + ",").doesNotContain("{").doesNotContain("là" + invites.shopName());
         });
         assertThat(outcome(invitation)).isEqualTo("SENT");
         assertThat(count("SELECT count(*) FROM zalo_msg_log WHERE kind = 'FRIEND'")).isEqualTo(1);
