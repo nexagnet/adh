@@ -43,7 +43,8 @@ public class InviteService {
 
     /** Chỗ điền trong mẫu tin: {ten}, {Tên}, { TEN }... đều được (bỏ dấu, không phân biệt hoa thường). */
     private static final java.util.regex.Pattern PLACEHOLDER = java.util.regex.Pattern.compile("\\{\\s*([^{}\\n]{1,40}?)\\s*}");
-    private static final java.util.regex.Pattern NAME_SLOT = java.util.regex.Pattern.compile("[ \\t]*\\{\\s*([^{}\\n]{1,40}?)\\s*}");
+    /** Chỗ điền kèm khoảng trắng đứng ngay trước (nhóm 1) và khóa (nhóm 2); chỉ chỗ điền tên mới được nuốt khoảng trắng đó. */
+    private static final java.util.regex.Pattern SLOT_WITH_LEAD = java.util.regex.Pattern.compile("([ \\t]*)\\{\\s*([^{}\\n]{1,40}?)\\s*}");
 
     private static String slotKey(String raw) {
         return FollowupValidator.fold(raw).replace(' ', '_');
@@ -598,19 +599,21 @@ public class InviteService {
         String who = noName ? "" : customerName.strip();
         String region = province == null ? "khu vực của mình" : province.region().label();
         // Khách chưa có tên: bỏ hẳn chỗ {ten} cùng khoảng trắng đứng trước ("Dạ em chào bác {ten}," thành "Dạ em chào bác,"), không để chữ thô.
-        java.util.regex.Matcher m = (noName ? NAME_SLOT : PLACEHOLDER).matcher(template);
+        // Chỉ chỗ điền TÊN mới nuốt khoảng trắng trước nó; {cua_hang}, {mien}, {link} giữ nguyên dấu cách ("Em là {cua_hang}" không được thành "Em làShop").
+        java.util.regex.Matcher m = SLOT_WITH_LEAD.matcher(template);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            String key = slotKey(m.group(1));
+            String lead = m.group(1);
+            String key = slotKey(m.group(2));
             String value;
             if (isNameKey(key)) {
-                value = who;
+                value = noName ? "" : lead + who;
             } else if (key.equals("cua_hang")) {
-                value = shopName;
+                value = lead + shopName;
             } else if (key.equals("link")) {
-                value = link == null ? "" : link;
+                value = lead + (link == null ? "" : link);
             } else if (key.equals("mien")) {
-                value = region;
+                value = lead + region;
             } else {
                 value = m.group(); // chỗ điền lạ: để nguyên, bước kiểm hasUnresolved sẽ chặn không cho gửi
             }

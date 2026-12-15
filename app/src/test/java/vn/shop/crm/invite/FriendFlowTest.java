@@ -267,6 +267,21 @@ class FriendFlowTest extends AbstractPostgresTest {
     }
 
     @Test
+    void khachKhongTenKhongNuotDauCachTruocCuaHangMienVaLink() {
+        // lỗi 15/12/2026: khách không tên thì "Em là {cua_hang}" thành "Em làShop..." vì chỗ điền nào cũng nuốt dấu cách đứng trước
+        String shop = invites.shopName();
+        assertThat(invites.render("Em là {cua_hang}, mời bác ạ", null, "")).isEqualTo("Em là " + shop + ", mời bác ạ");
+        assertThat(invites.render("Em là {cua_hang}, mời bác ạ", "Lan", "")).isEqualTo("Em là " + shop + ", mời bác ạ");
+        assertThat(invites.render("Bác ở {mien} đúng không", null, "")).isEqualTo("Bác ở khu vực của mình đúng không");
+        assertThat(invites.render("Vào nhóm tại {link} nhé", null, "https://x/i/t")).isEqualTo("Vào nhóm tại https://x/i/t nhé");
+        // chỗ điền tên vẫn nuốt dấu cách đứng trước khi khách không tên, và không ảnh hưởng chỗ điền khác cùng câu
+        assertThat(invites.render("Chào bác {ten}, em là {cua_hang} ạ", null, "")).isEqualTo("Chào bác, em là " + shop + " ạ");
+        assertThat(invites.render("Chào bác {ten}, em là {cua_hang} ạ", "Lan", "")).isEqualTo("Chào bác Lan, em là " + shop + " ạ");
+        // chỗ điền lạ vẫn để nguyên (nguyên cả dấu cách) để bước chặn chữ thô bắt được
+        assertThat(invites.render("Em là {la_hoac}", null, "")).isEqualTo("Em là {la_hoac}");
+    }
+
+    @Test
     void chiDienDuocChoDienVietKhacKieuVaChanChoDienLa() {
         // {Tên}, {TEN}, { ten } đều là chỗ điền tên khách (trước đây chỉ đúng {ten} viết thường)
         for (String slot : new String[]{"{ten}", "{Tên}", "{TEN}", "{ ten }", "{tên}"}) {
