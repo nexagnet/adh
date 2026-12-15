@@ -13,9 +13,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class GroupController {
 
     private final GroupService groups;
+    private final vn.shop.crm.zalo.ZaloGroupOverview overview;
 
-    public GroupController(GroupService groups) {
+    public GroupController(GroupService groups, vn.shop.crm.zalo.ZaloGroupOverview overview) {
         this.groups = groups;
+        this.overview = overview;
     }
 
     @GetMapping("/groups")
@@ -28,6 +30,7 @@ public class GroupController {
                 .filter(g -> g.status() == GroupStatus.OPEN && g.hasLink()).mapToInt(GroupService.Group::spotsLeft).sum());
         model.addAttribute("scopes", scopeOptions());
         model.addAttribute("waiting", groups.waitingByProvince());
+        model.addAttribute("overview", overview.build());
         return "groups";
     }
 
