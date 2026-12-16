@@ -68,7 +68,7 @@
             <p class="hint">Chọn một nhóm ở đây là <strong>mọi khách của chiến dịch này chỉ được thêm vào đúng nhóm đó</strong>: không xếp theo khu vực, không tràn sang nhóm khác
                 và không kéo theo tạo nhóm mới. Nhóm hết chỗ (theo "số khách mục tiêu" của nhóm ở trang <a th:href="@{/groups}">Nhóm Zalo</a>, hãy đặt đủ lớn) thì khách chờ, không vào nhóm khác.
                 Chỉ chọn được nhóm đang nhận khách và đã có mã nhóm Zalo cùng link mời. Có hai tài khoản phụ thì khách của tài khoản kia chỉ vào được nhóm này khi nhóm đã bật dùng chung ở trang Zalo.</p>
-            <p class="hint"><strong th:text="${contact.eligible}">3</strong> khách đã duyệt và đủ điều kiện mời.
+            <p class="hint">Còn <strong th:text="${notInvitedTotal}">3</strong> khách chưa mời (trên <span th:text="${contact.eligible}">3</span> khách đã duyệt).
                 ADH ưu tiên khách được duyệt sớm nhất trong khu vực bạn chọn.</p>
             <details>
                 <summary>Xem số khách theo miền</summary>
@@ -297,8 +297,8 @@
     <details class="more" th:if="${tab == 'ds'}" data-sub="Số liệu chung">
         <summary>Số liệu tất cả chiến dịch</summary>
         <div class="cards c4">
-            <div class="card"><div class="big" th:text="${contact.eligible}">0</div><div class="label">Đã duyệt, đủ điều kiện mời</div></div>
-            <div class="card"><div class="big" th:text="${stats.invitations}">0</div><div class="label">Lời mời đã tạo</div></div>
+            <div class="card"><div class="big" th:text="${notInvitedTotal}">0</div><div class="label">Còn chưa mời (trên <span th:text="${contact.eligible}">0</span> đã duyệt)</div></div>
+            <div class="card"><div class="big" th:text="${stats.sent}">0</div><div class="label">Lời mời đã gửi (không tính số thử)</div></div>
             <div class="card"><div class="big" th:text="${stats.clicked}">0</div><div class="label">Lượt bấm link (không phải số người đã vào nhóm)</div></div>
             <a class="card" th:href="@{/groups}"><div class="big" th:text="${stats.openGroups}">0</div><div class="label">Nhóm đang nhận khách</div></a>
         </div>

@@ -149,9 +149,10 @@ public class PerformanceService {
     private Overview build(boolean mask) {
         PerformanceSettings s = settings();
         String prefix = s.hasPrefix() ? s.groupOrderPrefix() : "";
-        // Bản ẩn danh (cho AI và báo cáo xuất) chỉ tính chiến dịch THẬT: bỏ khách thuộc danh sách số thử.
-        String noTest = mask ? " AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)" : "";
-        String noTestInvitation = mask ? " AND i.customer_id NOT IN (SELECT x.id FROM customer x WHERE x.phone IN (SELECT t.phone FROM zalo_test_number t))" : "";
+        // Mọi bản (trang Hiệu quả, AI, báo cáo xuất) chỉ tính khách THẬT: bỏ khách thuộc danh sách số thử, cùng định nghĩa với Tổng quan
+        // và Báo cáo sức khỏe (RealCustomers). Trước 16/12 trang Hiệu quả tính cả khách thử nên số "đã mời" lệch các màn khác.
+        String noTest = " AND c.phone NOT IN (SELECT t.phone FROM zalo_test_number t)";
+        String noTestInvitation = " AND i.customer_id NOT IN (SELECT x.id FROM customer x WHERE x.phone IN (SELECT t.phone FROM zalo_test_number t))";
         Map<Long, long[]> buys = new HashMap<>();
         Map<Long, BigDecimal[]> money = new HashMap<>();
         jdbc.sql(PURCHASES + """

@@ -78,6 +78,8 @@ public class CampaignController {
         model.addAttribute("archivedCount", all.stream().filter(InviteService.Campaign::archived).count());
         model.addAttribute("stats", invites.stats());
         model.addAttribute("contact", contacts.stats());
+        // "Đã duyệt" gồm cả khách đã mời; số khách CÒN mời được là số chưa từng mời (báo cáo rà soát 15/12, T3).
+        model.addAttribute("notInvitedTotal", contacts.countEligibleNotInvited(""));
         model.addAttribute("paused", settings.paused());
         model.addAttribute("pausedReason", settings.pausedReason());
         model.addAttribute("maxBatch", invites.maxBatch());

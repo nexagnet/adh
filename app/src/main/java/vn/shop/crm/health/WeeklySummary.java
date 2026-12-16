@@ -48,7 +48,7 @@ public class WeeklySummary {
     }
 
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_]{1,24}");
-    private static final String NOT_TEST = "(c.phone IS NOT NULL AND c.phone NOT IN (SELECT phone FROM zalo_test_number))";
+    private static final String NOT_TEST = vn.shop.crm.common.RealCustomers.NOT_TEST_C;
 
     private final JdbcClient jdbc;
     private final HealthReportService health;
@@ -72,7 +72,11 @@ public class WeeklySummary {
     }
 
     /** Số đếm của một khoảng, để so tuần này với tuần trước. */
-    record Window(long invites, long friended, long joined, long msgs, long bad) {
+    record Window(long invites, long friended, long joined, long msgs, long bad, long person) {
+        /** Lỗi phía hệ thống: mọi tin không OK trừ lỗi do khách ({@code PERSON_ERROR}: khách chặn người lạ, không tìm thấy tài khoản...). */
+        long system() {
+            return bad - person;
+        }
     }
 
     public Summary summary() {
@@ -118,15 +122,15 @@ public class WeeklySummary {
             }
         }
         if (week.msgs() >= 10) {
-            double rate = (double) week.bad() / week.msgs();
+            double rate = (double) week.system() / week.msgs();
             if (rate >= 0.3) {
-                unusual.add(new Note(Level.BAD, "Tuần này " + percent(rate) + " số tin gửi bị lỗi (" + week.bad() + "/" + week.msgs() + "). Cao bất thường, nên xem ở Báo cáo sức khỏe."));
+                unusual.add(new Note(Level.BAD, "Tuần này " + percent(rate) + " số tin gửi bị lỗi phía hệ thống (" + week.system() + "/" + week.msgs() + "). Cao bất thường, nên xem ở Báo cáo sức khỏe."));
             } else if (rate >= 0.1) {
-                unusual.add(new Note(Level.WARN, "Tuần này " + percent(rate) + " số tin gửi bị lỗi (" + week.bad() + "/" + week.msgs() + ")."));
+                unusual.add(new Note(Level.WARN, "Tuần này " + percent(rate) + " số tin gửi bị lỗi phía hệ thống (" + week.system() + "/" + week.msgs() + ")."));
             }
         }
-        if (week.bad() >= 5 && week.bad() >= 2 * prev.bad()) {
-            unusual.add(new Note(Level.WARN, "Số tin lỗi tăng mạnh: " + week.bad() + " tin tuần này, tuần trước chỉ " + prev.bad() + "."));
+        if (week.system() >= 5 && week.system() >= 2 * prev.system()) {
+            unusual.add(new Note(Level.WARN, "Số tin lỗi phía hệ thống tăng mạnh: " + week.system() + " tin tuần này, tuần trước chỉ " + prev.system() + "."));
         }
         errorJumps().forEach(unusual::add);
         if (week.invites() == 0 && prev.invites() > 0) {
@@ -136,7 +140,7 @@ public class WeeklySummary {
         }
         long yesterdayBad = yesterdayBad();
         if (yesterdayBad >= 5) {
-            unusual.add(new Note(Level.WARN, "Hôm qua có " + yesterdayBad + " tin gửi lỗi."));
+            unusual.add(new Note(Level.WARN, "Hôm qua có " + yesterdayBad + " tin gửi lỗi phía hệ thống."));
         }
         if (unusual.isEmpty()) {
             unusual.add(new Note(Level.OK, "Tuần này không có gì lạ: không cảnh báo, không khách kẹt, lỗi gửi ở mức thấp."));
@@ -146,7 +150,8 @@ public class WeeklySummary {
         numbers.add(new Note(Level.INFO, "Đã gửi Tin 1 cho " + week.invites() + " khách" + versus(week.invites(), prev.invites()) + "."));
         numbers.add(new Note(Level.INFO, week.friended() + " khách đồng ý kết bạn" + versus(week.friended(), prev.friended()) + "."));
         numbers.add(new Note(Level.INFO, week.joined() + " khách đã vào nhóm" + versus(week.joined(), prev.joined()) + "."));
-        numbers.add(new Note(Level.INFO, "Tổng cộng " + week.msgs() + " tin được gửi đi, trong đó " + week.bad() + " tin lỗi" + versus(week.bad(), prev.bad()) + "."));
+        numbers.add(new Note(Level.INFO, "Tổng cộng " + week.msgs() + " tin được gửi đi, trong đó " + week.system() + " tin lỗi phía hệ thống" + versus(week.system(), prev.system())
+                + " và " + week.person() + " tin không tới được khách (khách chặn người lạ, không tìm thấy tài khoản...)."));
         readings().ifPresent(numbers::add);
         return new Summary(unusual, numbers, campaigns());
     }
@@ -160,16 +165,17 @@ public class WeeklySummary {
                 .param("from", offsetDays).param("to", offsetDays + 7)
                 .query((rs, n) -> new long[]{rs.getLong("sent"), rs.getLong("friended"), rs.getLong("joined")}).single();
         var msg = jdbc.sql("""
-                        SELECT count(*) AS total, count(*) FILTER (WHERE outcome <> 'OK') AS bad FROM zalo_msg_log
+                        SELECT count(*) AS total, count(*) FILTER (WHERE outcome <> 'OK') AS bad,
+                               count(*) FILTER (WHERE outcome = 'PERSON_ERROR') AS person FROM zalo_msg_log
                         WHERE scope = 'REAL' AND at >= now() - make_interval(days => :to) AND at < now() - make_interval(days => :from)""")
                 .param("from", offsetDays).param("to", offsetDays + 7)
-                .query((rs, n) -> new long[]{rs.getLong("total"), rs.getLong("bad")}).single();
-        return new Window(row[0], row[1], row[2], msg[0], msg[1]);
+                .query((rs, n) -> new long[]{rs.getLong("total"), rs.getLong("bad"), rs.getLong("person")}).single();
+        return new Window(row[0], row[1], row[2], msg[0], msg[1], msg[2]);
     }
 
     private long yesterdayBad() {
         return jdbc.sql("""
-                        SELECT count(*) FROM zalo_msg_log WHERE scope = 'REAL' AND outcome <> 'OK'
+                        SELECT count(*) FROM zalo_msg_log WHERE scope = 'REAL' AND outcome NOT IN ('OK', 'PERSON_ERROR')
                           AND (at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 1""")
                 .query(Long.class).single();
     }
