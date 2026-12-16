@@ -87,7 +87,7 @@
                                       th:text="'Chưa xác định: đơn kẹt quá ' + ${staleDays} + ' ngày, hãng không cập nhật thêm'">Chưa xác định</span></td>
                             <td>
                                 <span class="badge ok" th:if="${p.successful}">Có</span>
-                                <span class="badge" th:unless="${p.successful}">Không</span>
+                                <span class="badge" th:unless="${p.successful}" th:text="${p.exchange} ? 'Không (đơn đổi/gửi bù)' : 'Không'">Không</span>
                             </td>
                         </tr>
                     </th:block>

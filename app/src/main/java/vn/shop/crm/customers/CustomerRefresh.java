@@ -33,6 +33,13 @@ public class CustomerRefresh implements ApplicationRunner {
         refresh();
     }
 
+    /** Chủ cửa hàng đổi cách nhận biết đơn đổi: đơn đổi không tính là lần mua (16/12/2026), nên tính lại mọi khách ngay. */
+    @org.springframework.context.event.EventListener
+    public void onExchangeMarkersChanged(vn.shop.crm.contact.ExchangeMarkers.Changed event) {
+        int n = customers.recalculateAll();
+        log.info("Đã tính lại {} số điện thoại sau khi đổi cách nhận biết đơn đổi", n);
+    }
+
     public void refresh() {
         int n = customers.refreshStale();
         if (n > 0) {

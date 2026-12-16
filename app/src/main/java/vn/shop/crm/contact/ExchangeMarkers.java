@@ -36,10 +36,16 @@ public class ExchangeMarkers {
         }
     }
 
-    private final AppSettings settings;
+    /** Phát ra sau khi lưu cách nhận biết đơn đổi: đơn đổi không tính là lần mua nên phải tính lại khách (CustomerRefresh nghe). */
+    public record Changed() {
+    }
 
-    public ExchangeMarkers(AppSettings settings) {
+    private final AppSettings settings;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public ExchangeMarkers(AppSettings settings, org.springframework.context.ApplicationEventPublisher events) {
         this.settings = settings;
+        this.events = events;
     }
 
     public Markers get() {
@@ -56,6 +62,7 @@ public class ExchangeMarkers {
     public void save(String orderRef, String goods, String status, String by) {
         Markers m = new Markers(words(orderRef), words(goods), words(status));
         settings.set(KEY, JSON.writeValueAsString(m), by);
+        events.publishEvent(new Changed());
     }
 
     static List<String> words(String raw) {
