@@ -99,6 +99,9 @@ class ApprovedRepliesTest extends AbstractPostgresTest {
 
     @BeforeEach
     void setUp() {
+        // Từ 16/12/2026 bảng thông tin mặc định không còn con số "10%". Test ghi con số vào bảng như chủ shop tự điền,
+        // để vẫn kiểm luật "AI chỉ được nói con số có trong bảng".
+        settings.set("reply.info.offer", "Khách mua trực tiếp qua nhóm Zalo được giảm 10% so với giá bán trên TikTok và được miễn phí ship.", "test");
         StringBuilder csv = new StringBuilder(HEADER);
         for (int i = 1; i <= 3; i++) {
             csv.append("T").append(i).append(",DH").append(i).append(",05/01/2026 09:00:00,Khach ").append(i)

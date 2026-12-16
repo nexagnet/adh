@@ -53,7 +53,7 @@ class ReplyPageTest extends AbstractPostgresTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Trợ lý AI trả lời khách")))
                 .andExpect(content().string(containsString("Bảng thông tin cửa hàng")))
-                .andExpect(content().string(containsString("giảm 10%")))
+                .andExpect(content().string(containsString("ưu đãi riêng")))
                 .andExpect(content().string(containsString("áo điều hòa")))
                 .andExpect(content().string(containsString("Thử một câu")));
     }
@@ -68,7 +68,7 @@ class ReplyPageTest extends AbstractPostgresTest {
         mvc.perform(post("/zalo/reply/info").with(user("admin").roles("OWNER")).with(csrf()).param("warranty", "Bảo hành 6 tháng"))
                 .andExpect(redirectedUrl("/zalo/reply?tab=thong-tin"));
         assertThat(info.value("warranty")).isEqualTo("Bảo hành 6 tháng");
-        assertThat(info.value("offer")).contains("10%"); // ô không gửi lên thì giữ nguyên
+        assertThat(info.value("offer")).contains("ưu đãi riêng"); // ô không gửi lên thì giữ nguyên
     }
 
     @Test

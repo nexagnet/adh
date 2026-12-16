@@ -129,7 +129,7 @@
 
     <section class="panel stack" id="bang-thong-tin" data-sub="Bảng thông tin" th:if="${tab == 'thong-tin'}">
         <h2>Bảng thông tin cửa hàng</h2>
-        <p class="hint">Đây là <strong>nguồn duy nhất</strong> AI được dùng để trả lời. Con số nào AI nói ra phải có trong bảng này (ví dụ "10%"), nếu không câu bị chặn.
+        <p class="hint">Đây là <strong>nguồn duy nhất</strong> AI được dùng để trả lời. Con số nào AI nói ra phải có trong bảng này (ví dụ mức giảm giá), nếu không câu bị chặn.
             Để trống ô bảo hành thì AI không nói gì cụ thể về bảo hành. Đừng ghi chính sách đổi trả của nền tảng khác.</p>
         <form class="stack" th:action="@{/zalo/reply/info(account=${account})}" method="post">
             <label class="field" th:each="r : ${infoRows}">

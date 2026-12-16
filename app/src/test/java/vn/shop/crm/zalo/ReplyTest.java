@@ -84,6 +84,9 @@ class ReplyTest extends AbstractPostgresTest {
 
     @BeforeEach
     void setUp() {
+        // Từ 16/12/2026 bảng thông tin mặc định không còn con số "10%". Test ghi con số vào bảng như chủ shop tự điền,
+        // để vẫn kiểm luật "AI chỉ được nói con số có trong bảng".
+        settings.set("reply.info.offer", "Khách mua trực tiếp qua nhóm Zalo được giảm 10% so với giá bán trên TikTok và được miễn phí ship.", "test");
         StringBuilder csv = new StringBuilder(HEADER);
         for (int i = 1; i <= 3; i++) {
             csv.append("T").append(i).append(",DH").append(i).append(",05/01/2026 09:00:00,Khach ").append(i)
@@ -804,7 +807,7 @@ class ReplyTest extends AbstractPostgresTest {
         String compose = systems.stream().filter(s -> s.startsWith("Bạn là TRỢ LÝ AI")).findFirst().orElseThrow();
         assertThat(compose).contains("THẬT NGẮN").contains("chỉ MỘT câu và dưới 120 ký tự").contains("không nhắc lại câu hỏi hay điều khách vừa nói")
                 .contains("\"Mình kết bạn rồi nha\" → \"Dạ em thêm bác vào nhóm ngay ạ.\"").contains("gọi khách là \"bác\"")
-                .contains("\"Ưu đãi như nào\" → \"Dạ bác mua trực tiếp qua nhóm sẽ rẻ hơn mua qua TikTok 10% và được miễn ship ạ.\"").contains("bạn nhân viên bán hàng thân thiện")
+                .contains("\"Ưu đãi như nào\" → \"Dạ bác mua trực tiếp qua nhóm được ưu đãi riêng và miễn ship ạ.\"").contains("bạn nhân viên bán hàng thân thiện")
                 .contains("Chỉ trả lời đúng chủ đề").contains("\"Ưu đãi như nào\" → \"Dạ");
         assertThat(compose).contains("Không giả làm người hay chủ shop").contains("không tự đặt tên")
                 .contains("trả lời thật là trợ lý AI của cửa hàng").contains("không né, không chối, không khẳng định mình là người");
@@ -981,7 +984,9 @@ class ReplyTest extends AbstractPostgresTest {
     @Test
     void banThongTinLaNguonDuyNhatVaMacDinhDungLoaiHang() {
         String block = info.block();
-        assertThat(block).contains("áo điều hòa").contains("10%").contains("miễn phí ship").contains("TikTok");
+        assertThat(block).contains("áo điều hòa").contains("miễn phí ship").contains("TikTok");
+        // Mặc định không viết cứng con số ưu đãi (việc 12, 16/12/2026): chủ shop tự ghi khi có mức thật.
+        assertThat(info.fields()).allSatisfy(f -> assertThat(f.defaultValue()).doesNotContain("%"));
         assertThat(block).doesNotContain("đổi trả");
         String system = systems.isEmpty() ? "" : systems.get(0);
         assertThat(system).doesNotContain("đổi trả của TikTok là");
