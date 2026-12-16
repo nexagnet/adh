@@ -138,10 +138,12 @@ public class CustomerService {
 
     private final JdbcClient jdbc;
     private final java.time.Clock clock;
+    private final vn.shop.crm.contact.ExchangeMarkers exchangeMarkers;
 
-    public CustomerService(JdbcClient jdbc, java.time.Clock clock) {
+    public CustomerService(JdbcClient jdbc, java.time.Clock clock, vn.shop.crm.contact.ExchangeMarkers exchangeMarkers) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.exchangeMarkers = exchangeMarkers;
     }
 
     /**
@@ -188,7 +190,8 @@ public class CustomerService {
                 distinct.add(phone);
             }
         }
-        distinct.forEach(this::recalculateOne);
+        var markers = exchangeMarkers.get();
+        distinct.forEach(phone -> recalculateOne(phone, markers));
     }
 
     @Transactional
@@ -200,7 +203,7 @@ public class CustomerService {
         return phones.size();
     }
 
-    private void recalculateOne(String phone) {
+    private void recalculateOne(String phone, vn.shop.crm.contact.ExchangeMarkers.Markers markers) {
         List<ShipmentWithContact> rows = jdbc.sql("""
                         SELECT id, carrier, tracking_no, order_ref, raw_status, canonical_status,
                                created_on, delivered_on, goods, receiver_name, receiver_address
@@ -219,7 +222,7 @@ public class CustomerService {
                     .param("calcVersion", CALC_VERSION).param("phone", phone).update();
             return;
         }
-        List<CustomerClassifier.ShipmentFact> facts = rows.stream().map(r -> toFact(r.shipment())).toList();
+        List<CustomerClassifier.ShipmentFact> facts = rows.stream().map(r -> toFact(r.shipment(), markers)).toList();
         CustomerClassifier.Classification result = CustomerClassifier.classify(facts, now());
 
         Comparator<ShipmentWithContact> newestLast = Comparator
@@ -273,7 +276,7 @@ public class CustomerService {
      * Phiên bản cách tính khách (cột "Mua gần nhất", đơn kẹt...). Tăng số này khi đổi cách tính để khi khởi động
      * hệ thống tính lại các khách còn ở phiên bản cũ.
      */
-    public static final int CALC_VERSION = 5; // 5: đơn kẹt/lạ cũ không còn gắn cờ khi đã có đơn mới hơn; 4: bỏ cờ cần kiểm tra khi chỉ thiếu mã đơn; 3: V24 gán nghĩa J&T + nâng đơn theo file đối soát
+    public static final int CALC_VERSION = 6; // 6: đơn đổi, gửi bù, trả hàng không tính là lần mua (ExchangeRule, 16/12/2026); 5: đơn kẹt/lạ cũ không còn gắn cờ khi đã có đơn mới hơn; 4: bỏ cờ cần kiểm tra khi chỉ thiếu mã đơn; 3: V24 gán nghĩa J&T + nâng đơn theo file đối soát
 
     /**
      * Tính lại khách cần tính lại vì: (1) còn ở phiên bản cách tính cũ, (2) có đơn "đang chạy" vừa quá ngưỡng kẹt
@@ -312,9 +315,9 @@ public class CustomerService {
         return null;
     }
 
-    private static CustomerClassifier.ShipmentFact toFact(ShipmentRow s) {
+    private static CustomerClassifier.ShipmentFact toFact(ShipmentRow s, vn.shop.crm.contact.ExchangeMarkers.Markers markers) {
         return new CustomerClassifier.ShipmentFact(s.id(), s.carrier(), s.trackingNo(), s.orderRef(),
-                s.status(), s.createdOn());
+                s.status(), s.createdOn(), ExchangeRule.isExchange(s.goods(), s.orderRef(), s.rawStatus(), markers));
     }
 
     // ---------- truy vấn ----------
@@ -556,7 +559,8 @@ public class CustomerService {
                 .stream().map(ShipmentWithContact::shipment).toList();
         Map<Long, ShipmentRow> byId = new LinkedHashMap<>();
         shipments.forEach(s -> byId.put(s.id(), s));
-        var classification = CustomerClassifier.classify(shipments.stream().map(CustomerService::toFact).toList(), now());
+        var markers = exchangeMarkers.get();
+        var classification = CustomerClassifier.classify(shipments.stream().map(s -> toFact(s, markers)).toList(), now());
         return new Detail(customer, classification, byId);
     }
 

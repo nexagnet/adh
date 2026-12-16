@@ -28,6 +28,8 @@ import java.util.Set;
  *       không hủy. Khách chỉ bị gắn cờ cần kiểm tra khi đơn MỚI NHẤT (hoặc duy nhất) của họ còn kẹt hoặc có trạng thái
  *       chưa xác định; đơn kẹt/lạ cũ hơn một đơn khác không chặn khách nữa (30/11/2026).</li>
  *   <li>"Mua gần nhất" = ngày tạo của vận đơn giao thành công gần nhất; khách chưa có đơn thành công thì để trống.</li>
+ *   <li>Từ 16/12/2026 (chủ dự án duyệt, rà soát N4): lần mua mà MỌI vận đơn đều là đơn đổi, gửi bù hay trả hàng
+ *       ({@link ShipmentFact#exchange()}, xem {@link ExchangeRule}) KHÔNG phải lần mua mới: không đếm, không tính vào "Mua gần nhất".</li>
  * </ul>
  */
 public final class CustomerClassifier {
@@ -53,11 +55,22 @@ public final class CustomerClassifier {
         }
     }
 
+    /** @param exchange vận đơn này là đơn đổi, gửi bù hay trả hàng (không phải mua mới) */
     public record ShipmentFact(long id, Carrier carrier, String trackingNo, String orderRef,
-                               CanonicalStatus status, LocalDateTime createdOn) {
+                               CanonicalStatus status, LocalDateTime createdOn, boolean exchange) {
+        public ShipmentFact(long id, Carrier carrier, String trackingNo, String orderRef, CanonicalStatus status, LocalDateTime createdOn) {
+            this(id, carrier, trackingNo, orderRef, status, createdOn, false);
+        }
     }
 
-    public record PurchaseGroup(String key, boolean hasOrderRef, boolean successful, List<ShipmentFact> shipments) {
+    /**
+     * @param successful lần mua được đếm: có vận đơn giao thành công và không phải đơn đổi
+     * @param exchange   mọi vận đơn của lần mua này đều là đơn đổi, gửi bù hay trả hàng
+     */
+    public record PurchaseGroup(String key, boolean hasOrderRef, boolean successful, List<ShipmentFact> shipments, boolean exchange) {
+        public PurchaseGroup(String key, boolean hasOrderRef, boolean successful, List<ShipmentFact> shipments) {
+            this(key, hasOrderRef, successful, shipments, false);
+        }
     }
 
     /**
@@ -87,8 +100,9 @@ public final class CustomerClassifier {
 
         List<PurchaseGroup> purchases = new ArrayList<>();
         byKey.forEach((key, list) -> {
-            boolean successful = list.stream().anyMatch(s -> s.status() == CanonicalStatus.DELIVERED);
-            purchases.add(new PurchaseGroup(key, hasOrderRef(list.getFirst()), successful, List.copyOf(list)));
+            boolean exchange = list.stream().allMatch(ShipmentFact::exchange);
+            boolean successful = !exchange && list.stream().anyMatch(s -> s.status() == CanonicalStatus.DELIVERED);
+            purchases.add(new PurchaseGroup(key, hasOrderRef(list.getFirst()), successful, List.copyOf(list), exchange));
         });
 
         int successfulCount = (int) purchases.stream().filter(PurchaseGroup::successful).count();
@@ -109,7 +123,7 @@ public final class CustomerClassifier {
             reasons.add(ReviewReason.STALE_OPEN_ORDER);
         }
         LocalDateTime lastSuccessfulOn = shipments.stream()
-                .filter(s -> s.status() == CanonicalStatus.DELIVERED && s.createdOn() != null)
+                .filter(s -> s.status() == CanonicalStatus.DELIVERED && !s.exchange() && s.createdOn() != null)
                 .map(ShipmentFact::createdOn).max(Comparator.naturalOrder()).orElse(null);
         return new Classification(Segment.forCount(successfulCount), successfulCount,
                 List.copyOf(purchases), reasons, lastSuccessfulOn, Set.copyOf(stale));

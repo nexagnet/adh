@@ -29,6 +29,45 @@ class CustomerClassifierTest {
         return new ShipmentFact(id, carrier, tracking, orderRef, status, T.plusDays(id));
     }
 
+    /** Rà soát N4 (16/12/2026): mua một lần rồi được đổi hàng vẫn là khách mua 1 lần; "Mua gần nhất" là lần mua thật. */
+    @Test
+    void donDoiGuiBuKhongTinhLaLanMuaMoi() {
+        ShipmentFact buy = fact(1, Carrier.JT_EXPRESS, "JT1", null, CanonicalStatus.DELIVERED);
+        ShipmentFact swap = new ShipmentFact(2, Carrier.JT_EXPRESS, "JT2", null, CanonicalStatus.DELIVERED, T.plusDays(2), true);
+        Classification c = classify(List.of(buy, swap));
+        assertThat(c.segment()).isEqualTo(Segment.ONE_TIME);
+        assertThat(c.successfulPurchases()).isEqualTo(1);
+        assertThat(c.lastSuccessfulOn()).isEqualTo(T.plusDays(1));
+        assertThat(c.purchases()).filteredOn(CustomerClassifier.PurchaseGroup::exchange).singleElement()
+                .satisfies(p -> assertThat(p.successful()).isFalse());
+        // chỉ có đơn đổi thì chưa có lần mua nào
+        assertThat(classify(List.of(swap)).successfulPurchases()).isZero();
+        // cùng mã đơn với một vận đơn mua thật: vẫn là lần mua đó, đếm một lần
+        ShipmentFact sameOrder = new ShipmentFact(3, Carrier.JT_EXPRESS, "JT3", "DH9", CanonicalStatus.DELIVERED, T.plusDays(3), true);
+        ShipmentFact realSameOrder = fact(4, Carrier.JT_EXPRESS, "JT4", "DH9", CanonicalStatus.DELIVERED);
+        assertThat(classify(List.of(sameOrder, realSameOrder)).successfulPurchases()).isEqualTo(1);
+    }
+
+    @Test
+    void luatDonDoiCoSanKhongNhamChuDoi() {
+        assertThat(ExchangeRule.isExchange("đổi 1 c quạt 3 c", null, null, null)).isTrue();
+        assertThat(ExchangeRule.isExchange("Đổi pin", null, null, null)).isTrue();
+        assertThat(ExchangeRule.isExchange("gửi bù 1 dây vuông", null, null, null)).isTrue();
+        assertThat(ExchangeRule.isExchange("Trả hàng", null, null, null)).isTrue();
+        assertThat(ExchangeRule.isExchange("doi hang ao size L", null, null, null)).isTrue();
+        // dấu tổ hợp (gõ trên một số bàn phím) vẫn nhận
+        assertThat(ExchangeRule.isExchange(java.text.Normalizer.normalize("đổi áo", java.text.Normalizer.Form.NFD), null, null, null)).isTrue();
+        // "đôi" (một đôi găng) và chữ không dấu đứng riêng không phải đơn đổi
+        assertThat(ExchangeRule.isExchange("1 đôi găng tay chống nắng", null, null, null)).isFalse();
+        assertThat(ExchangeRule.isExchange("ao doi mau xanh", null, null, null)).isFalse();
+        assertThat(ExchangeRule.isExchange("Áo điều hòa + pin 20000", null, null, null)).isFalse();
+        assertThat(ExchangeRule.isExchange(null, null, null, null)).isFalse();
+        // từ khóa chủ cửa hàng khai ở trang Đơn đổi
+        var markers = new vn.shop.crm.contact.ExchangeMarkers.Markers(List.of("dh-doi"), List.of("bảo hành"), List.of());
+        assertThat(ExchangeRule.isExchange("quạt", "DH-DOI-12", null, markers)).isTrue();
+        assertThat(ExchangeRule.isExchange("Bảo hành quạt", "DH12", null, markers)).isTrue();
+        assertThat(ExchangeRule.isExchange("quạt", "DH12", null, markers)).isFalse();
+    }
     @Test
     void motDonGiaoThanhCongLaOneTime() {
         Classification c = classify(List.of(
