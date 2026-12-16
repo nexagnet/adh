@@ -34,11 +34,12 @@ public class ZaloFriendRequestSender {
     private static final int SCAN = 25;
     /** Zalo chỉ nhận câu ngắn kèm lời mời kết bạn. */
     static final int MAX_TEXT = 150;
-    static final String DEFAULT_TEXT = "Em là {cua_hang}, vừa nhắn mời anh/chị vào nhóm khách hàng. Anh/chị đồng ý kết bạn để em thêm vào nhóm ạ.";
-    static final String FALLBACK_TEXT = "Em vừa nhắn mời anh/chị vào nhóm khách hàng. Anh/chị đồng ý kết bạn để em thêm vào nhóm ạ.";
+    // 16/12/2026 (chủ dự án): câu cũ "Em là X, vừa nhắn mời..." khó hiểu; nói rõ đây là lời mời kết bạn đi sau tin mời vào nhóm và khách cần bấm gì.
+    static final String DEFAULT_TEXT = "Dạ em là {cua_hang}. Em vừa gửi tin mời anh/chị vào nhóm khách hàng của shop. Anh/chị bấm Đồng ý kết bạn để em thêm vào nhóm ạ.";
+    static final String FALLBACK_TEXT = "Dạ em vừa gửi tin mời anh/chị vào nhóm khách hàng của shop. Anh/chị bấm Đồng ý kết bạn để em thêm vào nhóm ạ.";
     /** Cho khách chưa nhận được Tin 1 (Zalo chặn tin người lạ, Z122): không nhắc tới tin đã gửi. Tin 1 gửi lại ngay khi họ đồng ý kết bạn. */
-    static final String BLOCKED_TEXT = "Em là {cua_hang}, bên em có nhóm khách hàng mua áo điều hòa được giảm giá. Anh/chị đồng ý kết bạn để em gửi thông tin ạ.";
-    static final String BLOCKED_FALLBACK_TEXT = "Bên em có nhóm khách hàng mua áo điều hòa được giảm giá. Anh/chị đồng ý kết bạn để em gửi thông tin ạ.";
+    static final String BLOCKED_TEXT = "Dạ em là {cua_hang}. Bên em có nhóm khách hàng mua áo điều hòa được giảm giá. Anh/chị bấm Đồng ý kết bạn để em gửi thông tin ạ.";
+    static final String BLOCKED_FALLBACK_TEXT = "Dạ bên em có nhóm khách hàng mua áo điều hòa được giảm giá. Anh/chị bấm Đồng ý kết bạn để em gửi thông tin ạ.";
 
     public enum Step { NOT_ACTIVE, BLOCKED, NOTHING, SENT, FAILED_ONE, RETRY, TRIPPED, LIST_FULL }
 

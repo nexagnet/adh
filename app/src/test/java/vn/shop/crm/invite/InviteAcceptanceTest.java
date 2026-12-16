@@ -145,10 +145,12 @@ class InviteAcceptanceTest extends AbstractPostgresTest {
         settings.pauseAll("kiểm tra", "test");
         assertThatThrownBy(() -> invites.createCampaign("Thử", null, 14, 5)).hasMessageContaining("tạm dừng");
         settings.resumeAll("test");
+        // Tên trong file đơn có xưng hô sẵn: tin bỏ xưng hô (GreetingName), không thành "Chào Chị Lan"
+        jdbc.sql("UPDATE customer SET name = 'Chị Lan'").update();
         // tin nhắn bằng tài khoản Zalo phụ không cần {link}
         long camp = invites.createCampaign("Thử", "Chào {ten}, {cua_hang} tư vấn cách dùng sản phẩm.", 14, 5);
         assertThat(invites.invitations(camp, invites.campaign(camp).orElseThrow().template()).getFirst().message())
-                .startsWith("Chào Khach 1");
+                .startsWith("Chào Lan,");
     }
 
     @Test
@@ -403,7 +405,8 @@ class InviteAcceptanceTest extends AbstractPostgresTest {
 
         var row = invites.invitations(camp, "Chào {ten}, {cua_hang} tư vấn. Muốn ngừng nhận tin thì bấm: {link}").getFirst();
 
-        assertThat(row.message()).contains("Khach 1").contains("/i/" + tokenOf(customerId("0900000001")));
+        // "Khach 1" có chữ số nên không được dùng làm tên chào (GreetingName): câu chào bỏ hẳn tên
+        assertThat(row.message()).startsWith("Chào, ").doesNotContain("Khach 1").contains("/i/" + tokenOf(customerId("0900000001")));
         assertThat(row.message()).doesNotContain("0900000001").doesNotContain("Duong");
     }
 }

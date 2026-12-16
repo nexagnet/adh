@@ -196,7 +196,8 @@ class ZaloAutoSendTest extends AbstractPostgresTest {
         assertThat(fake.messages).singleElement().satisfies(m -> {
             assertThat(m.kind()).isEqualTo(Kind.INVITE);
             assertThat(m.phone()).isEqualTo("8490000000" + a);
-            assertThat(m.text()).startsWith("Chào Khach " + a + ", ").endsWith(" tư vấn.");
+            // Tên mẫu "Khach N" có chữ số nên không dùng làm tên chào (GreetingName): câu chào bỏ hẳn tên
+            assertThat(m.text()).startsWith("Chào, ").doesNotContain("Khach").endsWith(" tư vấn.");
         });
         assertThat(col("status", a)).isEqualTo("SENT");
         assertThat(col("sent_channel", a)).isEqualTo("ZALO_AUTO");

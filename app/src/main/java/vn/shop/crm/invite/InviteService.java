@@ -598,8 +598,9 @@ public class InviteService {
 
     /** Như trên, có tỉnh của khách để điền {mien} (Miền Bắc/Trung/Nam). */
     public String render(String template, String customerName, String link, vn.shop.crm.geo.Province province) {
-        boolean noName = customerName == null || customerName.isBlank();
-        String who = noName ? "" : customerName.strip();
+        // Tên đã làm sạch: bỏ xưng hô có sẵn ("Chị Thương"), bỏ hẳn tên lạ (có chữ số, ký hiệu). Xem GreetingName.
+        String who = GreetingName.clean(customerName);
+        boolean noName = who.isEmpty();
         String region = province == null ? "khu vực của mình" : province.region().label();
         // Khách chưa có tên: bỏ hẳn chỗ {ten} cùng khoảng trắng đứng trước ("Dạ em chào bác {ten}," thành "Dạ em chào bác,"), không để chữ thô.
         // Chỉ chỗ điền TÊN mới nuốt khoảng trắng trước nó; {cua_hang}, {mien}, {link} giữ nguyên dấu cách ("Em là {cua_hang}" không được thành "Em làShop").
