@@ -26,6 +26,8 @@ export function jtDetect() {
   const captchaText = /kéo (thanh )?trượt|trượt để|xác minh bạn không phải|không phải (là )?robot/i.test(text);
   // J&T hỏi OTP bằng hộp thoại đè lên trang đăng nhập (ô mật khẩu vẫn còn phía sau), nên nhận theo chữ của hộp.
   const otpDialog = /nhập mã xác (thực|minh|nhận)|mã xác (thực|minh|nhận) đã được gửi|hiệu lực otp/i.test(text);
+  // J&T báo mã sai/hết hạn ngay trong hộp OTP: để extension biết mã đã bị từ chối (khác với "chưa phản hồi").
+  const otpError = otpDialog && /(mã|otp)(\s+xác\s+(thực|minh|nhận))?(\s+(bạn\s+)?(đã\s+)?nhập)?\s*(không\s+(đúng|chính xác|hợp lệ)|sai(?!\p{L})|đã\s+hết\s+(hạn|hiệu lực))|(otp|code)\s+(is\s+)?(incorrect|invalid|expired)/iu.test(text);
   let state = 'loading';
   // Lúc J&T đá về /login, ô ngày của trang cũ có thể còn trong DOM một nhịp: đừng coi là đã đăng nhập.
   if (hasOrders && !/^\/login/i.test(location.pathname)) state = 'orders';
@@ -37,6 +39,7 @@ export function jtDetect() {
     url: location.href,
     path: location.pathname,
     hasCaptcha: captchaEl || captchaText,
+    otpError,
     inputs: inputs.map(describe),
     buttons: [...document.querySelectorAll('button')].filter(visible).map((b) => b.innerText.trim()).filter(Boolean).slice(0, 12),
   };
