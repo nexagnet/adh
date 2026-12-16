@@ -145,7 +145,7 @@ class ZaloTwoBridgeSchedulerTest extends AbstractPostgresTest {
     private static final String FIRST_TAG = "100000000001";
     private static final String SECOND_TAG = "200000000002";
     private static final String SECOND_QUESTION = "Đơn trong nhóm có tính tiền vận chuyển không?";
-    private static final String FIRST_ANSWER = "Dạ vào nhóm mua trực tiếp sẽ được giảm 10% so với giá trên TikTok ạ.";
+    private static final String FIRST_ANSWER = "Dạ vào nhóm mua trực tiếp sẽ được ưu đãi riêng và miễn phí ship ạ.";
     private static final String SECOND_ANSWER = "Dạ mua trực tiếp trong nhóm được miễn phí vận chuyển ạ.";
 
     @Autowired BridgePair bridges;
