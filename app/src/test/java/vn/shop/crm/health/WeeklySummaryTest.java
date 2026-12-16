@@ -107,9 +107,26 @@ class WeeklySummaryTest extends AbstractPostgresTest {
         log("REAL", "INVITE", "SYSTEM_ERROR", "0900111222 goi me", "1 day");
 
         var text = all(weekly.summary());
-        assertThat(text).contains("bị lỗi").contains("Số tin lỗi tăng mạnh: 7 tin tuần này, tuần trước chỉ 1")
+        assertThat(text).contains("bị lỗi").contains("Số tin lỗi phía hệ thống tăng mạnh: 7 tin tuần này, tuần trước chỉ 1")
                 .contains("Lỗi \"Lời mời kết bạn\" (mã Z223) xuất hiện 6 lần tuần này, tuần trước 1 lần")
                 .doesNotContain("Z999").doesNotContain("0900");
+    }
+
+    @Test
+    void loiDoKhachKhongTinhLaLoiHeThong() {
+        // Báo cáo rà soát 15/12 (T4): khách chặn người lạ hay không tìm thấy tài khoản là lỗi do khách, không phải hệ thống hỏng.
+        for (int i = 0; i < 8; i++) {
+            log("REAL", "INVITE", "PERSON_ERROR", "STRANGER_BLOCKED", "1 day");
+        }
+        for (int i = 0; i < 4; i++) {
+            log("REAL", "INVITE", "OK", null, "1 day");
+        }
+        var s = weekly.summary();
+        String unusual = s.unusual().stream().map(WeeklySummary.Note::text).reduce("", String::concat);
+        assertThat(unusual).doesNotContain("bị lỗi phía hệ thống").doesNotContain("tăng mạnh: 8").doesNotContain("Hôm qua có 8");
+        assertThat(s.numbers().get(3).text())
+                .isEqualTo("Tổng cộng 12 tin được gửi đi, trong đó 0 tin lỗi phía hệ thống (tuần trước cũng không có) và 8 tin không tới được khách"
+                        + " (khách chặn người lạ, không tìm thấy tài khoản...).");
     }
 
     @Test

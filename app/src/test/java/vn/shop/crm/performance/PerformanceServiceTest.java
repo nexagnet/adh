@@ -231,14 +231,16 @@ class PerformanceServiceTest extends AbstractPostgresTest {
         }
         var before = advisorSnapshots.build().insights();
         assertThat(before.repurchase()).isNotNull();
-        // 3 khách vào nhóm trở thành số thử: bản ẩn danh phải bỏ họ, màn của chủ shop vẫn thấy đủ
+        // 3 khách vào nhóm trở thành số thử: bản ẩn danh phải bỏ họ. Từ 16/12/2026 (chủ dự án duyệt, báo cáo rà soát T1) màn của chủ shop
+        // cũng bỏ khách thử, để số "đã mời" ở Hiệu quả khớp Tổng quan và Báo cáo sức khỏe.
         jdbc.sql("""
                 INSERT INTO zalo_test_number (phone, created_by)
                 SELECT c.phone, 'test' FROM customer c JOIN invitation i ON i.customer_id = c.id
                 WHERE i.joined_at IS NOT NULL ORDER BY c.id LIMIT 3""").update();
 
         assertThat(advisorSnapshots.build().insights().repurchase()).as("còn 2 khách vào nhóm, dưới 5").isNull();
-        assertThat(only(performance.overview()).joinedCohort().customers()).isEqualTo(5);
+        assertThat(only(performance.overview()).joinedCohort().customers()).isEqualTo(2);
+        assertThat(only(performance.overview()).invited()).isEqualTo(7);
     }
 
     @Test

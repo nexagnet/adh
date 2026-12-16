@@ -401,8 +401,11 @@ public class InviteService {
         return new Stats(
                 count("SELECT count(*) FROM invitation_campaign"),
                 count("SELECT count(*) FROM invitation"),
-                count("SELECT count(*) FROM invitation WHERE sent_at IS NOT NULL"),
-                count("SELECT count(*) FROM invitation WHERE click_count > 0"),
+                // Đã gửi và đã bấm: chỉ khách thật, cùng định nghĩa với Báo cáo sức khỏe và Hiệu quả (RealCustomers).
+                count("SELECT count(*) FROM invitation i JOIN customer c ON c.id = i.customer_id WHERE i.sent_at IS NOT NULL AND "
+                        + vn.shop.crm.common.RealCustomers.NOT_TEST_C),
+                count("SELECT count(*) FROM invitation i JOIN customer c ON c.id = i.customer_id WHERE i.click_count > 0 AND "
+                        + vn.shop.crm.common.RealCustomers.NOT_TEST_C),
                 count("SELECT count(*) FROM zalo_group WHERE status = 'OPEN'"));
     }
 
