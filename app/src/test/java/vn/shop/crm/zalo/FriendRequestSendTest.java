@@ -471,7 +471,7 @@ class FriendRequestSendTest extends AbstractPostgresTest {
         assertThat(asks()).isEqualTo(1);
         var ask = fake.messages.stream().filter(m -> m.kind() == ZaloMessenger.Kind.ASK_FRIEND).findFirst().orElseThrow();
         assertThat(ask.uid()).isNotBlank();
-        assertThat(ask.text()).contains("bấm Kết bạn với Zalo này").doesNotContain("{");
+        assertThat(ask.text()).contains("kết bạn lại").doesNotContain("{");
         assertThat(askOutcome(invitation)).isEqualTo("SENT");
         assertThat(count("SELECT count(*) FROM zalo_msg_log WHERE kind = 'ASK_FRIEND'")).isEqualTo(1);
         // không tính vào số khách được nhắn Tin 1 và không ngắt cầu dao

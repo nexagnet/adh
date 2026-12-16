@@ -39,11 +39,7 @@ public class ZaloFriendAskSender {
     private static final Logger log = LoggerFactory.getLogger(ZaloFriendAskSender.class);
     private static final int SCAN = 25;
     public static final int MAX_TEXT = 300;
-    /**
-     * 16/12/2026 (chủ dự án thấy câu cũ khó hiểu): câu cũ "...bác đồng ý là em thêm bác vào nhóm" sai với lúc gửi, vì lời mời của mình đã thu hồi (hoặc chưa gửi được)
-     * nên khách không còn gì để "đồng ý". Câu mới nói rõ ai nhắn và khách phải tự bấm Kết bạn; đúng cho cả hai lúc gửi.
-     */
-    public static final String DEFAULT_TEXT = "Dạ em là {cua_hang}. Bác muốn vào nhóm khách hàng của shop thì bấm Kết bạn với Zalo này giúp em nhé, em thêm bác vào nhóm liền ạ. Bác chưa cần thì cứ bỏ qua ạ.";
+    public static final String DEFAULT_TEXT = "Dạ em chưa kết bạn được với bác {ten} ạ. Bác bấm kết bạn lại với em giúp em nhé, bác đồng ý là em thêm bác vào nhóm liền ạ.";
 
     public enum Step { NOT_ACTIVE, BLOCKED, NOTHING, SENT, FAILED_ONE, RETRY, TRIPPED }
 
