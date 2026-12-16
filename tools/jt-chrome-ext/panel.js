@@ -3,6 +3,7 @@ import { AdhClient } from './lib/adh-client.js';
 import * as jt from './lib/jt-page.js';
 import * as jtl from './lib/jt-login.js';
 import * as gm from './lib/gmail.js';
+import { awaitJtOutcome, waitForNewOtp } from './lib/otp-flow.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
   fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, pickNewOtp, autoCommitVerdict, nextRunAt,
@@ -585,33 +586,22 @@ async function gmailBegin(account, query) {
   }
 }
 
-/** Chờ thư OTP mới (tối đa 2 phút). Chỉ lấy dãy số OTP, không giữ hay ghi nội dung thư. */
-async function gmailWaitOtp(g, tried) {
-  const started = Date.now();
-  const deadline = started + 120000;
-  return whileVisible(g.tabId, async () => {
-    while (Date.now() < deadline) {
-      checkCancel();
-      await chrome.tabs.reload(g.tabId);
-      await waitTabComplete(g.tabId);
-      // Gmail báo tải xong trước khi vẽ danh sách thư: chờ danh sách hiện, đừng tải lại ngay.
-      for (let i = 0; i < 15; i++) {
-        checkCancel();
-        await sleep(1000);
-        if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') continue;
-        const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
-        if (!r?.rowsFound) continue;
-        const code = pickNewOtp(r.fresh, tried);
-        if (code) {
-          log(`Thấy mã OTP mới sau ${Math.round((Date.now() - started) / 1000)} giây.`);
-          return code;
-        }
-        break;
-      }
-      await sleep(3000);
-    }
-    return null;
-  });
+/**
+ * Chờ thư OTP mới (tối đa 2 phút). Chỉ lấy dãy số OTP, không giữ hay ghi nội dung thư.
+ * Giữa các lần tải lại Gmail luôn nhìn tab J&T: J&T đã qua bước OTP thì dừng ngay (không tải lại Gmail nữa).
+ */
+async function gmailWaitOtp(g, tried, jtTabId) {
+  return whileVisible(g.tabId, () => waitForNewOtp({
+    jtState: async () => (await run(jtTabId, jtl.jtDetect)).state,
+    reload: async () => { await chrome.tabs.reload(g.tabId); await waitTabComplete(g.tabId); },
+    readNewCode: async () => {
+      if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') return { ready: false };
+      const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
+      if (!r?.rowsFound) return { ready: false };
+      return { ready: true, code: pickNewOtp(r.fresh, tried) };
+    },
+    sleep, now: Date.now, cancel: checkCancel,
+  }));
 }
 
 /** J&T hiện captcha: báo người, đưa tab lên trước và CHỜ người tự trượt (tối đa 5 phút). Extension không giải captcha. */
@@ -689,18 +679,33 @@ async function ensureJtLogin(tabId) {
           if (gmailFailed) throw gmailFailed;
           gmail = await gmailBegin(cfg.gmailAccount, cfg.gmailQuery);
         }
-        log(`J&T yêu cầu OTP, đang đọc mã mới từ Gmail... (ô nhập trên trang: ${JSON.stringify(s.inputs)})`);
-        const code = await gmailWaitOtp(gmail, triedOtp);
-        if (!code) {
-          throw new NeedsHuman(triedOtp.size
-            ? 'J&T không nhận mã OTP đã điền và Gmail chưa có mã mới. Hãy xem tab J&T.'
-            : 'Không thấy thư OTP mới trong Gmail sau 2 phút. Kiểm tra ô "Tìm thư OTP" và Gmail đã đăng nhập.');
+        log(triedOtp.size
+          ? 'J&T vẫn ở bước OTP sau khi đã điền mã; xem Gmail có mã mới hơn không (J&T đã qua bước này thì dừng ngay).'
+          : `J&T yêu cầu OTP, đang chờ thư mã mới trong Gmail... (ô nhập trên trang: ${JSON.stringify(s.inputs)})`);
+        const w = await gmailWaitOtp(gmail, triedOtp, tabId);
+        if (w.moved) {
+          log(`J&T đã qua bước OTP (trạng thái: ${w.moved}) sau ${Math.round(w.waitedMs / 1000)} giây, không cần đọc Gmail nữa.`);
+          continue;
         }
-        triedOtp.add(code);
-        const r = await run(tabId, jtl.jtFillOtp, [code]);
+        if (!w.code) {
+          // Hết giờ chờ: nhìn lại J&T lần cuối trước khi báo lỗi, vì J&T có thể đã đăng nhập xong trong lúc chờ.
+          const last = await run(tabId, jtl.jtDetect);
+          if (last.state !== 'otp') { log(`Hết giờ chờ thư nhưng J&T đã qua bước OTP (trạng thái: ${last.state}), chạy tiếp.`); continue; }
+          throw new NeedsHuman(triedOtp.size
+            ? `J&T vẫn hiện hộp OTP sau khi điền mã, và Gmail không có mã mới (đã tải lại Gmail ${w.reloads} lần trong ${Math.round(w.waitedMs / 1000)} giây). Hãy xem tab J&T.`
+            : `Không thấy thư OTP mới trong Gmail sau ${Math.round(w.waitedMs / 1000)} giây (tải lại ${w.reloads} lần). Kiểm tra ô "Tìm thư OTP" và Gmail đã đăng nhập.`);
+        }
+        log(`Thấy mã OTP mới trong Gmail sau ${Math.round(w.waitedMs / 1000)} giây (tải lại Gmail ${w.reloads} lần). Điền vào J&T.`);
+        triedOtp.add(w.code);
+        const r = await run(tabId, jtl.jtFillOtp, [w.code]);
         if (!r.ok) throw new NeedsHuman(r.reason);
         otpTried++; loading = 0;
-        await sleep(4000);
+        // Chờ J&T xử lý mã (có khi mất vài chục giây) trước khi tính là "bị từ chối".
+        const o = await awaitJtOutcome({ detect: () => run(tabId, jtl.jtDetect), sleep, now: Date.now });
+        const secs = Math.round(o.waitedMs / 1000);
+        if (o.outcome === 'accepted') log(`J&T đã nhận mã OTP sau ${secs} giây (trạng thái: ${o.state}).`);
+        else if (o.outcome === 'rejected') log(`J&T báo mã OTP sai hoặc hết hạn (sau ${secs} giây), sẽ tìm mã mới.`);
+        else log(`J&T chưa phản hồi sau ${secs} giây kể từ lúc điền mã OTP; vẫn chờ, đồng thời xem Gmail có mã mới không.`);
         continue;
       }
       // Đăng nhập xong J&T đưa về /dashboard (không có ô ngày): đã đăng nhập nhưng chưa ở trang đơn hàng thì tự chuyển sang đó.
