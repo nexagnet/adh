@@ -61,14 +61,7 @@ class ProductGroupTikTokTest extends AbstractPostgresTest {
     private TikTokImportService.Report importTikTok(String csv) {
         long id = tiktok.createBatch("don-tiktok.csv", csv.getBytes(StandardCharsets.UTF_8));
         var view = tiktok.open(id, null);
-        // Không chọn cột người mua: lần nhập chỉ lưu thông tin sản phẩm, không đọc cột người mua và không tạo khách (xem TikTokCustomersTest cho trường hợp chọn).
-        Map<TikTokImportService.Field, String> productOnly = new EnumMap<>(TikTokImportService.Field.class);
-        view.suggested().forEach((f, h) -> {
-            if (!f.buyer()) {
-                productOnly.put(f, h);
-            }
-        });
-        return tiktok.commit(id, new TikTokImportService.Mapping(view.headerRow(), productOnly));
+        return tiktok.commit(id, new TikTokImportService.Mapping(view.headerRow(), view.suggested()));
     }
 
     /** A viết tắt "adh" (từ khóa không nhận ra), B "Pin", C "adh" kèm pin. */

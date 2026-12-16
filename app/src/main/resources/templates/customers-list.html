@@ -13,8 +13,7 @@
                 <span th:if="${review}" th:text="${segment == null} ? 'Khách cần kiểm tra' : '— cần kiểm tra'">Khách cần kiểm tra</span>
             </h1>
             <p class="hint" th:if="${segment != null and segment.name() == 'REPEAT'}">Xem lịch sử mua và tư vấn riêng cho khách.</p>
-            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Mọi khách ở một nơi: khách từ J&amp;T, Viettel Post và TikTok, gộp theo số điện thoại.
-                Khách TikTok chưa có số điện thoại được ghi bằng ID tài khoản TikTok và không bao giờ được mời hay nhắn Zalo.</p>
+            <p class="hint" th:unless="${segment != null and segment.name() == 'REPEAT'}">Mọi khách ở một nơi: khách từ đơn J&amp;T và Viettel Post, gộp theo số điện thoại.</p>
         </div>
         <div class="actions">
             <a class="btn" th:href="@{/campaigns}">Tạo chiến dịch mời</a>

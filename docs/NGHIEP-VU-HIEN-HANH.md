@@ -16,7 +16,7 @@
 
 Cửa hàng của bố mẹ bán chủ yếu **áo điều hòa và phụ kiện** (trong đó có pin) theo **hai kênh bán tách biệt** (sửa 16/12/2026 theo rà soát 15/12):
 
-- **Trên sàn TikTok Shop:** TikTok tự gửi hàng. File đơn TikTok **không có số điện thoại** người mua, nên khách TikTok **không** mời được và không vào danh sách mời. File TikTok chỉ dùng làm danh mục sản phẩm chuẩn.
+- **Trên sàn TikTok Shop:** TikTok tự gửi hàng. File đơn TikTok **không có số điện thoại** người mua, nên khách TikTok **không** mời được và không vào danh sách mời. File TikTok chỉ dùng làm danh mục sản phẩm chuẩn (từ 16/12/2026 không đọc cột người mua, không tạo khách).
 - **Ngoài sàn:** shop tự gửi hàng bằng Viettel Post (đầu năm, tới 23/06) rồi chuyển hẳn sang J&T. **Khách được mời chỉ đến từ các đơn ngoài sàn này.** Mã vận đơn TikTok và mã vận đơn J&T không bao giờ trùng nhau.
 
 Adh lấy file đơn của hai hãng này, gộp theo số điện thoại, và tìm những **khách đã nhận hàng thành công đúng một lần**. Với nhóm khách đó, hệ thống dùng **một tài khoản Zalo phụ** (không phải tài khoản của bố mẹ) để:
@@ -470,10 +470,8 @@ Gửi Tin 1 và Tin 2; hàm tìm người theo số và gửi tin của bộ n�
 - **Bộ nối (cầu nối) Zalo:** dịch vụ nhỏ chạy cạnh Adh, nói chuyện với Zalo qua thư viện không chính thức.
 - **Trợ lý AI:** tên gọi trên giao diện cho phần AI; luôn tự nhận là trợ lý, không giả làm người.
 
-## Khách từ đơn TikTok và cột "Khách từ", "Đã nhắn" (11/12/2026, V83)
+## Khách chỉ từ đơn J&T, Viettel Post; cột "Khách từ", "Đã nhắn" (11/12/2026, V83; sửa 16/12/2026, V87)
 
-> **Đính chính 16/12/2026 (rà soát 15/12):** đơn TikTok và đơn J&T/Viettel Post là **hai kênh bán khác nhau**. Mã vận đơn TikTok không bao giờ trùng mã J&T (kiểm 11/12/2026), và file TikTok hiện không có cột người mua, nên phần "tạo hoặc ghép khách từ file TikTok" dưới đây thực tế tạo ra 0 khách. Hướng đã duyệt: bỏ phần nối và tạo khách từ file TikTok, giữ file TikTok làm danh mục sản phẩm chuẩn, số điện thoại của khách trở lại bắt buộc (việc 10, làm sau).
-
-- Trang **Khách hàng** (`/customers`) là MỘT màn thể hiện tất cả: khách từ J&T, Viettel Post và TikTok, kèm phần danh sách mời (số khách theo tình trạng duyệt, nút duyệt hàng loạt) mà trước đây ở `/contacts` (nay tự chuyển hướng). Hai cột mới: **Khách từ** (J&T, Viettel Post, TikTok, suy ra từ vận đơn và từ file đơn TikTok; lọc được, kể cả "Chưa có số điện thoại") và **Đã nhắn** (đã có Tin 1 gửi đi hay chưa, kèm giờ).
-- **Nhập đơn TikTok tạo hoặc ghép khách** khi người dùng chọn cột người mua (ID tài khoản, số điện thoại, tên, tỉnh/quận/địa chỉ), chỉ từ dòng đã có mã vận đơn. Ghép theo thứ tự: khách của đơn J&T/Viettel Post cùng mã vận đơn, rồi số điện thoại thật, rồi ID TikTok. TikTok che số (có dấu *): số bị che bỏ qua, khách lưu bằng ID TikTok (`customer.tiktok_id`, `phone` trống). Không ghi đè tên, địa chỉ hay số có sẵn; không bao giờ xóa khách có số.
-- **Khách chỉ có ID TikTok không bao giờ được mời, nhắn Zalo hay xếp nhóm**: cơ sở dữ liệu khóa (`customer_chua_co_so_khong_duoc_moi`: không số thì bắt buộc "chưa có đơn giao thành công", 0 lần mua, không cờ kiểm tra), nên mọi danh sách mời đã loại sẵn. Khi sau này có số thật (hoặc đơn khớp với khách J&T), bản ghi được nâng lên hoặc gộp, không tạo trùng.
+- **Từ 16/12/2026 (rà soát 15/12, việc 10, chủ dự án duyệt):** đơn TikTok và đơn J&T/Viettel Post là **hai kênh bán khác nhau** (mã vận đơn TikTok không bao giờ trùng mã J&T, kiểm 11/12/2026). File đơn TikTok **chỉ là danh mục sản phẩm**: chỉ đọc mã vận đơn, tên sản phẩm, SKU, phân loại hàng; **không đọc** cột người mua nào và **không tạo hay ghép khách**. Khách lại **bắt buộc có số điện thoại** (V87 đặt `customer.phone NOT NULL`; nếu máy chủ còn bản ghi chỉ có ID TikTok thì V87 giữ nguyên, không đặt ràng buộc và không tự xóa ai, chủ cửa hàng xóa tay ở trang khách). Cột `tiktok_id`, `tiktok_seen_at` giữ cho dữ liệu cũ, không còn được ghi.
+- Trang **Khách hàng** (`/customers`) là MỘT màn thể hiện tất cả khách, kèm phần danh sách mời (số khách theo tình trạng duyệt, nút duyệt hàng loạt) mà trước đây ở `/contacts` (nay tự chuyển hướng). Hai cột: **Khách từ** (J&T, Viettel Post, suy ra từ vận đơn; lọc được) và **Đã nhắn** (đã có Tin 1 gửi đi hay chưa, kèm giờ).
+- Lịch sử: từ 11/12 đến 16/12/2026 nhập đơn TikTok có thể tạo khách chỉ có ID TikTok; các bản ghi đó luôn bị cơ sở dữ liệu khóa không mời, không nhắn Zalo, không xếp nhóm (`customer_chua_co_so_khong_duoc_moi`).
