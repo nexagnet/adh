@@ -131,7 +131,7 @@ class NavMenuTest extends AbstractPostgresTest {
     void moiTrangQuanTriCoDaiCheDoThuHoacChayThat() throws Exception {
         // Test chạy với app.zalo.safety.live=true nên dải đỏ "CHẠY THẬT" phải hiện ở mọi trang điều khiển, kể cả các trang trước đây thiếu dải.
         var owner = user("admin").roles("OWNER");
-        for (String path : new String[]{"/handoffs", "/performance", "/zalo/reply", "/groups", "/map", "/bot", "/campaigns", "/advisor"}) {
+        for (String path : new String[]{"/zalo/chat", "/performance", "/zalo/reply", "/groups", "/map", "/bot", "/campaigns", "/advisor"}) {
             mvc.perform(get(path).with(owner)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("Đang CHẠY THẬT")));
         }

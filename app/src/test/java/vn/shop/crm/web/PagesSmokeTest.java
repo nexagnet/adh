@@ -108,8 +108,8 @@ class PagesSmokeTest extends AbstractPostgresTest {
                 .andExpect(content().string(not(containsString("Tài khoản Zalo RIÊNG"))))
                 .andExpect(content().string(not(containsString("Kết nối (chọn một cách trước)"))))
                 .andExpect(content().string(not(containsString("Bot trợ lý"))));
-        mvc.perform(get("/handoffs").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Việc chỉ hiện ở trang này và trên Tổng quan")));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("việc chỉ hiện ở đây và trên Tổng quan")));
     }
 
     @Test

@@ -106,7 +106,8 @@ public class NavMenu {
         return List.of(
                 new Group("Hằng ngày", List.of(
                         item("Tổng quan", "/", "/", 0, key),
-                        item("Việc cần người thật xử lý", "/handoffs", "/handoffs", handoffOpen, key),
+                        // 16/12/2026 (chủ dự án): gộp "Việc cần người thật xử lý" vào "Lịch sử tin nhắn" thành một trang; /handoffs chuyển sang đây.
+                        item("Tin nhắn khách", "/zalo/chat", "/zalo/chat", handoffOpen, key),
                         item("Khách hàng", "/customers", "/customers", 0, key),
                         item("Nhập đơn", "/imports", "/imports", 0, key))),
                 new Group("Chiến dịch", List.of(
@@ -117,7 +118,6 @@ public class NavMenu {
                         // Luôn hiện (D18): đây là trung tâm điều khiển tự gửi; khi bộ nối tắt, trang chỉ báo "đang tắt".
                         item("Zalo tài khoản phụ", "/zalo", "/zalo", zalo.attentionCount() + zaloHealth.openCriticalCount(), key),
                         item("Trợ lý AI trả lời khách", "/zalo/reply", "/zalo/reply", 0, key),
-                        item("Lịch sử tin nhắn", "/zalo/chat", "/zalo/chat", 0, key),
                         item("Báo cáo sức khỏe", "/health-report", "/health-report", 0, key))),
                 new Group("Khác", List.of(
                         item("Yêu cầu của khách", "/privacy", "/privacy", privacyOpen, key),

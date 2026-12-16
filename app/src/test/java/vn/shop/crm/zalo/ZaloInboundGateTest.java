@@ -259,8 +259,10 @@ class ZaloInboundGateTest extends AbstractPostgresTest {
         assertThat(inbound.stuck()).singleElement().satisfies(s -> assertThat(s.customerId()).isEqualTo(cust(invitation)));
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var owner = user("admin").roles("OWNER");
-        mvc.perform(get("/handoffs").with(owner)).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Tin khách chưa xử lý được")));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("tin chưa xử lý được")));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(cust(invitation))).with(owner)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Hệ thống đang không gửi gì cho khách này")));
 
         mvc.perform(post("/handoffs/inbound/" + cust(invitation) + "/seen").with(owner).with(csrf()))
                 .andExpect(status().is3xxRedirection());

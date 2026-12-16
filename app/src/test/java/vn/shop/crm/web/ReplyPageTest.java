@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Trang "Trợ lý AI trả lời khách" (D20) và việc chuyển người thật ở trang Việc cần người thật xử lý. */
+/** Trang "Trợ lý AI trả lời khách" (D20) và việc chuyển người thật ở trang Tin nhắn khách (thẻ Cần xử lý, từ 16/12/2026). */
 class ReplyPageTest extends AbstractPostgresTest {
 
     @Autowired WebApplicationContext context;
@@ -44,6 +44,14 @@ class ReplyPageTest extends AbstractPostgresTest {
 
     private long customer() {
         return jdbc.sql("SELECT id FROM customer WHERE phone = '+84900000009'").query(Long.class).single();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions page(Object... params) throws Exception {
+        var req = get("/zalo/chat").with(user("admin").roles("OWNER"));
+        for (int i = 0; i < params.length; i += 2) {
+            req = req.param((String) params[i], String.valueOf(params[i + 1]));
+        }
+        return mvc.perform(req).andExpect(status().isOk());
     }
 
     @Test
@@ -85,8 +93,7 @@ class ReplyPageTest extends AbstractPostgresTest {
         jdbc.sql("""
                 INSERT INTO reply_draft (customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
                 VALUES (:c, '8002', 'HANDOFF', 'KHACH_GUI_TEP', '[Khách gửi ảnh]', now())""").param("c", c).update();
-        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
-                .andExpect(status().isOk())
+        page("tab", "viec", "customer", c)
                 .andExpect(content().string(containsString("Khách gửi ảnh, nhãn dán hoặc thứ không phải chữ")))
                 .andExpect(content().string(containsString("Hệ thống không mở ảnh, nhãn dán, ghi âm hay tệp")));
     }
@@ -97,18 +104,21 @@ class ReplyPageTest extends AbstractPostgresTest {
         jdbc.sql("""
                 INSERT INTO reply_draft (customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
                 VALUES (:c, '8001', 'HANDOFF', 'NGOAI_PHAM_VI', 'Pin 48V giá bao nhiêu', now())""").param("c", c).update();
-        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Khách nhắn riêng, cần người thật trả lời")))
+        page("tab", "viec")
+                .andExpect(content().string(containsString("Chi Mai")))
                 .andExpect(content().string(containsString("Pin 48V giá bao nhiêu")))
                 .andExpect(content().string(containsString("Khách hỏi ngoài việc mời vào nhóm")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Không có việc nào đang chờ"))));
+        page("tab", "viec", "customer", c)
+                .andExpect(content().string(containsString("Trợ lý AI không tự trả lời tin này")))
+                .andExpect(content().string(containsString("Pin 48V giá bao nhiêu")));
         mvc.perform(get("/").with(user("admin").roles("OWNER")))
                 .andExpect(content().string(containsString("việc trợ lý AI chuyển cho người thật")));
         long id = replies.handoffs().get(0).id();
         mvc.perform(post("/handoffs/replies/{id}/done", id).with(user("me").roles("STAFF")).with(csrf()))
-                .andExpect(redirectedUrl("/handoffs"));
+                .andExpect(redirectedUrl("/zalo/chat?tab=viec"));
         assertThat(replies.openCount()).isZero();
+        page("tab", "viec").andExpect(content().string(containsString("Không có việc nào đang chờ")));
     }
 
     @Test
@@ -117,8 +127,7 @@ class ReplyPageTest extends AbstractPostgresTest {
         jdbc.sql("""
                 INSERT INTO reply_draft (customer_id, zalo_uid, state, reason, detail, inbound_text, inbound_at)
                 VALUES (:c, '8003', 'HANDOFF', 'GUI_CHUA_RO', 'INTERRUPTED', 'Vào nhóm mất phí không', now())""").param("c", c).update();
-        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
-                .andExpect(status().isOk())
+        page("tab", "viec", "customer", c)
                 .andExpect(content().string(containsString("Chưa rõ tin trả lời đã tới khách chưa")))
                 .andExpect(content().string(containsString("không gửi lại")))
                 .andExpect(content().string(containsString("Mở Zalo xem khách đã nhận câu trả lời chưa")));
@@ -148,8 +157,7 @@ class ReplyPageTest extends AbstractPostgresTest {
                     VALUES (:m, :a, 'ACTIVE', 'SHADOW', 'jev-1.14.0', 'v1', 'OK', :i, 0.9, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, :u, 100)""")
                     .param("m", msg).param("a", acct).param("i", intent[i]).param("u", urgency[i]).update();
         }
-        String html = mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
-                .andExpect(status().isOk())
+        String html = page("tab", "viec", "customer", c)
                 .andExpect(content().string(containsString("Jev đọc tin này: Phàn nàn hoặc báo lỗi, mức Gấp")))
                 .andExpect(content().string(containsString("Jev đọc tin này: Đang hỏi, mức Bình thường")))
                 .andReturn().getResponse().getContentAsString();

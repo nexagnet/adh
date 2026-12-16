@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Trang "Lịch sử tin nhắn" (V75): chỉ chủ vào được, chỉ xem, đúng tài khoản, đúng khách, nội dung được thoát ký tự HTML. */
+/** Trang "Tin nhắn khách" (V75; gộp việc cần xử lý từ 16/12/2026): chỉ chủ vào được, không gửi tin, đúng tài khoản, đúng khách, nội dung được thoát ký tự HTML. */
 class ZaloChatPageTest extends AbstractPostgresTest {
 
     @Autowired WebApplicationContext context;
@@ -57,7 +57,8 @@ class ZaloChatPageTest extends AbstractPostgresTest {
         mvc.perform(get("/zalo/chat")).andExpect(status().is3xxRedirection());
         mvc.perform(get("/zalo/chat").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Lịch sử tin nhắn")))
+                .andExpect(content().string(containsString("Tin nhắn khách")))
+                .andExpect(content().string(containsString("Tất cả tin nhắn")))
                 .andExpect(content().string(containsString("Chi Mai")))
                 .andExpect(content().string(not(containsString("Co Lan"))));
     }
@@ -84,6 +85,62 @@ class ZaloChatPageTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Chọn một khách")));
         mvc.perform(get("/zalo/chat").param("customer", "999999").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk());
+    }
+
+    /** Khách có việc: thẻ Cần xử lý mở sẵn, mở khách thì thấy việc và cuộc trò chuyện ở đúng tài khoản của việc; nút xử lý quay lại đúng khách. */
+    @Test
+    void khachCoViecThiHienViecNgayTrenCuocTroChuyen() throws Exception {
+        jdbc.sql("""
+                INSERT INTO reply_draft (account_id, customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
+                VALUES (1, :c, '8201', 'HANDOFF', 'NGOAI_PHAM_VI', 'Shop còn pin 48V không', now())""").param("c", mai).update();
+        mvc.perform(get("/zalo/chat").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cần xử lý (<span>1</span> khách)")))
+                .andExpect(content().string(containsString("Chi Mai")))
+                .andExpect(content().string(containsString("Shop còn pin 48V không")))
+                .andExpect(content().string(containsString("customer=" + mai + "&amp;account=1")));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(mai)).param("account", "1")
+                        .with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Việc cần làm với khách này")))
+                .andExpect(content().string(containsString("Dạ em chào bác Mai")))
+                .andExpect(content().string(containsString("Zalo: ")))
+                .andExpect(content().string(containsString("value=\"/zalo/chat?tab=viec&amp;customer=" + mai + "&amp;account=1\"")));
+        long id = jdbc.sql("SELECT id FROM reply_draft WHERE customer_id = :c").param("c", mai).query(Long.class).single();
+        mvc.perform(post("/handoffs/replies/{id}/done", id).param("back", "/zalo/chat?tab=viec&customer=" + mai + "&account=1")
+                        .with(user("admin").roles("OWNER")).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/zalo/chat?tab=viec&customer=" + mai + "&account=1"));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(mai)).param("account", "1")
+                        .with(user("admin").roles("OWNER")))
+                .andExpect(content().string(containsString("Không còn việc nào với khách này")));
+    }
+
+    /** Nút xử lý chỉ quay về trong trang Tin nhắn khách: địa chỉ ngoài bị bỏ, về thẻ Cần xử lý. */
+    @Test
+    void diaChiQuayLaiLaThiVeTheCanXuLy() throws Exception {
+        jdbc.sql("""
+                INSERT INTO reply_draft (account_id, customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
+                VALUES (1, :c, '8202', 'HANDOFF', 'NGOAI_PHAM_VI', 'Hỏi giá', now())""").param("c", mai).update();
+        long id = jdbc.sql("SELECT id FROM reply_draft WHERE customer_id = :c").param("c", mai).query(Long.class).single();
+        mvc.perform(post("/handoffs/replies/{id}/done", id).param("back", "https://evil.example/zalo/chat")
+                        .with(user("admin").roles("OWNER")).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/zalo/chat?tab=viec"));
+    }
+
+    /** Lời mời kết bạn không phải tin nhắn: không hiện thành bong bóng "Shop:" (chủ dự án nhìn nhầm thành tin nhắn, 16/12/2026). */
+    @Test
+    void loiMoiKetBanHienThanhDongSuKienKhongPhaiTinNhan() throws Exception {
+        line(1, mai, "OUT", "LOI_MOI_KET_BAN", "Dạ em là shop, bác bấm Đồng ý kết bạn ạ.", "2026-12-01 09:10:00+07", null);
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đã gửi lời mời kết bạn")))
+                .andExpect(content().string(not(containsString("Shop: Dạ em là shop, bác bấm Đồng ý kết bạn ạ."))));
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").param("customer", String.valueOf(mai)).with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"chat-event\"")))
+                .andExpect(content().string(containsString("Đã gửi lời mời kết bạn · 09:10")))
+                .andExpect(content().string(containsString("không phải tin nhắn")))
+                .andExpect(content().string(containsString("Dạ em là shop, bác bấm Đồng ý kết bạn ạ.")));
     }
 
     @Test

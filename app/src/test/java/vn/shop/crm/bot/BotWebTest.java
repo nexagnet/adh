@@ -103,7 +103,8 @@ class BotWebTest extends AbstractPostgresTest {
         handoffs.open(group, "ORDER", "muốn mua thêm");
         long id = handoffs.list(true).getFirst().id();
 
-        mvc.perform(get("/handoffs").with(owner)).andExpect(status().isOk())
+        mvc.perform(get("/handoffs").with(owner)).andExpect(redirectedUrl("/zalo/chat?tab=viec"));
+        mvc.perform(get("/zalo/chat").param("tab", "nhom").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("muốn mua thêm")));
         mvc.perform(post("/handoffs/" + id + "/ack").with(owner).with(csrf()))
                 .andExpect(status().is3xxRedirection());

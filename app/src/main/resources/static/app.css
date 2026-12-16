@@ -1044,6 +1044,10 @@ dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
 .chat-day span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
 .bubble { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
 .bubble.out { align-self: flex-end; background: var(--info-bg); border-color: var(--primary); }
+/* Lời mời kết bạn: không phải tin nhắn, nên là dòng sự kiện ở giữa, viền đứt, chữ nhạt (16/12/2026). */
+.chat-event { align-self: center; max-width: 86%; text-align: center; padding: 6px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; }
+.chat-event .what { font-weight: 600; color: var(--text); }
+.chat-event q { font-style: italic; }
 .bubble .who { font-size: 12px; color: var(--primary-dark); font-weight: 600; }
 .bubble .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble .at { font-size: 12px; color: var(--faint); text-align: right; }
@@ -1186,4 +1190,28 @@ tr.filter-row .multi .check input { width: auto; min-width: 0; }
     .region-card { padding: 10px 12px; }
     .region-card .big { font-size: 22px; }
     .gcard { padding: 14px; }
+}
+
+/* Trang "Tin nhắn khách" (16/12/2026, chủ dự án gộp "Việc cần người thật xử lý" vào "Lịch sử tin nhắn"): việc cần làm nằm ngay trên cuộc trò chuyện. */
+.tabs.sub { margin-top: 0; border-bottom: 0; }
+.tabs.sub a { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 999px; margin: 0; font-size: 14px; }
+.tabs.sub a.active { background: var(--info-bg); border-color: var(--primary); }
+.chat-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-tags .badge { font-size: 12px; padding: 1px 7px; }
+.chat-item .chat-acc { grid-column: 1 / -1; color: var(--faint); font-size: 12px; }
+.chat-head .chat-acc { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 14px; }
+.chat-tasks { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--warn-bg); }
+.chat-tasks > h2 { font-size: 15px; margin: 0; }
+.chat-tasks .job { padding: 12px 14px; }
+.chat-tasks .job .what { font-size: 16px; font-weight: 600; margin: 8px 0 6px; }
+.chat-tasks .job .sub-line { display: block; color: var(--muted); font-size: 14px; margin: 4px 0; }
+.chat-tasks .job .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chat-tasks .job .notice { font-size: 14px; padding: 8px 12px; margin: 8px 0; }
+.chat-tasks .draft { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--primary); background: var(--neutral-bg); border-radius: 6px; white-space: pre-wrap; }
+.chat-tasks .draft-label { display: block; font-size: 12px; font-weight: 700; color: var(--primary-dark); }
+.chat-done { margin: 12px 16px; }
+@media (max-width: 760px) {
+    .chat-tasks .job .actions form, .chat-tasks .job .actions .btn { width: 100%; }
+    .chat-head { flex-wrap: wrap; }
+    .chat-head .chat-acc { margin-left: 0; width: 100%; }
 }

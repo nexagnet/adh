@@ -34,12 +34,21 @@ public class ZaloChatView {
             "NHO_KET_BAN", "Nhờ kết bạn lại",
             "DIEN_THOAI", "Gửi từ điện thoại");
 
-    /** Một cuộc trò chuyện ở danh sách bên trái: tin cuối cùng và tổng số tin. */
-    public record Thread(long customerId, String name, boolean lastIncoming, String lastBody, LocalDateTime lastAt, long total) {
+    /** Nguồn "lời nhắn kèm lời mời kết bạn": không phải tin nhắn, khách thấy ở mục Lời mời kết bạn của Zalo. */
+    static final String FRIEND_NOTE = "LOI_MOI_KET_BAN";
+
+    /**
+     * Một cuộc trò chuyện ở danh sách bên trái: tin cuối cùng và tổng số tin. {@code lastFriendNote}: mục cuối là lời mời kết bạn (không phải tin nhắn),
+     * để danh sách không hiện lời nhắn kèm như thể shop đã nhắn khách (chủ dự án nhìn nhầm, 16/12/2026).
+     */
+    public record Thread(long customerId, String name, boolean lastIncoming, String lastBody, LocalDateTime lastAt, long total, boolean lastFriendNote) {
     }
 
-    /** Một tin trong khung chat. {@code incoming} = khách nhắn tới; ngược lại là tài khoản phụ gửi đi. */
-    public record Line(long id, boolean incoming, String sourceLabel, String body, LocalDateTime at) {
+    /**
+     * Một tin trong khung chat. {@code incoming} = khách nhắn tới; ngược lại là tài khoản phụ gửi đi. {@code friendNote}: đây là lời mời kết bạn kèm lời nhắn,
+     * hiện thành một dòng sự kiện riêng chứ không phải bong bóng tin nhắn.
+     */
+    public record Line(long id, boolean incoming, String sourceLabel, String body, LocalDateTime at, boolean friendNote) {
     }
 
     /** Các tin trong cùng một ngày (để chèn vạch ngày như Zalo). */
@@ -56,7 +65,7 @@ public class ZaloChatView {
     public List<Thread> threads(long account) {
         return jdbc.sql("""
                         SELECT * FROM (
-                            SELECT DISTINCT ON (m.customer_id) m.customer_id, c.name, m.direction, m.body, m.at,
+                            SELECT DISTINCT ON (m.customer_id) m.customer_id, c.name, m.direction, m.source, m.body, m.at,
                                    (SELECT count(*) FROM zalo_message x WHERE x.account_id = m.account_id AND x.customer_id = m.customer_id) AS total
                             FROM zalo_message m JOIN customer c ON c.id = m.customer_id
                             WHERE m.account_id = :a
@@ -64,7 +73,8 @@ public class ZaloChatView {
                         ORDER BY at DESC LIMIT :n""")
                 .param("a", account).param("n", THREADS_MAX)
                 .query((rs, i) -> new Thread(rs.getLong("customer_id"), nameOf(rs.getLong("customer_id"), rs.getString("name")),
-                        "IN".equals(rs.getString("direction")), rs.getString("body"), local(rs.getTimestamp("at")), rs.getLong("total")))
+                        "IN".equals(rs.getString("direction")), rs.getString("body"), local(rs.getTimestamp("at")), rs.getLong("total"),
+                        FRIEND_NOTE.equals(rs.getString("source"))))
                 .list();
     }
 
@@ -83,7 +93,8 @@ public class ZaloChatView {
                         WHERE account_id = :a AND customer_id = :c ORDER BY at DESC, id DESC LIMIT :n""")
                 .param("a", account).param("c", customerId).param("n", LINES_MAX)
                 .query((rs, i) -> new Line(rs.getLong("id"), "IN".equals(rs.getString("direction")),
-                        SOURCE_LABELS.getOrDefault(rs.getString("source"), rs.getString("source")), rs.getString("body"), local(rs.getTimestamp("at"))))
+                        SOURCE_LABELS.getOrDefault(rs.getString("source"), rs.getString("source")), rs.getString("body"), local(rs.getTimestamp("at")),
+                        FRIEND_NOTE.equals(rs.getString("source"))))
                 .list());
         java.util.Collections.reverse(lines);
         List<Day> days = new ArrayList<>();
@@ -95,6 +106,25 @@ public class ZaloChatView {
             days.get(days.size() - 1).lines().add(l);
         }
         return days;
+    }
+
+    /** Tài khoản Zalo phụ có tin gần nhất với từng khách (để mở đúng cuộc trò chuyện từ danh sách việc). Khách chưa có tin nào thì không có trong kết quả. */
+    public Map<Long, Long> latestAccounts(java.util.Collection<Long> customerIds) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+                        SELECT DISTINCT ON (customer_id) customer_id, account_id FROM zalo_message
+                        WHERE customer_id IN (:ids) ORDER BY customer_id, at DESC, id DESC""")
+                .param("ids", customerIds)
+                .query((rs, i) -> Map.entry(rs.getLong("customer_id"), rs.getLong("account_id"))).list().stream()
+                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    /** Tên khách (kể cả khi chưa có tin nào ở tài khoản này), để trang vẫn hiện được việc của khách. */
+    public Optional<String> anyCustomerName(long customerId) {
+        return jdbc.sql("SELECT name FROM customer WHERE id = :c").param("c", customerId)
+                .query((rs, i) -> nameOf(customerId, rs.getString(1))).optional();
     }
 
     private static String nameOf(long id, String name) {

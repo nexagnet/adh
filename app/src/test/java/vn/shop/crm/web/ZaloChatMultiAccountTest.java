@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Trang "Lịch sử tin nhắn" khi có hai tài khoản Zalo phụ: chọn tài khoản 2 thì tab, link khách và nội dung đều thuộc tài khoản 2. */
+/** Trang "Tin nhắn khách" khi có hai tài khoản Zalo phụ: chọn tài khoản 2 thì tab, link khách và nội dung đều thuộc tài khoản 2; việc mở đúng tài khoản của việc. */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
         "app.zalo.auto.enabled=true",
@@ -72,7 +72,7 @@ class ZaloChatMultiAccountTest extends AbstractPostgresTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tin riêng của tài khoản hai")))
                 .andExpect(content().string(not(containsString("Tin riêng của tài khoản một"))))
-                .andExpect(content().string(containsString("/zalo/chat?account=2")));
+                .andExpect(content().string(containsString("account=2")));
     }
 
     @Test
@@ -81,5 +81,23 @@ class ZaloChatMultiAccountTest extends AbstractPostgresTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("Tin riêng của tài khoản một"))))
                 .andExpect(content().string(containsString("Chọn một khách")));
+    }
+
+    /** Việc của khách ở tài khoản 2: thẻ Cần xử lý (đang xem tài khoản 1) vẫn liệt kê, link mở đúng tài khoản 2 và thấy tin của tài khoản 2. */
+    @Test
+    void viecOTaiKhoanHaiMoDungCuocTroChuyenTaiKhoanHai() throws Exception {
+        jdbc.sql("""
+                INSERT INTO reply_draft (account_id, customer_id, zalo_uid, state, reason, inbound_text, inbound_at)
+                VALUES (2, :c, '8301', 'HANDOFF', 'NGOAI_PHAM_VI', 'Shop còn pin 48V không', now())""").param("c", lan).update();
+        mvc.perform(get("/zalo/chat").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Co Lan")))
+                .andExpect(content().string(containsString("customer=" + lan + "&amp;account=2")));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(lan)).param("account", "2")
+                        .with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Việc cần làm với khách này")))
+                .andExpect(content().string(containsString("Tin riêng của tài khoản hai")))
+                .andExpect(content().string(containsString("Zalo: Tài khoản phụ 2")));
     }
 }
