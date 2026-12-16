@@ -122,6 +122,9 @@ public class DashboardController {
         model.addAttribute("exportDue", exportWindow.overdue());
         // Tự gửi (D18) và đề xuất của AI (D21): trạng thái công tắc, số khách đã nhắn hôm nay so với hạn mức, số chiến dịch đã duyệt tự gửi.
         model.addAttribute("msg", messages.quota());
+        // Thẻ tổng quan đếm MỌI tài khoản và so với trần chung (D23), đúng với cổng chặn thật ở ZaloMessageService.blocker.
+        model.addAttribute("msgTotalUsed", messages.usedTodayAllAccounts());
+        model.addAttribute("msgTotalCap", messages.totalDaily());
         model.addAttribute("autoCampaigns", jdbc.sql("SELECT count(*) FROM invitation_campaign WHERE auto_send_approved_at IS NOT NULL")
                 .query(Long.class).single());
         model.addAttribute("proposalsOpen", proposals.open().size());

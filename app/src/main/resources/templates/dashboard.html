@@ -121,8 +121,8 @@
                         <div class="label" th:text="${@testMode.testOnly() ? 'Tự gửi · chế độ thử' : 'Tự gửi · chạy thật'}">Công tắc tự gửi</div>
                     </a>
                     <a class="card" th:href="@{/zalo}">
-                        <div class="big"><span th:text="${msg.usedToday}">0</span> / <span th:text="${msg.limits.daily}">10</span></div>
-                        <div class="label">Đã nhắn hôm nay · trần <span th:text="${msg.maxDaily}">50</span></div>
+                        <div class="big"><span th:text="${msgTotalUsed}">0</span> / <span th:text="${msgTotalCap}">200</span></div>
+                        <div class="label">Khách đã nhắn hôm nay · mọi tài khoản, trần chung</div>
                     </a>
                     <a class="card" th:href="@{/campaigns}">
                         <div class="big" th:text="${autoCampaigns}">0</div>
