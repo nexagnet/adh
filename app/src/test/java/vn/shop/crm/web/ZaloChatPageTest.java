@@ -127,6 +127,22 @@ class ZaloChatPageTest extends AbstractPostgresTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/zalo/chat?tab=viec"));
     }
 
+    /** Lời mời kết bạn không phải tin nhắn: không hiện thành bong bóng "Shop:" (chủ dự án nhìn nhầm thành tin nhắn, 16/12/2026). */
+    @Test
+    void loiMoiKetBanHienThanhDongSuKienKhongPhaiTinNhan() throws Exception {
+        line(1, mai, "OUT", "LOI_MOI_KET_BAN", "Dạ em là shop, bác bấm Đồng ý kết bạn ạ.", "2026-12-01 09:10:00+07", null);
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đã gửi lời mời kết bạn")))
+                .andExpect(content().string(not(containsString("Shop: Dạ em là shop, bác bấm Đồng ý kết bạn ạ."))));
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").param("customer", String.valueOf(mai)).with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"chat-event\"")))
+                .andExpect(content().string(containsString("Đã gửi lời mời kết bạn · 09:10")))
+                .andExpect(content().string(containsString("không phải tin nhắn")))
+                .andExpect(content().string(containsString("Dạ em là shop, bác bấm Đồng ý kết bạn ạ.")));
+    }
+
     @Test
     void trangChiXemKhongNhanThaoTacGuiNaoCa() throws Exception {
         mvc.perform(post("/zalo/chat").with(user("admin").roles("OWNER"))).andExpect(status().is4xxClientError());

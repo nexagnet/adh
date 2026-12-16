@@ -68,7 +68,7 @@
                         <span class="chat-name" th:text="${t.name}">Nguyễn Văn A</span>
                         <span class="chat-time" th:text="${#temporals.format(t.lastAt, 'dd/MM HH:mm')}">01/12 09:15</span>
                         <span class="chat-tags" th:if="${waitingIds.contains(t.customerId)}"><span class="badge warn">Có việc cần xử lý</span></span>
-                        <span class="chat-last" th:text="${(t.lastIncoming ? '' : 'Shop: ') + t.lastBody}">Dạ em chào bác</span>
+                        <span class="chat-last" th:text="${t.lastFriendNote} ? 'Đã gửi lời mời kết bạn' : ${(t.lastIncoming ? '' : 'Shop: ') + t.lastBody}">Dạ em chào bác</span>
                     </a>
                 </th:block>
             </aside>
@@ -202,11 +202,19 @@
                     <div class="chat-scroll" id="chat-scroll" th:if="${!days.isEmpty()}">
                         <th:block th:each="d : ${days}">
                             <div class="chat-day"><span th:text="${#temporals.format(d.date, 'dd/MM/yyyy')}">01/12/2026</span></div>
-                            <div class="bubble" th:each="l : ${d.lines}" th:classappend="${l.incoming} ? 'in' : 'out'">
-                                <div class="who" th:unless="${l.incoming}" th:text="${l.sourceLabel}">Trợ lý AI</div>
-                                <div class="body" th:text="${l.body}">Dạ em chào bác</div>
-                                <div class="at" th:text="${#temporals.format(l.at, 'HH:mm')}">09:15</div>
-                            </div>
+                            <th:block th:each="l : ${d.lines}">
+                                <!-- Lời mời kết bạn không phải tin nhắn: hiện thành dòng sự kiện ở giữa, lời nhắn kèm ghi rõ khách thấy ở đâu. -->
+                                <div class="chat-event" th:if="${l.friendNote}">
+                                    <div class="what" th:text="'Đã gửi lời mời kết bạn · ' + ${#temporals.format(l.at, 'HH:mm')}">Đã gửi lời mời kết bạn · 09:15</div>
+                                    <div class="note">Lời nhắn kèm lời mời (khách thấy ở mục Lời mời kết bạn trên Zalo, không phải tin nhắn):
+                                        <q th:text="${l.body}">Dạ em là shop...</q></div>
+                                </div>
+                                <div class="bubble" th:unless="${l.friendNote}" th:classappend="${l.incoming} ? 'in' : 'out'">
+                                    <div class="who" th:unless="${l.incoming}" th:text="${l.sourceLabel}">Trợ lý AI</div>
+                                    <div class="body" th:text="${l.body}">Dạ em chào bác</div>
+                                    <div class="at" th:text="${#temporals.format(l.at, 'HH:mm')}">09:15</div>
+                                </div>
+                            </th:block>
                         </th:block>
                     </div>
                     <p class="hint chat-empty" th:if="${days.isEmpty()}">Chưa có tin nhắn nào được ghi lại với khách này ở tài khoản Zalo này.</p>
