@@ -120,6 +120,9 @@ class NavMenuTest extends AbstractPostgresTest {
         var owner = user("admin").roles("OWNER");
         mvc.perform(get("/").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tự gửi tin hôm nay")))
+                // Thẻ đếm khách đã nhắn dùng tổng mọi tài khoản và trần chung, không phải trần một tài khoản (báo cáo rà soát 15/12, T2).
+                .andExpect(content().string(containsString("mọi tài khoản, trần chung")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Đã nhắn hôm nay · trần"))))
                 .andExpect(content().string(containsString("Đề xuất chiến dịch của AI đang chờ")))
                 .andExpect(content().string(containsString("Trợ lý AI trả lời khách")));
     }
