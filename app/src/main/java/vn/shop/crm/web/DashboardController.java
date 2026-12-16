@@ -119,7 +119,8 @@ public class DashboardController {
         model.addAttribute("freeSpots", openGroups.stream().mapToInt(vn.shop.crm.invite.GroupService.Group::spotsLeft).sum());
         model.addAttribute("groupsNeedRecount", openGroups.stream()
                 .filter(vn.shop.crm.invite.GroupService.Group::needsRecount).count());
-        model.addAttribute("exportDue", exportWindow.overdue());
+        // Shop đã chuyển hẳn sang J&T: không nhắc nhập file Viettel Post nữa (rà soát 15/12/2026, việc 14).
+        model.addAttribute("exportDue", exportWindow.overdue().stream().filter(a -> a.carrier() != Carrier.VIETTEL_POST).toList());
         // Tự gửi (D18) và đề xuất của AI (D21): trạng thái công tắc, số khách đã nhắn hôm nay so với hạn mức, số chiến dịch đã duyệt tự gửi.
         model.addAttribute("msg", messages.quota());
         // Thẻ tổng quan đếm MỌI tài khoản và so với trần chung (D23), đúng với cổng chặn thật ở ZaloMessageService.blocker.
@@ -129,7 +130,9 @@ public class DashboardController {
                 .query(Long.class).single());
         model.addAttribute("proposalsOpen", proposals.open().size());
         model.addAttribute("importRemindDays", importRemindDays);
-        model.addAttribute("weatherAlerts", weather.alerts());
+        // Áo điều hòa chỉ bán khi nóng: Tổng quan chỉ nhắc nóng bất thường, không nhắc lạnh (việc 14). Bản đồ vẫn hiện đủ.
+        model.addAttribute("weatherAlerts", weather.alerts().stream()
+                .filter(a -> a.kind() == vn.shop.crm.map.WeatherService.Kind.HOT).toList());
         var recentBatches = imports.list();
         model.addAttribute("batches", recentBatches.stream().limit(5).toList());
         model.addAttribute("lastImport", recentBatches.stream().filter(ImportService.BatchSummary::committed).findFirst().orElse(null));

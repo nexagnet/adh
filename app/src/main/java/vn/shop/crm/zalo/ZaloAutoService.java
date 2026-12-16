@@ -1030,7 +1030,7 @@ public class ZaloAutoService {
         }
         long n = attentionCount();
         if (n > 0) {
-            return java.util.Optional.of(new Alert("info", n + " việc Zalo đang chờ mẹ xử lý"));
+            return java.util.Optional.of(new Alert("info", n + " việc Zalo cần người thật xử lý"));
         }
         return java.util.Optional.empty();
     }

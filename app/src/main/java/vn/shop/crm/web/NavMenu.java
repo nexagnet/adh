@@ -123,8 +123,8 @@ public class NavMenu {
                         item("Yêu cầu của khách", "/privacy", "/privacy", privacyOpen, key),
                         item("Trạng thái đơn", "/status-mappings", "/status-mappings", unmapped, key),
                         item("In giấy giới thiệu", "/print", "/print", 0, key),
-                        item("Bản đồ khách", "/map", "/map", 0, key),
-                        item("Trợ lý trong nhóm", "/bot", "/bot", 0, key)), true));
+                        // Trợ lý trong nhóm (/bot) đóng băng, ngoài phạm vi: bỏ khỏi menu (rà soát 15/12/2026, việc 14). Trang vẫn mở được bằng địa chỉ.
+                        item("Bản đồ khách", "/map", "/map", 0, key)), true));
     }
 
     private static Item item(String label, String url, String itemKey, long badge, String current) {

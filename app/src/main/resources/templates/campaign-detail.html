@@ -139,7 +139,6 @@
                 <div class="card"><div class="big" th:text="${campaign.sent}">0</div><div class="label">Đã gửi</div></div>
                 <div class="card"><div class="big" th:text="${campaign.friended}">0</div><div class="label">Đã kết bạn</div></div>
                 <div class="card"><div class="big" th:text="${campaign.joined}">0</div><div class="label">Đã vào nhóm</div></div>
-                <div class="card"><div class="big" th:text="${campaign.clicked}">0</div><div class="label">Đã bấm link</div></div>
             </div>
         </section>
         <section class="stack" aria-labelledby="campaign-queue" data-sub="Hàng chờ gửi">
@@ -319,8 +318,8 @@
         </form>
     </div>
     <div class="panel stack" th:if="${tab == 'tin'}" data-sub="Số lần gửi và tin">
-        <h2>Số lần gửi mời</h2>
-        <div class="notice">
+        <h2 th:text="${plan.multiple()} ? 'Số lần gửi mời' : 'Tin gửi khách'">Tin gửi khách</h2>
+        <div class="notice" th:if="${plan.multiple()}">
             <strong>Tin nhắc chỉ tự gửi khi đủ điều kiện.</strong>
             Chiến dịch phải đã duyệt tự gửi, công tắc tự gửi bật, và phần đọc tin riêng của trợ lý AI đang chạy (để nghe được khách xin ngừng). Đang ở chế độ thử thì chỉ đến số thử.
             Tin nhắc tính vào hạn mức ngày cùng Tin 1.
@@ -328,7 +327,7 @@
         <p class="hint" th:if="${plan.multiple()}">Đã gửi: Tin 1 <strong th:text="${progress.first()}">0</strong>,
             lần 2 <strong th:text="${progress.second()}">0</strong>, lần 3 <strong th:text="${progress.third()}">0</strong>
             <span th:if="${progress.unknown() > 0}">; <strong th:text="${progress.unknown()}">0</strong> lần không rõ đã gửi chưa (hãy kiểm tra trên Zalo, hệ thống không tự gửi lại)</span>.</p>
-        <p class="hint">Mặc định gửi <strong>1 lần</strong>. Có thể gửi thêm tối đa <span th:text="${maxTouches - 1}">2</span> tin nhắc (mỗi khách nhận tối đa <span th:text="${maxTouches}">3</span> lần).
+        <p class="hint" th:if="${plan.multiple()}">Mặc định gửi <strong>1 lần</strong>. Có thể gửi thêm tối đa <span th:text="${maxTouches - 1}">2</span> tin nhắc (mỗi khách nhận tối đa <span th:text="${maxTouches}">3</span> lần).
             Khách đã kết bạn, vào nhóm, từ chối, nhắn xin ngừng hoặc đã nhắn riêng cho shop thì dừng ngay, không nhắc nữa. Hệ thống tự thêm câu xin ngừng
             "<span th:text="${stopFooter}">Anh/chị không muốn nhận tin nữa cứ nhắn "dừng" ạ.</span>" vào cuối mỗi lần gửi. Hai lần gửi cách nhau ít nhất <span th:text="${minGapDays}">3</span> ngày.</p>
         <details th:attr="open=${progress.first() == 0} ? 'open' : null">
@@ -337,7 +336,7 @@
                 <label class="field">Tin 1 (gửi lần đầu)
                     <textarea name="template" rows="6" maxlength="800" th:text="${campaign.template}">Tin 1</textarea></label>
                 <p class="hint" th:if="${plan.multiple()}">Chiến dịch gửi nhiều lần: Tin 1 không được còn câu "em sẽ không nhắn lại ạ".</p>
-                <details>
+                <details th:if="${plan.multiple()}">
                     <summary>Mẫu Tin 1 cho chiến dịch gửi nhiều lần (bỏ câu "sẽ không nhắn lại")</summary>
                     <p class="mono" th:text="${multiTemplate}">Mẫu</p>
                     <p class="hint">Chép mẫu này vào ô trên nếu muốn dùng, rồi sửa tùy ý.</p>
@@ -357,7 +356,8 @@
                 <div class="actions"><button type="submit" class="btn secondary">Lưu tin nhờ kết bạn lại</button></div>
             </form>
         </details>
-        <form th:action="@{/campaigns/{id}/touches(id=${campaign.id})}" method="post" class="stack">
+        <!--/* Tin nhắc 2, 3 đóng băng (rà soát 15/12/2026, việc 14): chỉ hiện với chiến dịch đã đặt gửi nhiều lần. */-->
+        <form th:if="${plan.multiple()}" th:action="@{/campaigns/{id}/touches(id=${campaign.id})}" method="post" class="stack">
             <label class="field">Số lần gửi
                 <select name="touches">
                     <option value="1" th:selected="${plan.maxTouches == 1}">1 lần (như hiện nay)</option>

@@ -92,7 +92,7 @@
                             <input type="hidden" name="key" th:value="${r.key}">
                             <label th:each="o : ${options}" class="inline-label">
                                 <input type="checkbox" name="group" th:value="${o.name()}"
-                                       th:checked="${r.assigned() ? r.groups.contains(o) : (r.hasAi() ? r.aiGroups.contains(o) : r.keywordGuess.contains(o))}">
+                                       th:checked="${r.assigned() and r.groups.contains(o)}">
                                 <span th:text="${o.label()}">Pin</span>
                             </label>
                             <button type="submit" class="btn sm">Lưu</button>

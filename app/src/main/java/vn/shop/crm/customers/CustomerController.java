@@ -56,6 +56,7 @@ public class CustomerController {
         model.addAttribute("states", contacts.inviteStates(ids));
         model.addAttribute("notes", contacts.notes(ids));
         model.addAttribute("latestZalo", zaloHistory.latest(ids));
+        model.addAttribute("bought", customers.boughtGroupLabels(ids));
         model.addAttribute("buyIntents", buyIntent.latest(ids));
         model.addAttribute("basis", contacts.approvedBasis(ids));
         model.addAttribute("stats", contacts.stats());

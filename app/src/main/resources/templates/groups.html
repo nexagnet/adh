@@ -141,7 +141,7 @@
                     <dd><a th:if="${g.hasLink()}" th:href="${g.inviteLink}" target="_blank" rel="noopener noreferrer" th:text="${g.inviteLink}">https://zalo.me/g/x</a>
                         <span class="muted" th:unless="${g.hasLink()}">Chưa có link</span></dd>
                     <dt>Mã nhóm Zalo</dt>
-                    <dd><span th:if="${g.hasZaloId()}">Đã gán (bộ nối thêm được khách)</span>
+                    <dd><span th:if="${g.hasZaloId()}">Đã gán (hệ thống tự thêm được khách)</span>
                         <span class="muted" th:unless="${g.hasZaloId()}">Chưa có mã nhóm Zalo</span></dd>
                     <dt th:if="${g.note != null}">Ghi chú</dt>
                     <dd th:if="${g.note != null}" th:text="${g.note}">ghi chú</dd>
@@ -171,10 +171,10 @@
                         <button type="submit" class="btn secondary sm">Cập nhật số khách</button>
                     </form>
                     <form class="inline" th:action="@{/groups/{id}/zalo-id(id=${g.id})}" method="post">
-                        <label class="inline-label">Mã nhóm trong Zalo (chỉ chữ số, dùng cho bộ nối Zalo tự động; để trống nếu không dùng)
+                        <label class="inline-label">Mã nhóm trong Zalo (chỉ chữ số, dùng để hệ thống tự thêm khách qua Zalo; để trống nếu không dùng)
                             <input type="text" name="zaloGroupId" th:value="${g.zaloGroupId}" maxlength="32" inputmode="numeric" pattern="[0-9]*" class="w-220"></label>
                         <button type="submit" class="btn secondary sm">Lưu mã nhóm</button>
-                        <span class="badge ok" th:if="${g.hasZaloId()}">Có mã: bộ nối có thể thêm khách vào nhóm này</span>
+                        <span class="badge ok" th:if="${g.hasZaloId()}">Có mã: hệ thống tự thêm được khách vào nhóm này</span>
                     </form>
                     <form class="inline" th:action="@{/groups/{id}/status(id=${g.id})}" method="post">
                         <select name="status" aria-label="Trạng thái nhóm">
