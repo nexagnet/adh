@@ -212,8 +212,8 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         svc.approve(svc.recent(1).getFirst().id(), "mẹ");
         assertThat(svc.step()).isEqualTo(Step.CREATED);
         assertThat(fake.welcomes).singleElement().satisfies(w -> assertThat(w)
-                .contains("https://vt.tiktok.com/ZSsYdPXfU/?page=TikTokShop", "giảm 10% so với TikTok", "miễn ship")
-                .doesNotContain("{", "}"));
+                .contains("https://vt.tiktok.com/ZSsYdPXfU/?page=TikTokShop", "có ưu đãi riêng", "miễn ship")
+                .doesNotContain("{", "}", "10%"));
         assertThat(auto.recentLog(10)).anyMatch(l -> "TIN_CHAO_OK".equals(l.result()));
     }
 

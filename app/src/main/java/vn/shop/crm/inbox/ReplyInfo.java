@@ -18,7 +18,7 @@ public class ReplyInfo {
     static final String PREFIX = "reply.info.";
     static final int MAX_FIELD = 600;
 
-    /** Một ô của bảng: khóa, nhãn, gợi ý và giá trị mặc định (chủ shop chốt 23/11/2026). */
+    /** Một ô của bảng: khóa, nhãn, gợi ý và giá trị mặc định (chủ shop chốt 23/11/2026; 16/12/2026 bỏ con số "10%" khỏi mặc định, việc 12). */
     public record Field(String key, String label, String hint, String defaultValue) {
     }
 
@@ -31,9 +31,9 @@ public class ReplyInfo {
             new Field("group", "Nhóm Zalo khách hàng là gì", "Nhóm theo khu vực mà khách được mời vào.",
                     "Nhóm Zalo khách hàng theo khu vực (Miền Bắc, Miền Trung, Miền Nam). Trong nhóm khách được hướng dẫn sử dụng sản phẩm và nhận ưu đãi."),
             new Field("offer", "Ưu đãi khi vào nhóm", "Ghi đúng con số. AI chỉ được nói những con số có trong bảng này.",
-                    "Khách mua trực tiếp qua nhóm Zalo được giảm 10% so với giá bán trên TikTok và được miễn phí ship."),
+                    "Khách mua trực tiếp qua nhóm Zalo được ưu đãi riêng của shop và được miễn phí ship. Mức ưu đãi cụ thể shop báo khi khách đặt hàng."),
             new Field("why", "Vì sao mua qua Zalo lợi hơn", "Lý do kinh doanh để AI giải thích khi khách hỏi. Đừng ghi chính sách đổi trả của nền tảng khác.",
-                    "Trên TikTok cửa hàng phải trả phí sàn, nên khi khách mua trực tiếp qua Zalo, cửa hàng nhường lại 10% cho khách. "
+                    "Trên TikTok cửa hàng phải trả phí sàn, nên khi khách mua trực tiếp qua Zalo, cửa hàng nhường lại một phần cho khách. "
                             + "Mua trên TikTok cũng khó thao tác hơn. Liên hệ bảo hành trực tiếp qua Zalo cũng thuận tiện hơn."),
             new Field("join", "Cách vào nhóm", "Khách phải làm gì để được vào nhóm.",
                     "Khách đồng ý kết bạn Zalo với tài khoản của cửa hàng, cửa hàng sẽ thêm khách vào nhóm theo khu vực. "

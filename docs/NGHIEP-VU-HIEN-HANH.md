@@ -14,11 +14,14 @@
 
 ## 1. Tóm tắt một trang
 
-Cửa hàng của bố mẹ bán chủ yếu **áo điều hòa và phụ kiện** (trong đó có pin), phần lớn khách mua qua TikTok Shop. Hàng đi bằng Viettel Post (đầu năm, tới 23/06) rồi chuyển hẳn sang J&T.
+Cửa hàng của bố mẹ bán chủ yếu **áo điều hòa và phụ kiện** (trong đó có pin) theo **hai kênh bán tách biệt** (sửa 16/12/2026 theo rà soát 15/12):
+
+- **Trên sàn TikTok Shop:** TikTok tự gửi hàng. File đơn TikTok **không có số điện thoại** người mua, nên khách TikTok **không** mời được và không vào danh sách mời. File TikTok chỉ dùng làm danh mục sản phẩm chuẩn.
+- **Ngoài sàn:** shop tự gửi hàng bằng Viettel Post (đầu năm, tới 23/06) rồi chuyển hẳn sang J&T. **Khách được mời chỉ đến từ các đơn ngoài sàn này.** Mã vận đơn TikTok và mã vận đơn J&T không bao giờ trùng nhau.
 
 Adh lấy file đơn của hai hãng này, gộp theo số điện thoại, và tìm những **khách đã nhận hàng thành công đúng một lần**. Với nhóm khách đó, hệ thống dùng **một tài khoản Zalo phụ** (không phải tài khoản của bố mẹ) để:
 
-1. tự nhắn **một tin mời** vào nhóm Zalo khách hàng cùng khu vực (Tin 1), nói rõ ưu đãi mua trực tiếp rẻ hơn TikTok 10% và miễn ship;
+1. tự nhắn **một tin mời** vào nhóm Zalo khách hàng cùng khu vực (Tin 1), nói có ưu đãi riêng khi mua trong nhóm và miễn ship (từ 16/12/2026 không nêu con số "rẻ hơn TikTok 10%", vì khách được mời vốn mua ngoài sàn);
 2. khách nào **đồng ý kết bạn** thì được **tự thêm vào nhóm** theo khu vực (Bắc, Trung, Nam), mẹ là phó nhóm;
 3. khi chưa có nhóm hợp, hệ thống có thể **tự tạo nhóm mới** theo khu vực;
 4. khách nhắn riêng lại thì **AI (DeepSeek)** đọc: nhận ra người nói "đừng nhắn nữa" và ghi vào sổ từ chối, trả lời các câu hỏi đơn giản về nhóm và ưu đãi, và chuyển mọi việc còn lại cho **người thật**;
@@ -43,7 +46,8 @@ Giai đoạn 1 (đã code xong) dừng ở "AI mời vào nhóm". Giai đoạn 2
 ## 3. Đường đi từ đầu đến cuối
 
 ```
-Khách mua (TikTok) ─► hãng giao hàng (Viettel Post / J&T)
+Khách mua ngoài sàn ─► shop gửi bằng hãng giao hàng (Viettel Post / J&T)
+(Đơn trên sàn TikTok do TikTok tự gửi, không có số điện thoại: không vào luồng mời bên dưới)
         │
         ▼
 1. Nhập file đơn vào Adh (làm tay)           →  hệ thống biết khách qua vận đơn
@@ -76,7 +80,7 @@ Song song có **lối vào thứ hai**: tờ giấy A5 bỏ vào đơn hàng m�
 
 ### 4.1 Nhập đơn **[CHẠY ĐƯỢC]**
 
-Adh **không** lấy đơn TikTok. Adh chỉ biết khách qua **vận đơn của hãng giao hàng** (tên, số điện thoại, địa chỉ người nhận, trạng thái giao).
+Adh chỉ biết khách được mời qua **vận đơn của hãng giao hàng** (tên, số điện thoại, địa chỉ người nhận, trạng thái giao), tức là các đơn shop tự gửi ngoài sàn. File đơn TikTok nhập được (mục V83) nhưng không có số điện thoại, nên chỉ dùng làm danh mục sản phẩm, không tạo ra khách để mời.
 
 - **Viettel Post:** xuất Excel từ cổng quản lý vận đơn, đưa vào màn *Nhập đơn*. Đã kiểm với file thật. Tháng 1 và 2 của Viettel Post trống là **bình thường** (bán chủ yếu trong năm nay), đừng coi là thiếu dữ liệu.
 - **J&T: nhập bằng extension Chrome, đã chốt (cập nhật 02/12/2026).** Không có tích hợp chính thức với J&T. Extension `tools/jt-chrome-ext` chạy trong Chrome của chủ shop: lấy file Excel đơn hàng từ cổng khách hàng J&T (mỗi lần tối đa 31 ngày và 500 đơn) rồi nhập vào Adh. Extension **có thể tự đăng nhập J&T** bằng tài khoản đã lưu trong bộ nhớ riêng của extension trên máy đó và đọc mã OTP từ Gmail đã đăng nhập; có thể chạy **hằng ngày theo lịch**, tự xác nhận nhập chỉ khi bản xem trước sạch. **Gặp captcha (trượt ghép hình) thì dừng và báo người xử lý; không né captcha.** Adh (máy chủ) **không** lưu tài khoản J&T hay OTP. File đối soát vẫn do người bấm "Tải về". Tool Node `tools/jt-edge-sync` (hồ sơ Edge riêng, bạn tự đăng nhập) còn dùng được như phương án phụ.
@@ -242,7 +246,7 @@ Mỗi tin đến được AI gắn một nhãn (từ chối, muốn mua, khiếu
 - Chữ của khách và câu AI soạn tự xóa sau 30 ngày.
 - Có ô **"Thử một câu"** để chạy thử chuỗi này bằng câu giả mà không gửi gì; bạn nên thử khoảng 30 câu (trong và ngoài phạm vi, cả câu cố lừa AI) trước khi bật.
 
-*Ví dụ:* khách đã vào nhóm nhắn "vào nhóm có ưu đãi gì vậy?". AI soạn: "Dạ, anh/chị mua trực tiếp qua nhóm được giảm 10% so với giá TikTok và miễn phí ship ạ. (Trợ lý AI của <shop>; cần gặp người thật xin nhắn 'gặp người thật' ạ.)". Khách nhắn "áo này bảo hành mấy tháng?" thì bảng thông tin để trống ô bảo hành nên AI **không trả lời**, việc chuyển người thật.
+*Ví dụ:* khách đã vào nhóm nhắn "vào nhóm có ưu đãi gì vậy?". AI soạn: "Dạ, anh/chị mua trực tiếp qua nhóm được ưu đãi riêng và miễn phí ship ạ. (Trợ lý AI của <shop>; cần gặp người thật xin nhắn 'gặp người thật' ạ.)". Khách nhắn "áo này bảo hành mấy tháng?" thì bảng thông tin để trống ô bảo hành nên AI **không trả lời**, việc chuyển người thật.
 
 #### c) Khách từng từ chối nay nhắn lại muốn mua (chốt 23/11)
 
@@ -283,7 +287,7 @@ Yêu cầu của bạn: lấy thời tiết, khách, khu vực đưa cho AI đ�
 
 ### 4.12 Bảng thông tin cửa hàng **[CÓ MÃ, TẮT, CHƯA THỬ THẬT]**
 
-Nguồn **duy nhất** để AI trả lời khách, sửa ở `/zalo/reply`. Mặc định (bạn chốt 23/11): cửa hàng bán chủ yếu **áo điều hòa và phụ kiện áo điều hòa (trong đó có pin)**; ưu đãi vào nhóm là **giảm 10% so với giá TikTok và miễn ship**; lý do: TikTok thu phí sàn nên mua qua Zalo shop nhường lại 10%; liên hệ bảo hành qua Zalo thuận tiện hơn; cách vào nhóm. **Ô bảo hành để trống** nên AI không nói gì cụ thể về bảo hành. **Không ghi chính sách đổi trả của TikTok**; AI được chỉ dẫn không nhắc, không chê TikTok. Ô nào để trống thì AI không nói về việc đó.
+Nguồn **duy nhất** để AI trả lời khách, sửa ở `/zalo/reply`. Mặc định (bạn chốt 23/11): cửa hàng bán chủ yếu **áo điều hòa và phụ kiện áo điều hòa (trong đó có pin)**; ưu đãi vào nhóm là **ưu đãi riêng của shop và miễn ship** (trước 16/12/2026 ghi "giảm 10% so với giá TikTok"; đã bỏ con số vì khách được mời vốn mua ngoài sàn, chờ mức ưu đãi thật); lý do: TikTok thu phí sàn nên mua qua Zalo shop nhường lại một phần; liên hệ bảo hành qua Zalo thuận tiện hơn; cách vào nhóm. **Ô bảo hành để trống** nên AI không nói gì cụ thể về bảo hành. **Không ghi chính sách đổi trả của TikTok**; AI được chỉ dẫn không nhắc, không chê TikTok. Ô nào để trống thì AI không nói về việc đó.
 
 ### 4.13 Chế độ thử và chạy thật **[CÓ MÃ, MẶC ĐỊNH BẬT]**
 
@@ -445,7 +449,7 @@ Quy ước: khi hai nơi mâu thuẫn, **`CLAUDE.md` thắng**, còn mã đang c
 8. **Sao lưu ra ngoài máy chủ** đang hoãn: file sao lưu nằm cùng máy (chứa dữ liệu khách thật); mất máy là mất hết. Chưa có bằng chứng đã thử khôi phục trên máy chủ thật.
 9. **Mật khẩu quản trị** đã đổi 22/11 và **không ghi lại ở đâu**; hỏi bạn khi cần.
 10. **Pháp lý:** chưa đăng ký hộ kinh doanh (D1); chưa có xác nhận về việc nhắn khách chưa đồng ý (D3), về chuyển dữ liệu (nội dung tin khách đi sang DeepSeek), và về hạn trả lời yêu cầu dữ liệu. SMS/ZBS đang hoãn.
-11. **Rủi ro với TikTok Shop** (đánh giá của người viết, **chưa kiểm chứng** điều khoản hiện hành): Tin 1 nói thẳng "mua trực tiếp rẻ hơn TikTok 10%". Các sàn thương mại điện tử thường cấm kéo khách ra ngoài nền tảng và có thể hạn chế gian hàng. TikTok Shop là kênh bán chính nên đây có thể là rủi ro lớn hơn cả việc Zalo khóa tài khoản. Nên đọc điều khoản người bán trước khi chạy thật; nếu có rủi ro thì bỏ câu so sánh giá khỏi Tin 1 và Bảng thông tin.
+11. **Rủi ro với TikTok Shop** (đánh giá của người viết, **chưa kiểm chứng** điều khoản hiện hành): Tin 1 nói thẳng "mua trực tiếp rẻ hơn TikTok 10%" (đã bỏ con số từ 16/12/2026, nay chỉ nói "có ưu đãi riêng"). Các sàn thương mại điện tử thường cấm kéo khách ra ngoài nền tảng và có thể hạn chế gian hàng. TikTok Shop là kênh bán chính nên đây có thể là rủi ro lớn hơn cả việc Zalo khóa tài khoản. Nên đọc điều khoản người bán trước khi chạy thật; nếu có rủi ro thì bỏ câu so sánh giá khỏi Tin 1 và Bảng thông tin.
 12. **Một tài khoản cho tất cả:** tài khoản phụ bị khóa là mất cùng lúc gửi tin, thêm nhóm, tạo nhóm và trợ lý. Nên viết sẵn "kế hoạch khi bị khóa" (ai báo, dừng bộ nối, khách vẫn vào nhóm bằng link và QR, mẹ vẫn là phó nhóm của mọi nhóm nên nhóm không mất người quản lý).
 
 ### 10.4 Điều chưa ai kiểm với Zalo và DeepSeek thật
@@ -466,6 +470,8 @@ Gửi Tin 1 và Tin 2; hàm tìm người theo số và gửi tin của bộ n�
 - **Trợ lý AI:** tên gọi trên giao diện cho phần AI; luôn tự nhận là trợ lý, không giả làm người.
 
 ## Khách từ đơn TikTok và cột "Khách từ", "Đã nhắn" (11/12/2026, V83)
+
+> **Đính chính 16/12/2026 (rà soát 15/12):** đơn TikTok và đơn J&T/Viettel Post là **hai kênh bán khác nhau**. Mã vận đơn TikTok không bao giờ trùng mã J&T (kiểm 11/12/2026), và file TikTok hiện không có cột người mua, nên phần "tạo hoặc ghép khách từ file TikTok" dưới đây thực tế tạo ra 0 khách. Hướng đã duyệt: bỏ phần nối và tạo khách từ file TikTok, giữ file TikTok làm danh mục sản phẩm chuẩn, số điện thoại của khách trở lại bắt buộc (việc 10, làm sau).
 
 - Trang **Khách hàng** (`/customers`) là MỘT màn thể hiện tất cả: khách từ J&T, Viettel Post và TikTok, kèm phần danh sách mời (số khách theo tình trạng duyệt, nút duyệt hàng loạt) mà trước đây ở `/contacts` (nay tự chuyển hướng). Hai cột mới: **Khách từ** (J&T, Viettel Post, TikTok, suy ra từ vận đơn và từ file đơn TikTok; lọc được, kể cả "Chưa có số điện thoại") và **Đã nhắn** (đã có Tin 1 gửi đi hay chưa, kèm giờ).
 - **Nhập đơn TikTok tạo hoặc ghép khách** khi người dùng chọn cột người mua (ID tài khoản, số điện thoại, tên, tỉnh/quận/địa chỉ), chỉ từ dòng đã có mã vận đơn. Ghép theo thứ tự: khách của đơn J&T/Viettel Post cùng mã vận đơn, rồi số điện thoại thật, rồi ID TikTok. TikTok che số (có dấu *): số bị che bỏ qua, khách lưu bằng ID TikTok (`customer.tiktok_id`, `phone` trống). Không ghi đè tên, địa chỉ hay số có sẵn; không bao giờ xóa khách có số.
