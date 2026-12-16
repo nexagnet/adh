@@ -586,13 +586,21 @@ async function gmailBegin(account, query) {
   }
 }
 
+/** Nhìn tab J&T khi đang chờ OTP. Tab đang chuyển trang thì chạy script có thể lỗi tạm: coi là 'loading', không làm hỏng vòng chờ. */
+async function jtDetectSafe(tabId) {
+  try { return await run(tabId, jtl.jtDetect); } catch (e) {
+    if (/đã bị đóng/i.test(e.message)) throw e;
+    return { state: 'loading', inputs: [] };
+  }
+}
+
 /**
  * Chờ thư OTP mới (tối đa 2 phút). Chỉ lấy dãy số OTP, không giữ hay ghi nội dung thư.
  * Giữa các lần tải lại Gmail luôn nhìn tab J&T: J&T đã qua bước OTP thì dừng ngay (không tải lại Gmail nữa).
  */
 async function gmailWaitOtp(g, tried, jtTabId) {
   return whileVisible(g.tabId, () => waitForNewOtp({
-    jtState: async () => (await run(jtTabId, jtl.jtDetect)).state,
+    jtState: async () => (await jtDetectSafe(jtTabId)).state,
     reload: async () => { await chrome.tabs.reload(g.tabId); await waitTabComplete(g.tabId); },
     readNewCode: async () => {
       if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') return { ready: false };
@@ -689,7 +697,7 @@ async function ensureJtLogin(tabId) {
         }
         if (!w.code) {
           // Hết giờ chờ: nhìn lại J&T lần cuối trước khi báo lỗi, vì J&T có thể đã đăng nhập xong trong lúc chờ.
-          const last = await run(tabId, jtl.jtDetect);
+          const last = await jtDetectSafe(tabId);
           if (last.state !== 'otp') { log(`Hết giờ chờ thư nhưng J&T đã qua bước OTP (trạng thái: ${last.state}), chạy tiếp.`); continue; }
           throw new NeedsHuman(triedOtp.size
             ? `J&T vẫn hiện hộp OTP sau khi điền mã, và Gmail không có mã mới (đã tải lại Gmail ${w.reloads} lần trong ${Math.round(w.waitedMs / 1000)} giây). Hãy xem tab J&T.`
@@ -701,7 +709,7 @@ async function ensureJtLogin(tabId) {
         if (!r.ok) throw new NeedsHuman(r.reason);
         otpTried++; loading = 0;
         // Chờ J&T xử lý mã (có khi mất vài chục giây) trước khi tính là "bị từ chối".
-        const o = await awaitJtOutcome({ detect: () => run(tabId, jtl.jtDetect), sleep, now: Date.now });
+        const o = await awaitJtOutcome({ detect: () => jtDetectSafe(tabId), sleep, now: Date.now });
         const secs = Math.round(o.waitedMs / 1000);
         if (o.outcome === 'accepted') log(`J&T đã nhận mã OTP sau ${secs} giây (trạng thái: ${o.state}).`);
         else if (o.outcome === 'rejected') log(`J&T báo mã OTP sai hoặc hết hạn (sau ${secs} giây), sẽ tìm mã mới.`);
