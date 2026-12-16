@@ -151,133 +151,119 @@ public class BotController {
 
     // ---------- việc cần mẹ xử lý ----------
 
+    /**
+     * Trang cũ "Việc cần người thật xử lý". Từ 16/12/2026 (chủ dự án: "tích hợp việc cần xử lý vào lịch sử tin nhắn") việc nằm trong trang "Tin nhắn khách"
+     * ({@code /zalo/chat}): việc tin riêng ở thẻ "Cần xử lý" cạnh cuộc trò chuyện, việc từ nhóm ở thẻ riêng. Địa chỉ cũ vẫn mở được, chuyển sang đó.
+     */
     @GetMapping("/handoffs")
-    public String handoffs(@RequestParam(defaultValue = "false") boolean all,
-                           @RequestParam(defaultValue = "false") boolean done, Model model) {
-        var everything = handoffs.list(false);
-        long doneCount = everything.stream().filter(r -> "RESOLVED".equals(r.status())).count();
-        model.addAttribute("rows", done ? everything.stream().filter(r -> "RESOLVED".equals(r.status())).toList()
-                : (all ? everything : everything.stream().filter(r -> !"RESOLVED".equals(r.status())).toList()));
-        model.addAttribute("all", all);
-        model.addAttribute("done", done);
-        model.addAttribute("doneCount", doneCount);
-        model.addAttribute("openCount", everything.size() - doneCount + (done ? 0 : replies.openCount() + warranty.openCount()));
-        model.addAttribute("botEnabled", settings.botEnabled());
-        model.addAttribute("heldRefusals", done ? List.of() : refusals.held());
-        model.addAttribute("autoRefusals", done ? List.of() : refusals.recentAuto(14));
-        model.addAttribute("comebackTasks", done ? List.of() : comebacks.tasks());
-        model.addAttribute("comebackLifted", done ? List.of() : comebacks.recentLifted(14));
-        List<vn.shop.crm.inbox.ReplyService.Row> handoffRows = done ? List.of() : replies.handoffs();
-        // Gợi ý của Jev (nếu có) chỉ để xếp việc gấp lên đầu và nhắc người thật; không làm gì khác.
-        java.util.Map<Long, vn.shop.crm.inbox.ReplyService.Hint> hints = replies.hints(handoffRows.stream().map(vn.shop.crm.inbox.ReplyService.Row::id).toList());
-        model.addAttribute("replyHandoffs", handoffRows.stream()
-                .sorted(java.util.Comparator.comparingInt((vn.shop.crm.inbox.ReplyService.Row r) -> hints.containsKey(r.id()) ? -hints.get(r.id()).level() : 0)
-                        .thenComparing(java.util.Comparator.comparing(vn.shop.crm.inbox.ReplyService.Row::createdAt).reversed()))
-                .toList());
-        model.addAttribute("replyHints", hints);
-        model.addAttribute("warrantyCases", done ? List.of() : warranty.open());
-        model.addAttribute("stuckInbound", done ? List.of() : inbound.stuck());
-        model.addAttribute("handoffAlertOn", handoffAlert.on());
-        model.addAttribute("safetyAlerts", done ? List.of() : safety.open());
-        return "handoffs";
+    public String handoffs(@RequestParam(defaultValue = "false") boolean done) {
+        return done ? "redirect:/zalo/chat?tab=nhom&done=true" : "redirect:" + INBOX;
+    }
+
+    static final String INBOX = "/zalo/chat?tab=viec";
+    private static final java.util.regex.Pattern BACK = java.util.regex.Pattern.compile("/zalo/chat(\\?[A-Za-z0-9=&_.%-]*)?");
+
+    /** Sau khi bấm nút xử lý: quay lại đúng chỗ đang xem trên trang Tin nhắn khách. Chỉ nhận đường trong {@code /zalo/chat}, không chuyển ra ngoài. */
+    static String back(String back) {
+        return back != null && BACK.matcher(back).matches() ? back : INBOX;
     }
 
     /** Người thật đã đọc tin có thể nhắc nguy cơ an toàn pin: tắt cảnh báo đỏ. Chỉ ghi giờ bấm; không gửi gì cho khách. */
     @PostMapping("/handoffs/safety/{id}/seen")
-    public String safetySeen(@PathVariable long id, RedirectAttributes redirect) {
+    public String safetySeen(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         safety.seen(id);
         redirect.addFlashAttribute("flash", "Đã ghi nhận bạn đã xem tin về an toàn pin.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/{id}/ack")
-    public String ack(@PathVariable long id, RedirectAttributes redirect) {
+    public String ack(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         handoffs.acknowledge(id);
         redirect.addFlashAttribute("flash", "Đã nhận việc. Mẹ vào Zalo trả lời khách nhé.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/{id}/resolve")
-    public String resolve(@PathVariable long id, RedirectAttributes redirect) {
+    public String resolve(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         handoffs.resolve(id);
         redirect.addFlashAttribute("flash", "Đã xử lý xong.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     // ---------- tin riêng của khách: trợ lý AI nghi từ chối (D19) ----------
 
     @PostMapping("/handoffs/refusals/{id}/confirm")
-    public String confirmRefusal(@PathVariable long id, RedirectAttributes redirect) {
+    public String confirmRefusal(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         refusals.confirm(id);
         redirect.addFlashAttribute("flash", "Đã ghi sổ: khách từ chối, sẽ không nhắn lại.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/refusals/{id}/release")
-    public String releaseRefusal(@PathVariable long id, RedirectAttributes redirect) {
+    public String releaseRefusal(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         boolean restored = refusals.release(id);
         redirect.addFlashAttribute("flash", restored ? "Đã cho tiếp tục: khách này lại nằm trong luồng mời như trước."
                 : "Đã đóng việc này, nhưng lời mời của khách đã bị đổi ở chỗ khác nên không khôi phục.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/refusals/{id}/undo")
-    public String undoRefusal(@PathVariable long id, RedirectAttributes redirect) {
+    public String undoRefusal(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         boolean restored = refusals.undo(id);
         redirect.addFlashAttribute("flash", restored ? "Đã hoàn tác: khách không còn bị ghi từ chối, lời mời trở lại như trước."
                 : "Đã gỡ ghi từ chối, nhưng lời mời của khách đã bị đổi ở chỗ khác nên không khôi phục.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     // ---------- tin khách chưa xử lý được: khách đang bị chốt không gửi gì (ADR-0003 mục 5.1) ----------
 
     @PostMapping("/handoffs/inbound/{customerId}/seen")
-    public String seenInbound(@PathVariable long customerId, RedirectAttributes redirect) {
+    public String seenInbound(@PathVariable long customerId, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         int n = inbound.seen(customerId);
         redirect.addFlashAttribute("flash", n > 0 ? "Đã đóng các tin đang kẹt. Nếu khách không còn tin nào chờ xử lý thì hệ thống phục vụ như thường."
                 : "Khách này không còn tin nào đang kẹt.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     // ---------- trợ lý AI trả lời khách: việc chuyển người thật và nháp (D20) ----------
 
     @PostMapping("/handoffs/replies/{id}/done")
-    public String doneReply(@PathVariable long id, java.security.Principal user, RedirectAttributes redirect) {
+    public String doneReply(@PathVariable long id, java.security.Principal user, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         replies.done(id, user == null ? "người thật" : user.getName());
         redirect.addFlashAttribute("flash", "Đã xử lý xong việc trả lời khách.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     // ---------- bảo hành và khiếu nại: AI phân loại, người thật xử lý ----------
 
     @PostMapping("/handoffs/warranty/{id}/done")
-    public String doneWarranty(@PathVariable long id, java.security.Principal user, RedirectAttributes redirect) {
+    public String doneWarranty(@PathVariable long id, java.security.Principal user, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         warranty.done(id, user == null ? "người thật" : user.getName());
         redirect.addFlashAttribute("flash", "Đã xử lý xong việc bảo hành hoặc khiếu nại.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     // ---------- khách từng từ chối tự nhắn lại muốn mua (D19, docs/THIET-KE-KHACH-QUAY-LAI.md) ----------
 
     @PostMapping("/handoffs/comebacks/{id}/lift")
-    public String liftComeback(@PathVariable long id, RedirectAttributes redirect) {
+    public String liftComeback(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         comebacks.liftByHand(id);
         redirect.addFlashAttribute("flash", "Đã gỡ \"không nhắn nữa\": khách vào hàng chờ vào nhóm theo khu vực. Mẹ nhắn khách trên Zalo nhé. Số điện thoại vẫn được giữ như cũ.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/comebacks/{id}/keep")
-    public String keepComeback(@PathVariable long id, RedirectAttributes redirect) {
+    public String keepComeback(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         comebacks.dismiss(id);
         redirect.addFlashAttribute("flash", "Đã giữ nguyên: khách vẫn không được nhắn.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 
     @PostMapping("/handoffs/comebacks/{id}/undo")
-    public String undoComeback(@PathVariable long id, RedirectAttributes redirect) {
+    public String undoComeback(@PathVariable long id, @RequestParam(required = false) String back, RedirectAttributes redirect) {
         boolean restored = comebacks.undo(id);
         redirect.addFlashAttribute("flash", restored ? "Đã hoàn tác: khách lại bị đánh dấu không nhắn nữa."
                 : "Đã đánh dấu khách lại không nhắn nữa. Khách đã được thêm vào nhóm (hoặc đang được thêm) nên hệ thống không đưa ra khỏi nhóm được; mẹ tự mời ra trên Zalo nếu cần.");
-        return "redirect:/handoffs";
+        return "redirect:" + back(back);
     }
 }

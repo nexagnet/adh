@@ -97,6 +97,25 @@ public class ZaloChatView {
         return days;
     }
 
+    /** Tài khoản Zalo phụ có tin gần nhất với từng khách (để mở đúng cuộc trò chuyện từ danh sách việc). Khách chưa có tin nào thì không có trong kết quả. */
+    public Map<Long, Long> latestAccounts(java.util.Collection<Long> customerIds) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+                        SELECT DISTINCT ON (customer_id) customer_id, account_id FROM zalo_message
+                        WHERE customer_id IN (:ids) ORDER BY customer_id, at DESC, id DESC""")
+                .param("ids", customerIds)
+                .query((rs, i) -> Map.entry(rs.getLong("customer_id"), rs.getLong("account_id"))).list().stream()
+                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    /** Tên khách (kể cả khi chưa có tin nào ở tài khoản này), để trang vẫn hiện được việc của khách. */
+    public Optional<String> anyCustomerName(long customerId) {
+        return jdbc.sql("SELECT name FROM customer WHERE id = :c").param("c", customerId)
+                .query((rs, i) -> nameOf(customerId, rs.getString(1))).optional();
+    }
+
     private static String nameOf(long id, String name) {
         return name == null || name.isBlank() ? "Khách #" + id : name;
     }

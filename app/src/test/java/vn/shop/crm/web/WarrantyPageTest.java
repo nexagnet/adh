@@ -74,13 +74,19 @@ class WarrantyPageTest extends AbstractPostgresTest {
     @Test
     void viecBaoHanhHienKemDonVaDuocXuLyXong() throws Exception {
         openCase("CAO", "Khách báo pin sạc không vào điện.");
-        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
+        // Thẻ Cần xử lý: khách nằm trong danh sách với nhãn bảo hành gấp
+        mvc.perform(get("/zalo/chat").param("tab", "viec").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Bảo hành và khiếu nại")))
+                .andExpect(content().string(containsString("Bảo hành gấp")))
+                .andExpect(content().string(containsString("Pin sạc không vào điện")));
+        // Mở khách: thẻ việc đầy đủ ngay trên cuộc trò chuyện
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(customer())).with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Gấp")))
                 .andExpect(content().string(containsString("Sản phẩm lỗi hoặc hỏng")))
                 .andExpect(content().string(containsString("Khách báo pin sạc không vào điện.")))
-                .andExpect(content().string(containsString("Nháp (chưa gửi): Dạ em xin lỗi anh/chị ạ.")))
+                .andExpect(content().string(containsString("Nháp gợi ý (chưa gửi)")))
+                .andExpect(content().string(containsString("Dạ em xin lỗi anh/chị ạ.")))
                 .andExpect(content().string(containsString("Pin áo điều hòa 48V")))
                 .andExpect(content().string(containsString("T9")))
                 .andExpect(content().string(containsString("không đọc ảnh hay video")))
@@ -90,9 +96,9 @@ class WarrantyPageTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("việc trợ lý AI chuyển cho người thật")));
         long id = warranty.open().get(0).id();
         mvc.perform(post("/handoffs/warranty/{id}/done", id).with(user("me").roles("STAFF")).with(csrf()))
-                .andExpect(redirectedUrl("/handoffs"));
+                .andExpect(redirectedUrl("/zalo/chat?tab=viec"));
         assertThat(warranty.openCount()).isZero();
-        mvc.perform(get("/handoffs").with(user("me").roles("STAFF")))
-                .andExpect(content().string(not(containsString("Nháp (chưa gửi)"))));
+        mvc.perform(get("/zalo/chat").param("tab", "viec").param("customer", String.valueOf(customer())).with(user("admin").roles("OWNER")))
+                .andExpect(content().string(not(containsString("Nháp gợi ý (chưa gửi)"))));
     }
 }
