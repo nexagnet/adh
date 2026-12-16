@@ -44,12 +44,13 @@ public record CustomerColumn(String key, String label, Kind kind, String param, 
     /** Cột hiện theo danh sách đang xem: mua 1 lần có duyệt mời và lời mời, mua từ 2 lần có số lần mua và ghi chú; mọi danh sách có "Khách từ" và "Đã nhắn". */
     public static List<CustomerColumn> forSegment(Segment segment) {
         if (segment == Segment.ONE_TIME) {
-            return List.of(PHONE, NAME, ADDRESS, AREA, LAST, SOURCE, APPROVAL, INVITE, MESSAGED);
+            return List.of(PHONE, NAME, MESSAGED, ADDRESS, AREA, LAST, SOURCE, APPROVAL, INVITE);
         }
         if (segment == Segment.REPEAT) {
-            return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SOURCE, MESSAGED, NOTE);
+            return List.of(PHONE, NAME, MESSAGED, ADDRESS, AREA, PURCHASES, LAST, SOURCE, NOTE);
         }
-        return List.of(PHONE, NAME, ADDRESS, AREA, PURCHASES, LAST, SEGMENT, SOURCE, APPROVAL, MESSAGED, NOTE);
+        // "Đã nhắn" đứng ngay sau tên để khỏi cuộn ngang mới thấy (rà soát 15/12/2026, việc 14).
+        return List.of(PHONE, NAME, MESSAGED, ADDRESS, AREA, PURCHASES, LAST, SEGMENT, SOURCE, APPROVAL, NOTE);
     }
 
     /** Tiêu đề của cột theo khóa sắp xếp (cho thẻ "Sắp xếp: ..." ở thanh đang lọc). */

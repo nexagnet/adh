@@ -66,7 +66,6 @@ class NavMenuTest extends AbstractPostgresTest {
         var owner = user("admin").roles("OWNER");
         mvc.perform(get("/groups").with(owner)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Hằng ngày")))
-                .andExpect(content().string(containsString("Trợ lý trong nhóm")))
                 .andExpect(content().string(containsString("class=\"active\"")))
                 .andExpect(content().string(not(containsString(">Bot<"))));
         mvc.perform(get("/customers").param("segment", "REPEAT").with(owner)).andExpect(status().isOk())
@@ -77,7 +76,7 @@ class NavMenuTest extends AbstractPostgresTest {
     void menuCoTrangTraLoiKhachVaDeXuatAiVaToSangDungMuc() {
         var all = menu.groups("/zalo/reply").stream().flatMap(g -> g.items().stream()).toList();
         assertThat(all).extracting(NavMenu.Item::label).contains("Trợ lý AI trả lời khách", "Chiến dịch mời", "Hiệu quả chiến dịch")
-                .doesNotContain("Đề xuất của AI", "Chờ vào nhóm", "Lô nhắn hôm nay");
+                .doesNotContain("Đề xuất của AI", "Chờ vào nhóm", "Lô nhắn hôm nay", "Trợ lý trong nhóm");
         // /zalo/reply có mục riêng nên không được tô sáng thêm "Zalo tài khoản phụ".
         assertThat(all.stream().filter(NavMenu.Item::active).map(NavMenu.Item::label)).containsExactly("Trợ lý AI trả lời khách");
         assertThat(menu.groups("/zalo").stream().flatMap(g -> g.items().stream()).filter(NavMenu.Item::active)

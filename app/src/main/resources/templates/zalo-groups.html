@@ -20,10 +20,10 @@
     <div class="notice bad" th:unless="${ok}">
         <strong>Chưa đọc được danh sách nhóm</strong>
         <span th:if="${failCode == 'LOGIN_REQUIRED'}">Tài khoản phụ chưa đăng nhập. Hãy quét mã QR ở trang Zalo tài khoản phụ.</span>
-        <span th:if="${failCode == 'NOT_ACTIVE'}">Bộ nối đang dừng hoặc chưa nghe. Chọn nấc "Chỉ nghe" hoặc bấm Mở lại ở trang Zalo tài khoản phụ.</span>
-        <span th:if="${failCode == 'BUSY'}">Bộ nối đang bận, thử lại sau ít giây.</span>
-        <span th:if="${failCode == 'BRIDGE_DOWN'}">Không nối được tới bộ nối.</span>
-        <span th:if="${failCode == 'DISABLED'}">Bộ nối đang tắt.</span>
+        <span th:if="${failCode == 'NOT_ACTIVE'}">Kết nối Zalo đang dừng hoặc chưa nghe. Chọn nấc "Chỉ nghe" hoặc bấm Mở lại ở trang Zalo tài khoản phụ.</span>
+        <span th:if="${failCode == 'BUSY'}">Kết nối Zalo đang bận, thử lại sau ít giây.</span>
+        <span th:if="${failCode == 'BRIDGE_DOWN'}">Không kết nối được tới Zalo.</span>
+        <span th:if="${failCode == 'DISABLED'}">Kết nối Zalo đang tắt.</span>
         <span th:if="${failCode == 'LIST_FAILED'}">Zalo không trả danh sách (lỗi lạ). Thử lại; nếu vẫn lỗi, nhập mã nhóm tay ở trang Nhóm Zalo.</span>
     </div>
 

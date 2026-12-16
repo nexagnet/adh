@@ -31,7 +31,7 @@
 
     <div class="notice" th:if="${totalShipments == 0}">
         <strong>Chưa có dữ liệu</strong>
-        Hãy bắt đầu bằng <a th:href="@{/imports/new}">nhập file đơn hàng</a> của Viettel Post hoặc J&amp;T.
+        Hãy bắt đầu bằng <a th:href="@{/imports/new}">nhập file đơn hàng</a> J&amp;T.
     </div>
 
     <div class="notice" th:if="${!weatherAlerts.isEmpty()}">
@@ -168,10 +168,6 @@
             <a class="card" th:href="@{/campaigns}">
                 <div class="big" th:text="${invites.sent}">0</div>
                 <div class="label">Lời mời đã gửi</div>
-            </a>
-            <a class="card" th:href="@{/campaigns}">
-                <div class="big" th:text="${invites.clicked}">0</div>
-                <div class="label">Lượt bấm link (chưa phải đã vào nhóm)</div>
             </a>
             <a class="card" th:href="@{/groups}">
                 <div class="big" th:text="${invites.openGroups}">0</div>

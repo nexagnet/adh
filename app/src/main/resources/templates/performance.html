@@ -57,7 +57,7 @@
 
     <section class="panel stack" id="tiktok" data-sub="So với TikTok">
         <h2>Ưu đãi nhóm có lời hơn bán trên TikTok không?</h2>
-        <p class="hint">Hệ thống không có dữ liệu đơn TikTok, nên không đo được doanh thu TikTok thật. Thay vào đó, với đúng những đơn đã bán qua nhóm, hệ thống tính xem
+        <p class="hint">File đơn TikTok không có giá bán hay doanh thu, nên không đo được doanh thu TikTok thật. Thay vào đó, với đúng những đơn đã bán qua nhóm, hệ thống tính xem
             nếu bán trên TikTok (giá cao hơn <span th:text="${settings.discountPercent}">10</span>%) thì TikTok thu bao nhiêu, rồi so với tiền ưu đãi và tiền ship mình bỏ ra.</p>
         <div th:if="${total.masked or total.economics == null or total.economics.breakEvenFeePercent == null}" class="notice">
             <strong>Chưa đủ số liệu.</strong> Cần có người vào nhóm đã mua và đơn đã được đối soát (nhập file "Lịch sử đối soát" J&amp;T) mới tính được.

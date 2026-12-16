@@ -167,7 +167,6 @@
             <div class="stack">
                 <div><span class="badge" th:text="${inviteState.invitation}">Chưa mời</span></div>
                 <p class="muted" th:if="${detail.customer.segment.name() != 'ONE_TIME'}">Khách này không nằm trong danh sách mời.</p>
-                <p class="muted" th:if="${detail.customer.segment.name() == 'ONE_TIME'}">«Đã bấm» chỉ là lượt bấm link, không phải đã vào nhóm.</p>
             </div>
         </div>
 

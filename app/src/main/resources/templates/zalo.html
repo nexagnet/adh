@@ -68,7 +68,7 @@
 
     <div class="notice bad" th:if="${enabled and bridge.accountOk != null and !bridge.accountOk}">
         <strong>Đăng nhập nhầm tài khoản</strong>
-        Tài khoản vừa đăng nhập không phải tài khoản phụ đã khai báo. Bộ nối từ chối và đăng xuất tài khoản đó.
+        Tài khoản vừa đăng nhập không phải tài khoản phụ đã khai báo. Hệ thống từ chối và đăng xuất tài khoản đó.
     </div>
 
     <nav class="tabs" aria-label="Các phần của trang Zalo">
@@ -232,7 +232,7 @@
             <ul>
                 <li>Chỉ gửi <strong>Tin 1</strong> cho khách của chiến dịch <strong>đã được bạn duyệt</strong>, mỗi khách đúng một lần, không bao giờ gửi cho người đã từ chối.</li>
                 <li>Gửi từng tin một, nghỉ <strong>cố định</strong> giữa hai tin, chỉ trong khung giờ <span th:text="${msg.windowStart}">08:00</span>–<span th:text="${msg.windowEnd}">20:00</span>.</li>
-                <li>Hạn mức ngày tính theo số khách được nhắn chủ động (Tin 1 và các tin nhắc lần 2, 3), tối đa <span th:text="${msg.maxDaily}">50</span> khách mỗi ngày. Tin trả lời khách đã nhắn mình không tính vào số này.</li>
+                <li>Hạn mức ngày tính theo số khách được nhắn chủ động (Tin 1), tối đa <span th:text="${msg.maxDaily}">50</span> khách mỗi ngày. Tin trả lời khách đã nhắn mình không tính vào số này.</li>
                 <li>Zalo cảnh báo hoặc có lỗi lạ thì hệ thống <strong>tự dừng</strong> và chờ bạn bấm Mở lại. Mỗi chiến dịch có thể đặt chặt hơn nhưng không bao giờ nới được.</li>
             </ul>
         </details>

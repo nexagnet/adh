@@ -10,6 +10,7 @@ import vn.shop.crm.AbstractPostgresTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -43,7 +44,21 @@ class CampaignStepsWebTest extends AbstractPostgresTest {
     }
 
     @Test
-    void trangHienOSoLanGuiVaDieuKienGuiTinNhac() throws Exception {
+    void tinNhacDongBangNenChienDichMotLanKhongHienOSoLanGui() throws Exception {
+        // Rà soát 15/12/2026, việc 14: tin nhắc lần 2, 3 đang đóng băng, chiến dịch gửi 1 lần không mời đặt thêm.
+        mvc.perform(get("/campaigns/" + id + "?tab=tin").with(user("admin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tin gửi khách")))
+                .andExpect(content().string(containsString("Sửa nội dung Tin 1")))
+                .andExpect(content().string(not(containsString("Số lần gửi mời"))))
+                .andExpect(content().string(not(containsString("Tin nhắc lần 2"))))
+                .andExpect(content().string(not(containsString("Mẫu Tin 1 cho chiến dịch gửi nhiều lần"))));
+    }
+
+    @Test
+    void chienDichDaDatGuiNhieuLanVanThayDieuKienGuiTinNhac() throws Exception {
+        mvc.perform(post("/campaigns/" + id + "/touches").with(user("admin")).with(csrf()).param("touches", "2")
+                .param("text2", "Em nhắn lại phòng khi mình chưa kịp xem ạ.").param("gap2", "4"));
         mvc.perform(get("/campaigns/" + id + "?tab=tin").with(user("admin")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Số lần gửi mời")))

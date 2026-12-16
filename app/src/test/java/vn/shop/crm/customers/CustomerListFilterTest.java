@@ -62,6 +62,27 @@ class CustomerListFilterTest extends AbstractPostgresTest {
     }
 
     @Test
+    void theKhachHienNhomHangDaMuaVaCotDaNhanDungNgaySauTen() throws Exception {
+        // Rà soát 15/12/2026, việc 14: thẻ khách cho biết khách đã mua nhóm hàng nào; "Đã nhắn" không còn nằm cuối bảng.
+        long batch = jdbc.sql("INSERT INTO import_batch (carrier, filename, sha256, file_content) VALUES ('JT_EXPRESS', 'f.csv', 'x', '\\x00') RETURNING id")
+                .query(Long.class).single();
+        int[] n = {0};
+        for (String goods : List.of("Áo điều hòa xanh size L", "pin 20000mAh")) {
+            jdbc.sql("""
+                    INSERT INTO shipment (carrier, tracking_no, receiver_phone_raw, receiver_phone, created_on, raw_status, status_key,
+                                          canonical_status, goods, raw_payload, first_batch_id, last_batch_id)
+                    VALUES ('JT_EXPRESS', :t, :p, :p, now(), 'x', 'x', 'DELIVERED', :g, '{}'::jsonb, :b, :b)""")
+                    .param("t", "JT" + (++n[0])).param("p", "+84901000001").param("g", goods).param("b", batch).update();
+        }
+        assertThat(customers.boughtGroupLabels(List.of(an, be))).containsExactly(Map.entry(an, "Áo điều hòa, Pin"));
+        String html = mvc.perform(get("/customers").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đã mua: Áo điều hòa, Pin")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String head = html.substring(html.indexOf("<thead"), html.indexOf("</thead>"));
+        assertThat(head.indexOf(">Đã nhắn<")).isPositive().isLessThan(head.indexOf(">Địa chỉ<"));
+    }
+    @Test
     void macDinhMoiMuaNhatTruocVaKhachChuaCoNgayXuongCuoi() {
         assertThat(names(Map.of())).containsExactly("Hoàng Em", "Trần Thị Bé", "Lê Văn Cần", "Nguyễn Văn An", "Phạm Đức Dũng");
     }

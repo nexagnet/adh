@@ -144,6 +144,36 @@ public class CustomerService {
         this.clock = clock;
     }
 
+    /**
+     * Nhóm hàng khách đã mua (đơn giao thành công), cho dòng "Đã mua: ..." ở bảng khách. Cùng cách phân nhóm với bộ lọc chiến dịch: nhóm đã duyệt
+     * từ sản phẩm TikTok hoặc kết quả AI đã áp dụng, không thì từ khóa trên tên hàng. Khách chưa có đơn giao thành công thì không có trong kết quả;
+     * khách chỉ có đơn không rõ tên hàng thì là "Chưa rõ tên hàng".
+     */
+    public Map<Long, String> boughtGroupLabels(java.util.Collection<Long> customerIds) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, java.util.EnumSet<vn.shop.crm.contact.ProductGroup>> groups = new java.util.HashMap<>();
+        jdbc.sql("SELECT c.id AS id, s.goods AS goods, " + vn.shop.crm.products.ProductGroupSql.ASSIGNED_ARRAY + " AS assigned "
+                        + "FROM customer c JOIN shipment s ON s.receiver_phone = c.phone AND s.canonical_status = 'DELIVERED' "
+                        + "WHERE c.id IN (:ids)")
+                .param("ids", customerIds)
+                .query((rs, n) -> {
+                    var assigned = rs.getArray("assigned") == null ? null : (String[]) rs.getArray("assigned").getArray();
+                    groups.computeIfAbsent(rs.getLong("id"), k -> java.util.EnumSet.noneOf(vn.shop.crm.contact.ProductGroup.class))
+                            .addAll(vn.shop.crm.contact.ProductGroup.of(rs.getString("goods"), assigned));
+                    return 0;
+                }).list();
+        Map<Long, String> out = new java.util.HashMap<>();
+        groups.forEach((id, set) -> {
+            if (set.size() > 1) {
+                set.remove(vn.shop.crm.contact.ProductGroup.CHUA_RO);
+            }
+            out.put(id, set.stream().map(vn.shop.crm.contact.ProductGroup::label).collect(java.util.stream.Collectors.joining(", ")));
+        });
+        return out;
+    }
+
     private LocalDateTime now() {
         return LocalDateTime.now(clock);
     }

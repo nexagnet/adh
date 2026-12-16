@@ -52,7 +52,7 @@ class CampaignScheduleWebTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Việc thêm khách vào nhóm theo khách")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Điều kiện gửi riêng"))));
         mvc.perform(get("/campaigns/" + id + "?tab=tin").with(user("admin"))).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Số lần gửi mời")));
+                .andExpect(content().string(containsString("Tin gửi khách")));
     }
 
     @Test

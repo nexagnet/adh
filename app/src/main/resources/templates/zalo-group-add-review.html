@@ -30,8 +30,8 @@
                 <td th:text="${#temporals.format(row.localDispatchedAt(), 'dd/MM HH:mm')}"></td>
                 <td>
                     <p th:if="${row.result != null}" th:text="${row.result}"></p>
-                    <p th:if="${row.providerOutcome != null}" th:text="|Bộ nối đã báo ${row.providerOutcome}|"></p>
-                    <p th:if="${!row.canConfirm and row.invitationId != null}">Đang chờ kết quả từ bộ nối</p>
+                    <p th:if="${row.providerOutcome != null}" th:text="|Zalo đã báo ${row.providerOutcome}|"></p>
+                    <p th:if="${!row.canConfirm and row.invitationId != null}">Đang chờ kết quả từ Zalo</p>
                     <p th:if="${row.invitationId == null}">Lời mời đã xóa. Kiểm đếm trên Zalo rồi cập nhật số khách ở trang Nhóm Zalo.</p>
                     <form class="stack" th:if="${row.canConfirm}" th:action="@{/zalo/group-add-review/{id}(id=${row.id},account=${row.accountId})}" method="post">
                         <label>Lý do xác nhận <input name="note" required maxlength="300"></label>
