@@ -26,6 +26,23 @@ public final class ExchangeRule {
     private ExchangeRule() {
     }
 
+    /**
+     * Mọi tín hiệu nhận đơn đổi lấy một lần cho cả lượt tính: từ khóa chủ cửa hàng khai, và các tên hàng mà kết quả AI (Jev) ĐÃ CÓ TÁC DỤNG ghi là
+     * đơn đổi, gửi bù hay trả hàng (rà soát 15/12/2026, việc 8; AI thấy đơn đổi mà từ khóa không thì phải có người duyệt mới có tác dụng).
+     */
+    public record Signals(ExchangeMarkers.Markers markers, java.util.Set<String> aiExchangeGoods) {
+        public static Signals of(ExchangeMarkers.Markers markers) {
+            return new Signals(markers, java.util.Set.of());
+        }
+    }
+
+    public static boolean detect(String goods, String orderRef, String rawStatus, Signals signals) {
+        if (goods != null && signals != null && signals.aiExchangeGoods().contains(goods)) {
+            return true;
+        }
+        return isExchange(goods, orderRef, rawStatus, signals == null ? null : signals.markers());
+    }
+
     public static boolean isExchange(String goods, String orderRef, String rawStatus, ExchangeMarkers.Markers markers) {
         if (goods != null && BUILT_IN.matcher(normalize(goods)).find()) {
             return true;

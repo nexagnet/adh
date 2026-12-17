@@ -29,7 +29,9 @@ class JevProductClassifierTest {
         return new DecisionClient.Answers(Map.of(
                 "AO_DIEU_HOA", new DecisionClient.NoulAnswer(ao),
                 "PIN", new DecisionClient.NoulAnswer(pin),
-                "PHU_KIEN_KHAC", new DecisionClient.NoulAnswer(other)), "jev-1.14.0");
+                "PHU_KIEN_KHAC", new DecisionClient.NoulAnswer(other),
+                "HANG_KHAC", new DecisionClient.NoulAnswer(0.01),
+                "DON_DOI", new DecisionClient.NoulAnswer(0.02)), "jev-1.14.0");
     }
 
     private JevProductClassifier jev(boolean enabled, int calls, int limit, Optional<DecisionClient.Answers> reply) {
@@ -52,7 +54,7 @@ class JevProductClassifierTest {
         var out = jev(true, 0, 3000, Optional.of(answers(0.97, 0.02, 0.01))).classify(one());
         // chưa nạp thông tin hàng: chỉ gửi tên và phân loại
         assertThat(states).singleElement().asString().isEqualTo("Tên sản phẩm: Áo điều hòa quạt đôi\nPhân loại hàng: Size L");
-        assertThat(asked.getFirst()).containsOnlyKeys("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC")
+        assertThat(asked.getFirst()).containsOnlyKeys("AO_DIEU_HOA", "PIN", "PHU_KIEN_KHAC", "HANG_KHAC", "DON_DOI")
                 .allSatisfy((k, q) -> assertThat(q).isInstanceOf(DecisionClient.Noul.class));
         assertThat(out).isPresent();
         assertThat(out.get()).singleElement().satisfies(s -> {
@@ -70,15 +72,29 @@ class JevProductClassifierTest {
                 .containsSubsequence("KHÔNG phải sản phẩm đang hỏi", "Bộ mẫu gồm pin và quạt.", "Sản phẩm đang hỏi:", "Áo điều hòa quạt đôi");
     }
 
+    /** Rà soát 15/12/2026, việc 8: cùng một lượt hỏi luôn cả loại đơn (đơn đổi, gửi bù, trả hàng). */
+    @Test
+    void hoiLuonLoaiDonVaCauDoGopVaoDoChac() {
+        var groups = Map.of(ProductGroup.AO_DIEU_HOA, 0.05, ProductGroup.PIN, 0.95, ProductGroup.PHU_KIEN_KHAC, 0.1, ProductGroup.HANG_KHAC, 0.02);
+        var s = JevProductClassifier.decide(1, groups, 0.8).orElseThrow();
+        assertThat(s.groups()).containsExactly(ProductGroup.PIN);
+        assertThat(s.exchange()).isTrue();
+        assertThat(s.confidence()).isEqualTo(0.8);
+        assertThat(JevProductClassifier.decide(1, groups, 0.03).orElseThrow().exchange()).isFalse();
+        assertThat(JevProductClassifier.decide(1, groups).orElseThrow().exchange()).isNull();
+        var out = jev(true, 0, 3000, Optional.of(answers(0.97, 0.02, 0.01))).classify(one());
+        assertThat(out.orElseThrow().getFirst().exchange()).isFalse();
+    }
+
     @Test
     void nhieuNhomVaDoChacLaMucThapNhat() {
         var s = JevProductClassifier.decide(1, Map.of(ProductGroup.AO_DIEU_HOA, 0.9, ProductGroup.PIN, 0.7,
-                ProductGroup.PHU_KIEN_KHAC, 0.05)).orElseThrow();
+                ProductGroup.PHU_KIEN_KHAC, 0.05, ProductGroup.HANG_KHAC, 0.1)).orElseThrow();
         assertThat(s.groups()).containsExactlyInAnyOrder(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN);
         assertThat(s.confidence()).isEqualTo(0.7);
         // không nhóm nào từ 0,5: không đề xuất
         assertThat(JevProductClassifier.decide(1, Map.of(ProductGroup.AO_DIEU_HOA, 0.2, ProductGroup.PIN, 0.3,
-                ProductGroup.PHU_KIEN_KHAC, 0.4))).isEmpty();
+                ProductGroup.PHU_KIEN_KHAC, 0.4, ProductGroup.HANG_KHAC, 0.3))).isEmpty();
     }
 
     @Test

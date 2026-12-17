@@ -29,8 +29,9 @@ public class ProductGroupService {
 
     private static final Logger log = LoggerFactory.getLogger(ProductGroupService.class);
 
-    /** Ba nhóm gán được (nhóm "Chưa rõ" chỉ là tình trạng thiếu tên hàng, không gán). */
-    public static final List<ProductGroup> ASSIGNABLE = List.of(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN, ProductGroup.PHU_KIEN_KHAC);
+    /** Các nhóm gán được (nhóm "Chưa rõ" chỉ là tình trạng thiếu tên hàng, không gán). Hàng khác thêm 16/12/2026 (rà soát, việc 7). */
+    public static final List<ProductGroup> ASSIGNABLE = List.of(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN, ProductGroup.PHU_KIEN_KHAC,
+            ProductGroup.HANG_KHAC);
     /** Độ chắc tối thiểu để nút "Nhận các đề xuất AI chắc chắn" duyệt hàng loạt. */
     public static final double BULK_AI_MIN = 0.85;
     /** Số sản phẩm tối đa hiển thị một lần. */
@@ -64,9 +65,21 @@ public class ProductGroupService {
     });
     private final java.util.concurrent.atomic.AtomicLong activeRun = new java.util.concurrent.atomic.AtomicLong(-1);
 
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    /** Kết quả AI cho tên hàng vừa có hoặc mất tác dụng: loại đơn (đơn đổi) đổi cách đếm lần mua nên khách cần được tính lại. */
+    public record GoodsRulesChanged() {
+    }
+
     public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai) {
+        this(jdbc, ai, e -> { });
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai, org.springframework.context.ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.ai = ai;
+        this.events = events;
     }
 
     @jakarta.annotation.PreDestroy
@@ -333,9 +346,14 @@ public class ProductGroupService {
     }
 
     public record RunRow(long id, String provider, String status, int total, int processed, int applied, int skipped,
-                         double minConfidence, String createdBy, java.time.OffsetDateTime createdAt) {
+                         double minConfidence, String createdBy, java.time.OffsetDateTime createdAt, boolean shadow) {
         public boolean running() {
             return "RUNNING".equals(status);
+        }
+
+        /** Lần chạy xem trước đã xong: bật dùng thật được. */
+        public boolean activatable() {
+            return shadow && "DONE".equals(status);
         }
 
         public boolean undoable() {
@@ -343,7 +361,19 @@ public class ProductGroupService {
         }
     }
 
-    public record LowConfidence(String goods, Set<ProductGroup> groups, double confidence, long shipments) {
+    /**
+     * Một kết quả AI chưa có tác dụng, chờ người duyệt: dưới ngưỡng chắc, hoặc (lần chạy xem trước, hay khi AI thấy đơn đổi mà từ khóa không)
+     * AI và từ khóa lệch nhau. {@code exchange}/{@code keywordExchange}: AI và từ khóa có coi là đơn đổi, gửi bù, trả hàng không.
+     */
+    public record LowConfidence(String goods, Set<ProductGroup> groups, double confidence, long shipments, Set<ProductGroup> keywordGroups,
+                                Boolean exchange, Boolean keywordExchange, Boolean agrees) {
+        public LowConfidence(String goods, Set<ProductGroup> groups, double confidence, long shipments) {
+            this(goods, groups, confidence, shipments, null, null, null, null);
+        }
+
+        public boolean disagrees() {
+            return Boolean.FALSE.equals(agrees);
+        }
     }
 
     private static final String PENDING_GOODS = "SELECT s.goods AS g, count(*) AS n FROM shipment s WHERE s.goods IS NOT NULL "
@@ -379,25 +409,28 @@ public class ProductGroupService {
         jdbc.sql("UPDATE goods_ai_run SET status = 'FAILED', finished_at = now() WHERE status = 'RUNNING' AND id <> :a")
                 .param("a", activeRun.get()).update();
         return jdbc.sql("""
-                        SELECT id, provider, status, total, processed, applied, skipped, min_confidence, created_by, created_at
+                        SELECT id, provider, status, total, processed, applied, skipped, min_confidence, created_by, created_at, shadow
                         FROM goods_ai_run ORDER BY id DESC LIMIT 10""")
                 .query((rs, i) -> new RunRow(rs.getLong("id"), rs.getString("provider"), rs.getString("status"),
                         rs.getInt("total"), rs.getInt("processed"), rs.getInt("applied"), rs.getInt("skipped"),
                         rs.getBigDecimal("min_confidence").doubleValue(), rs.getString("created_by"),
-                        rs.getObject("created_at", java.time.OffsetDateTime.class)))
+                        rs.getObject("created_at", java.time.OffsetDateTime.class), rs.getBoolean("shadow")))
                 .list();
     }
 
     /** Kết quả AI dưới ngưỡng chắc (chưa có tác dụng), để người xem và duyệt tay. */
     public List<LowConfidence> lowConfidence(int limit) {
         return jdbc.sql("""
-                        SELECT r.goods, r.groups, r.confidence,
+                        SELECT r.goods, r.groups, r.confidence, r.keyword_groups, r.exchange, r.keyword_exchange, r.agrees,
                                (SELECT count(*) FROM shipment s WHERE s.goods = r.goods) AS n
                         FROM goods_ai_rule r JOIN goods_ai_run g ON g.id = r.run_id AND g.status <> 'UNDONE'
-                        WHERE NOT r.applied ORDER BY n DESC, r.goods LIMIT :n""")
+                        WHERE NOT r.applied AND (NOT g.shadow OR r.agrees IS NOT TRUE)
+                        ORDER BY (r.agrees IS NOT FALSE), n DESC, r.goods LIMIT :n""")
                 .param("n", Math.max(1, limit))
                 .query((rs, i) -> new LowConfidence(rs.getString("goods"), groupsOf(rs.getArray("groups")),
-                        rs.getBigDecimal("confidence").doubleValue(), rs.getLong("n")))
+                        rs.getBigDecimal("confidence").doubleValue(), rs.getLong("n"),
+                        rs.getArray("keyword_groups") == null ? null : groupsOf(rs.getArray("keyword_groups")),
+                        (Boolean) rs.getObject("exchange"), (Boolean) rs.getObject("keyword_exchange"), (Boolean) rs.getObject("agrees")))
                 .list();
     }
 
@@ -406,20 +439,29 @@ public class ProductGroupService {
      * dưới thì chờ duyệt tay). Hoàn tác được ({@link #undoGoodsRun}). Trả mã lần chạy.
      */
     public long startGoodsRun(String provider, String by) {
+        return startGoodsRun(provider, by, false);
+    }
+
+    /**
+     * Như trên; {@code shadow} = chạy XEM TRƯỚC (rà soát 15/12/2026, việc 8): ghi kết quả và so với từ khóa nhưng chưa áp dụng tên nào. Người dùng
+     * duyệt từng tên AI và từ khóa lệch nhau, rồi bấm "Bật dùng thật" ({@link #activateGoodsRun}) cho các tên khớp.
+     */
+    public long startGoodsRun(String provider, String by, boolean shadow) {
         var backend = ai.enabled(provider).orElseThrow(() -> new ImportException("Nhà cung cấp AI này đang tắt hoặc chưa có khóa."));
         long id;
         try {
             id = jdbc.sql("""
-                            INSERT INTO goods_ai_run (provider, status, min_confidence, created_by)
-                            VALUES (:p, 'RUNNING', :m, :by) RETURNING id""")
-                    .param("p", backend.name()).param("m", RUN_MIN_CONFIDENCE).param("by", by).query(Long.class).single();
+                            INSERT INTO goods_ai_run (provider, status, min_confidence, created_by, shadow)
+                            VALUES (:p, 'RUNNING', :m, :by, :shadow) RETURNING id""")
+                    .param("p", backend.name()).param("m", RUN_MIN_CONFIDENCE).param("by", by).param("shadow", shadow)
+                    .query(Long.class).single();
         } catch (org.springframework.dao.DuplicateKeyException e) {
             throw new ImportException("Đang có một lần chạy khác, hãy chờ nó xong.");
         }
         activeRun.set(id);
         runner.execute(() -> {
             try {
-                runGoods(id, backend);
+                runGoods(id, backend, shadow);
             } catch (RuntimeException e) {
                 jdbc.sql("UPDATE goods_ai_run SET status = 'FAILED', finished_at = now() WHERE id = :id AND status = 'RUNNING'")
                         .param("id", id).update();
@@ -432,6 +474,10 @@ public class ProductGroupService {
 
     /** Thân lần chạy (đồng bộ). Tách riêng để test chạy thẳng. */
     void runGoods(long runId, ProductClassifierBackend backend) {
+        runGoods(runId, backend, false);
+    }
+
+    void runGoods(long runId, ProductClassifierBackend backend, boolean shadow) {
         List<GoodsLine> pending = pendingGoods(RUN_MAX_GOODS);
         jdbc.sql("UPDATE goods_ai_run SET total = :t WHERE id = :id").param("t", pending.size()).param("id", runId).update();
         int processed = 0;
@@ -453,13 +499,22 @@ public class ProductGroupService {
                 return;
             }
             for (ProductAiClassifier.Suggestion sg : result.get()) {
-                boolean apply = sg.confidence() >= RUN_MIN_CONFIDENCE;
+                String goods = chunk.get((int) sg.id() - 1).goods();
+                Set<ProductGroup> keyword = ProductGroup.of(goods);
+                boolean keywordExchange = vn.shop.crm.customers.ExchangeRule.isExchange(goods, null, null, null);
+                boolean agrees = sg.groups().equals(keyword) && (sg.exchange() == null || sg.exchange() == keywordExchange);
+                // AI chỉ được siết: AI thấy đơn đổi mà từ khóa không thì luôn chờ người duyệt (đơn đổi làm khách bị đếm ít lần mua đi)
+                boolean apply = !shadow && sg.confidence() >= RUN_MIN_CONFIDENCE && !(Boolean.TRUE.equals(sg.exchange()) && !keywordExchange);
                 int n = jdbc.sql("""
-                                INSERT INTO goods_ai_rule (goods, groups, confidence, applied, run_id)
-                                VALUES (:g, CAST(:groups AS text[]), :c, :a, :run) ON CONFLICT (goods) DO NOTHING""")
-                        .param("g", chunk.get((int) sg.id() - 1).goods())
+                                INSERT INTO goods_ai_rule (goods, groups, confidence, applied, run_id, exchange, keyword_groups, keyword_exchange, agrees)
+                                VALUES (:g, CAST(:groups AS text[]), :c, :a, :run, :ex, CAST(:kw AS text[]), :kwex, :agrees)
+                                ON CONFLICT (goods) DO NOTHING""")
+                        .param("g", goods)
                         .param("groups", sg.groups().stream().map(Enum::name).toArray(String[]::new))
-                        .param("c", Math.round(sg.confidence() * 100) / 100.0).param("a", apply).param("run", runId).update();
+                        .param("c", Math.round(sg.confidence() * 100) / 100.0).param("a", apply).param("run", runId)
+                        .param("ex", sg.exchange(), java.sql.Types.BOOLEAN)
+                        .param("kw", keyword.stream().map(Enum::name).toArray(String[]::new))
+                        .param("kwex", keywordExchange).param("agrees", agrees).update();
                 if (n > 0) {
                     if (apply) {
                         applied++;
@@ -473,6 +528,28 @@ public class ProductGroupService {
                     .param("p", processed).param("a", applied).param("s", skipped).param("id", runId).update();
         }
         jdbc.sql("UPDATE goods_ai_run SET status = 'DONE', finished_at = now() WHERE id = :id").param("id", runId).update();
+        if (applied > 0) {
+            events.publishEvent(new GoodsRulesChanged());
+        }
+    }
+
+    /**
+     * Bật dùng thật một lần chạy xem trước: áp dụng các tên mà AI và từ khóa ra cùng kết quả và AI đủ chắc. Tên lệch nhau vẫn chờ duyệt từng tên
+     * ({@link #approveGoods}). Trả số tên vừa áp dụng.
+     */
+    @Transactional
+    public int activateGoodsRun(long id) {
+        String status = jdbc.sql("SELECT status FROM goods_ai_run WHERE id = :id AND shadow FOR UPDATE").param("id", id)
+                .query(String.class).optional().orElseThrow(() -> new ImportException("Không tìm thấy lần chạy xem trước này."));
+        if (!"DONE".equals(status)) {
+            throw new ImportException("Lần chạy chưa xong, hãy chờ nó xong rồi bật dùng thật.");
+        }
+        int n = jdbc.sql("UPDATE goods_ai_rule SET applied = TRUE WHERE run_id = :id AND agrees AND confidence >= :m AND NOT applied")
+                .param("id", id).param("m", RUN_MIN_CONFIDENCE).update();
+        jdbc.sql("UPDATE goods_ai_run SET shadow = FALSE, applied = applied + :n, skipped = GREATEST(0, skipped - :n) WHERE id = :id")
+                .param("n", n).param("id", id).update();
+        events.publishEvent(new GoodsRulesChanged());
+        return n;
     }
 
     /** Hoàn tác một lần chạy: xóa mọi kết quả của nó, phân loại quay về TikTok hoặc từ khóa. */
@@ -485,11 +562,16 @@ public class ProductGroupService {
         }
         jdbc.sql("DELETE FROM goods_ai_rule WHERE run_id = :id").param("id", id).update();
         jdbc.sql("UPDATE goods_ai_run SET status = 'UNDONE', undone_at = now() WHERE id = :id").param("id", id).update();
+        events.publishEvent(new GoodsRulesChanged());
     }
 
     /** Duyệt tay một kết quả dưới ngưỡng chắc. */
     @Transactional
     public boolean approveGoods(String goods) {
-        return jdbc.sql("UPDATE goods_ai_rule SET applied = TRUE WHERE goods = :g AND NOT applied").param("g", goods).update() > 0;
+        boolean changed = jdbc.sql("UPDATE goods_ai_rule SET applied = TRUE WHERE goods = :g AND NOT applied").param("g", goods).update() > 0;
+        if (changed) {
+            events.publishEvent(new GoodsRulesChanged());
+        }
+        return changed;
     }
 }

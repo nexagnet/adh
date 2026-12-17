@@ -205,6 +205,7 @@
             <select name="provider" aria-label="Nhà cung cấp AI">
                 <option th:each="p : ${providers}" th:value="${p}" th:text="${p == 'jev'} ? 'Jev (TypeSafe)' : 'DeepSeek'">Jev</option>
             </select>
+            <label><input type="checkbox" name="shadow" value="true" checked> Chạy xem trước (chưa có tác dụng, duyệt xong mới bật)</label>
             <button type="submit" class="btn">Chạy một lần</button>
         </form>
         <p class="hint" th:unless="${aiEnabled}">Chưa có nhà cung cấp AI nào bật (cần khóa Jev hoặc APP_AI_ENABLED ở máy chủ).</p>
@@ -215,12 +216,16 @@
                 <tr th:each="r : ${runs}">
                     <td th:text="${r.id}">1</td>
                     <td th:text="${r.provider}">jev</td>
-                    <td th:text="${r.status == 'RUNNING'} ? 'Đang chạy' : (${r.status == 'DONE'} ? 'Xong' : (${r.status == 'UNDONE'} ? 'Đã hoàn tác' : 'Lỗi hoặc dừng giữa chừng'))">Xong</td>
+                    <td><span th:text="${r.status == 'RUNNING'} ? 'Đang chạy' : (${r.status == 'DONE'} ? 'Xong' : (${r.status == 'UNDONE'} ? 'Đã hoàn tác' : 'Lỗi hoặc dừng giữa chừng'))">Xong</span>
+                        <span class="badge info" th:if="${r.shadow}">Xem trước</span></td>
                     <td><span th:text="${r.processed}">0</span>/<span th:text="${r.total}">0</span></td>
                     <td th:text="${r.applied}">0</td>
                     <td th:text="${r.skipped}">0</td>
                     <td th:text="${#temporals.format(r.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
                     <td>
+                        <form class="inline" th:if="${r.activatable()}" th:action="@{/product-groups/goods-run/{id}/activate(id=${r.id})}" method="post">
+                            <button type="submit" class="btn sm">Bật dùng thật</button>
+                        </form>
                         <form class="inline" th:if="${r.undoable()}" th:action="@{/product-groups/goods-run/{id}/undo(id=${r.id})}" method="post">
                             <button type="submit" class="btn secondary sm">Hoàn tác</button>
                         </form>
@@ -229,14 +234,19 @@
             </table>
         </div>
         <div th:if="${!lowConfidence.isEmpty()}">
-            <h3>Chờ bạn duyệt (AI chưa đủ chắc)</h3>
+            <h3>Chờ bạn duyệt</h3>
+            <p class="hint">Tên AI và từ khóa lệch nhau đứng đầu; còn lại là tên AI chưa đủ chắc. Bấm Duyệt là dùng kết quả của AI cho tên đó;
+                không duyệt thì vẫn dùng từ khóa. «Đơn đổi» nghĩa là đơn đổi, gửi bù hay trả hàng, không tính là một lần mua.</p>
             <div class="table-wrap">
                 <table data-filter>
-                    <tr><th>Tên hàng</th><th>Số đơn</th><th>AI đề xuất</th><th>Độ chắc</th><th></th></tr>
+                    <tr><th>Tên hàng</th><th>Số đơn</th><th>AI đề xuất</th><th>Từ khóa</th><th>Độ chắc</th><th></th></tr>
                     <tr th:each="l : ${lowConfidence}">
-                        <td th:text="${l.goods}">quạt</td>
+                        <td><span th:text="${l.goods}">quạt</span> <span class="badge warn" th:if="${l.disagrees()}">Lệch từ khóa</span></td>
                         <td th:text="${l.shipments}">0</td>
-                        <td><span th:each="g, st : ${l.groups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span></td>
+                        <td><span th:each="g, st : ${l.groups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span><span
+                                th:if="${l.exchange == true}"> · Đơn đổi</span></td>
+                        <td><span th:each="g, st : ${l.keywordGroups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span><span
+                                th:if="${l.keywordExchange == true}"> · Đơn đổi</span></td>
                         <td th:text="${#numbers.formatInteger(l.confidence * 100, 1)} + '%'">70%</td>
                         <td>
                             <form class="inline" th:action="@{/product-groups/goods-approve}" method="post">

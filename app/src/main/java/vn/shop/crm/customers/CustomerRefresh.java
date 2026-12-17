@@ -40,6 +40,13 @@ public class CustomerRefresh implements ApplicationRunner {
         log.info("Đã tính lại {} số điện thoại sau khi đổi cách nhận biết đơn đổi", n);
     }
 
+    /** Kết quả AI cho tên hàng vừa có hoặc mất tác dụng (loại đơn đổi cách đếm lần mua): tính lại mọi khách sau khi lưu xong. */
+    @org.springframework.transaction.event.TransactionalEventListener(fallbackExecution = true)
+    public void onGoodsRulesChanged(vn.shop.crm.products.ProductGroupService.GoodsRulesChanged event) {
+        int n = customers.recalculateAll();
+        log.info("Đã tính lại {} số điện thoại sau khi đổi kết quả AI của tên hàng", n);
+    }
+
     public void refresh() {
         int n = customers.refreshStale();
         if (n > 0) {

@@ -33,7 +33,14 @@ public class ProductAiClassifier {
     public record Item(long id, String name, String variation) {
     }
 
-    public record Suggestion(long id, Set<ProductGroup> groups, double confidence) {
+    /**
+     * Đề xuất cho một mục. {@code exchange}: tên hàng ghi một đơn đổi, gửi bù hay trả hàng (không phải mua mới); {@code null} khi nhà cung cấp
+     * không hỏi điều này (DeepSeek), khi đó luật từ khóa quyết định.
+     */
+    public record Suggestion(long id, Set<ProductGroup> groups, double confidence, Boolean exchange) {
+        public Suggestion(long id, Set<ProductGroup> groups, double confidence) {
+            this(id, groups, confidence, null);
+        }
     }
 
     public static final int BATCH = 25;
@@ -48,7 +55,8 @@ public class ProductAiClassifier {
             Các nhóm (dùng đúng các mã này):
             AO_DIEU_HOA: áo điều hòa, áo gắn quạt làm mát, áo chống nóng có quạt (cả bộ áo kèm quạt).
             PIN: pin hoặc bộ pin dùng cho áo điều hòa, pin sạc dự phòng dành cho quạt của áo.
-            PHU_KIEN_KHAC: mọi thứ còn lại, ví dụ quạt rời, củ sạc, dây cáp, túi, phụ kiện thay thế.
+            PHU_KIEN_KHAC: phụ kiện khác của áo điều hòa, ví dụ quạt rời, củ sạc, dây cáp, túi, phụ kiện thay thế.
+            HANG_KHAC: hàng không liên quan tới áo điều hòa, ví dụ quần, váy, giày, dép.
             Một sản phẩm có thể thuộc nhiều nhóm nếu thật sự bán kèm (ví dụ "áo điều hòa kèm pin" thì ["AO_DIEU_HOA","PIN"]).
             Tên viết tắt, sai chính tả, không dấu (ví dụ "ao dh", "áo đh", "bình pin") vẫn phải hiểu theo nghĩa thật.
             confidence là số từ 0 đến 1 thể hiện bạn chắc đến đâu (không chắc thì cho thấp).
@@ -57,7 +65,7 @@ public class ProductAiClassifier {
             {"items":[{"id":1,"groups":["AO_DIEU_HOA"],"confidence":0.9}]}""";
 
     private static final Set<ProductGroup> ALLOWED = EnumSet.of(ProductGroup.AO_DIEU_HOA, ProductGroup.PIN,
-            ProductGroup.PHU_KIEN_KHAC);
+            ProductGroup.PHU_KIEN_KHAC, ProductGroup.HANG_KHAC);
 
     private final AiGate ai;
     private final Supplier<String> catalog;
