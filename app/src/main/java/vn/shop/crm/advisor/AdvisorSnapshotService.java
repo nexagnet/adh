@@ -363,7 +363,7 @@ public class AdvisorSnapshotService {
                 switch (g) {
                     case AO_DIEU_HOA -> acc.gShirt++;
                     case PIN -> acc.gBattery++;
-                    case PHU_KIEN_KHAC -> acc.gOther++;
+                    case PHU_KIEN_KHAC, HANG_KHAC -> acc.gOther++;
                     case CHUA_RO -> acc.gUnknown++;
                 }
             }
