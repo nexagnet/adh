@@ -37,7 +37,9 @@ public record CustomerColumn(String key, String label, Kind kind, String param, 
             Arrays.stream(CustomerQuery.NoteFilter.values()).map(a -> new Option(a.name(), a.label())).toList());
 
     private static final CustomerColumn SOURCE = new CustomerColumn("source", "Khách từ", Kind.SELECT, "source",
-            Arrays.stream(CustomerQuery.Source.values()).map(a -> new Option(a.name(), a.label())).toList());
+            // Chỉ J&T và Viettel Post (16/12/2026, việc 10): TikTok không tạo khách nữa. Địa chỉ cũ có ?source=TIKTOK vẫn đọc được.
+            Arrays.stream(CustomerQuery.Source.values()).filter(a -> a == CustomerQuery.Source.JT || a == CustomerQuery.Source.VTP)
+                    .map(a -> new Option(a.name(), a.label())).toList());
     private static final CustomerColumn MESSAGED = new CustomerColumn("messaged", "Đã nhắn", Kind.SELECT, "messaged",
             Arrays.stream(CustomerQuery.Messaged.values()).map(a -> new Option(a.name(), a.label())).toList());
 

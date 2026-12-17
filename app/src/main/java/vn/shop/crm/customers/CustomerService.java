@@ -334,14 +334,13 @@ public class CustomerService {
     }
 
     /**
-     * Khách từ đâu: J&T và Viettel Post suy ra từ các vận đơn của khách, TikTok từ lần khách xuất hiện trong file đơn TikTok. Mã cách nhau bằng dấu
-     * phẩy theo thứ tự cố định (JT, VTP, TIKTOK); rỗng nếu chưa rõ nguồn.
+     * Khách từ đâu: J&T và Viettel Post suy ra từ các vận đơn của khách. Mã cách nhau bằng dấu phẩy theo thứ tự cố định (JT, VTP); rỗng nếu chưa rõ.
+     * Từ 16/12/2026 không còn "TikTok": đơn TikTok là kênh bán trên sàn, không phải nguồn khách được mời (rà soát, việc 10).
      */
     private static final String SOURCES_EXPR = """
             concat_ws(',',
                 CASE WHEN EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'JT_EXPRESS') THEN 'JT' END,
-                CASE WHEN EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST') THEN 'VTP' END,
-                CASE WHEN c.tiktok_seen_at IS NOT NULL THEN 'TIKTOK' END)""";
+                CASE WHEN EXISTS (SELECT 1 FROM shipment sh WHERE sh.receiver_phone = c.phone AND sh.carrier = 'VIETTEL_POST') THEN 'VTP' END)""";
 
     /** Giờ gửi Tin 1 (lời mời của khách có giờ gửi = đã nhắn). Mỗi khách tối đa một lời mời nên không nhân dòng. */
     private static final String MESSAGED_EXPR = "(SELECT i.sent_at FROM invitation i WHERE i.customer_id = c.id)";
