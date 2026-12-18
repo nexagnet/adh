@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseVnDate, fmtVnDate, splitRange, halveRange, datesIn, parseShownCount, parseExportCount,
-  parseSettlementLatestEnd, SETTLEMENT_FILE, splitRangeOverlap, periodsMissing, isPeriodCode, chunk, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay,
+  parseSettlementLatestEnd, SETTLEMENT_FILE, splitRangeOverlap, periodsMissing, isPeriodCode, chunk, retryDelayMs, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay,
 } from '../lib/util.js';
 
 test('ngày dd/MM/yyyy đi và về', () => {
@@ -77,4 +77,12 @@ test('chỉ lấy mã kỳ đúng dạng mà adh chưa có, không trùng', () =
 test('chia danh sách thành các lô', () => {
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   assert.deepEqual(chunk([], 60), []);
+});
+
+test('thời gian nghỉ trước lần thử lại J&T tăng dần rồi giữ nguyên', () => {
+  assert.equal(retryDelayMs(1), 5000);
+  assert.equal(retryDelayMs(2), 15000);
+  assert.equal(retryDelayMs(3), 30000);
+  assert.equal(retryDelayMs(9), 30000);
+  assert.equal(retryDelayMs(0), 5000);
 });

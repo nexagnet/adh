@@ -66,7 +66,8 @@ Dùng tab J&T **đã đăng nhập sẵn**. Extension không lưu mật khẩu c
 2. Bấm **Tự lấy đối soát từ J&T và xem trước**. Extension chuyển tab J&T tới Dòng tiền > Lịch sử đối soát, đọc danh sách các kỳ trong khoảng đó (J&T chỉ cho lọc tối đa 31 ngày nên nó chia thành các khoảng 28 ngày gối nhau 4 ngày), chỉ tải các kỳ **adh chưa có**, và bắt file trong bộ nhớ (không lưu xuống ổ đĩa).
 3. File được gửi lên adh theo lô 10 file (máy chủ web từ chối khi một lần gửi quá nhiều file). Mỗi lô dừng ở bản xem trước: kiểm tra rồi bấm **Xác nhận nhập vào adh**, rồi bấm lại nút tự lấy để nhập lô tiếp theo (kỳ đã nhập sẽ không tải lại). Tích "Tự xác nhận nhập nếu bản xem trước sạch" nếu muốn nó chạy hết các lô một mạch; bản xem trước không sạch thì nó vẫn dừng.
 4. Ô **Nhập lại cả các kỳ adh đã có**: chỉ tích khi cần nhập lại các kỳ đã nhập (ví dụ sau khi adh sửa lỗi đọc ngày ký nhận ngày 18/12/2026); kỳ cũ được thay bằng bản mới.
-5. Bản xem trước cho biết "N đơn sẽ được đổi thành Giao thành công theo file đối soát": đó là những khách được gỡ cờ "Cần kiểm tra" nhờ đối soát.
+5. J&T đôi lúc tải bảng rất chậm: extension chờ tới khoảng 90 giây, rồi nghỉ và thử lại tối đa 4 lần (lần 3 trở đi tải lại trang Dòng tiền) và nghỉ 2 giây giữa các khoảng. Nếu vẫn hỏng thì dừng báo lỗi; các file đã lấy được vẫn giữ trong bảng điều khiển (đừng đóng), chờ ít phút rồi bấm lại: nó tiếp tục từ chỗ dở, không tải lại các file đã có.
+6. Bản xem trước cho biết "N đơn sẽ được đổi thành Giao thành công theo file đối soát": đó là những khách được gỡ cờ "Cần kiểm tra" nhờ đối soát.
 
 ### Cách 2: bạn tự bấm "Tải về"
 
