@@ -125,6 +125,23 @@ class SettlementImportTest extends AbstractPostgresTest {
                 .isEqualByComparingTo("539000");
     }
 
+    /** File xlsx thật của J&T ghi ngày ký nhận bằng số seri Excel: vẫn phải nhận ra ngày và nâng đơn kẹt lên Giao thành công. */
+    @Test
+    void ngayKyNhanDangSoSeriExcelVanNangDonKet() {
+        order("861000000071", "Đã lấy hàng", "0912345671");
+        String content = period("KH0001-20261021-1022", "300000", "280000",
+                row("861000000071", "", "0912345671", "46317.5", "300000", "20000", "0", "280000"));
+
+        var preview = settlements.preview(settlements.createBatch(List.of(file("KH0001-20261021-1022.csv", content))));
+        assertThat(preview.upgradedToDelivered()).isEqualTo(1);
+
+        importFiles(file("KH0001-20261021-1022.csv", content));
+
+        assertThat(canonical("861000000071")).isEqualTo("DELIVERED");
+        assertThat(jdbc.sql("SELECT to_char(delivered_on, 'YYYY-MM-DD HH24:MI') FROM shipment WHERE tracking_no = '861000000071'")
+                .query(String.class).single()).isEqualTo("2026-10-22 12:00");
+    }
+
     private String canonical(String tracking) {
         return jdbc.sql("SELECT canonical_status FROM shipment WHERE tracking_no = :t").param("t", tracking)
                 .query(String.class).single();

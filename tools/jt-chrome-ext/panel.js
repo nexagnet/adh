@@ -569,8 +569,9 @@ async function downloadPeriod(tabId, code) {
  */
 async function fetchSettlementFiles({ from, to }) {
   const advice = await client.settlementAdvice();
-  const have = new Set(advice.codes);
-  log(`adh đã có ${have.size} kỳ đối soát${advice.latestEnd ? ` (tới hết ngày ${advice.latestEnd})` : ''}.`);
+  const force = $('settle-force').checked;
+  const have = force ? new Set() : new Set(advice.codes);
+  log(`adh đã có ${advice.codes.length} kỳ đối soát${advice.latestEnd ? ` (tới hết ngày ${advice.latestEnd})` : ''}.${force ? ' Đã tích "Nhập lại": lấy lại cả các kỳ đó (kỳ cũ được thay bằng bản mới).' : ''}`);
   const tabId = await jtTab({ needOrders: false });
   await cashflowReady(tabId);
   await run(tabId, jt.jtInstall, [true]); // file bắt được không rơi xuống thư mục Tải xuống
