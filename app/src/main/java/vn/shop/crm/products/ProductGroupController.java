@@ -180,9 +180,19 @@ public class ProductGroupController {
     }
 
     @PostMapping("/goods-run")
-    public String startGoodsRun(@RequestParam(required = false) String provider, Principal user, RedirectAttributes redirect) {
-        groups.startGoodsRun(provider, by(user));
-        redirect.addFlashAttribute("done", "Đã bắt đầu chạy phân loại một lần ở nền. Trang tự làm mới; xong sẽ hiện kết quả và nút Hoàn tác.");
+    public String startGoodsRun(@RequestParam(required = false) String provider, @RequestParam(defaultValue = "false") boolean shadow,
+                                Principal user, RedirectAttributes redirect) {
+        groups.startGoodsRun(provider, by(user), shadow);
+        redirect.addFlashAttribute("done", shadow
+                ? "Đã bắt đầu chạy xem trước ở nền: chưa có tác dụng gì. Xong thì duyệt các tên AI và từ khóa lệch nhau, rồi bấm Bật dùng thật."
+                : "Đã bắt đầu chạy phân loại một lần ở nền. Trang tự làm mới; xong sẽ hiện kết quả và nút Hoàn tác.");
+        return "redirect:/product-groups#chay-mot-lan";
+    }
+
+    @PostMapping("/goods-run/{id}/activate")
+    public String activateGoodsRun(@org.springframework.web.bind.annotation.PathVariable long id, RedirectAttributes redirect) {
+        int n = groups.activateGoodsRun(id);
+        redirect.addFlashAttribute("done", "Đã bật dùng thật " + n + " tên hàng mà AI và từ khóa khớp nhau. Các tên lệch nhau vẫn chờ bạn duyệt từng tên.");
         return "redirect:/product-groups#chay-mot-lan";
     }
 

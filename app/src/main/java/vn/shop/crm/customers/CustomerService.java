@@ -190,7 +190,7 @@ public class CustomerService {
                 distinct.add(phone);
             }
         }
-        var markers = exchangeMarkers.get();
+        var markers = exchangeSignals();
         distinct.forEach(phone -> recalculateOne(phone, markers));
     }
 
@@ -203,7 +203,7 @@ public class CustomerService {
         return phones.size();
     }
 
-    private void recalculateOne(String phone, vn.shop.crm.contact.ExchangeMarkers.Markers markers) {
+    private void recalculateOne(String phone, ExchangeRule.Signals markers) {
         List<ShipmentWithContact> rows = jdbc.sql("""
                         SELECT id, carrier, tracking_no, order_ref, raw_status, canonical_status,
                                created_on, delivered_on, goods, receiver_name, receiver_address
@@ -315,9 +315,15 @@ public class CustomerService {
         return null;
     }
 
-    private static CustomerClassifier.ShipmentFact toFact(ShipmentRow s, vn.shop.crm.contact.ExchangeMarkers.Markers markers) {
+    /** Từ khóa đơn đổi và các tên hàng AI đã ghi là đơn đổi (đã có tác dụng), lấy một lần cho cả lượt tính. */
+    private ExchangeRule.Signals exchangeSignals() {
+        java.util.Set<String> ai = new java.util.HashSet<>(jdbc.sql("SELECT goods FROM goods_ai_rule WHERE applied AND exchange IS TRUE")
+                .query(String.class).list());
+        return new ExchangeRule.Signals(exchangeMarkers.get(), ai);
+    }
+    private static CustomerClassifier.ShipmentFact toFact(ShipmentRow s, ExchangeRule.Signals markers) {
         return new CustomerClassifier.ShipmentFact(s.id(), s.carrier(), s.trackingNo(), s.orderRef(),
-                s.status(), s.createdOn(), ExchangeRule.isExchange(s.goods(), s.orderRef(), s.rawStatus(), markers));
+                s.status(), s.createdOn(), ExchangeRule.detect(s.goods(), s.orderRef(), s.rawStatus(), markers));
     }
 
     // ---------- truy vấn ----------
@@ -558,7 +564,7 @@ public class CustomerService {
                 .stream().map(ShipmentWithContact::shipment).toList();
         Map<Long, ShipmentRow> byId = new LinkedHashMap<>();
         shipments.forEach(s -> byId.put(s.id(), s));
-        var markers = exchangeMarkers.get();
+        var markers = exchangeSignals();
         var classification = CustomerClassifier.classify(shipments.stream().map(s -> toFact(s, markers)).toList(), now());
         return new Detail(customer, classification, byId);
     }
