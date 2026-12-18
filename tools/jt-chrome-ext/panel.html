@@ -80,10 +80,26 @@
 
     <div id="tab-settlement" class="card" hidden>
       <h2>2. Nhập file đối soát J&amp;T</h2>
-      <p class="muted">Bấm "Bắt đầu nhận file", rồi tự vào J&amp;T: Dòng tiền &gt; Lịch sử đối soát và bấm "Tải về" ở từng kỳ. Extension chỉ nhận các file đối soát, không bấm thay bạn trên J&amp;T.</p>
       <p id="settle-advice" class="status"></p>
+
+      <h3>Cách 1: extension tự lấy từ J&amp;T</h3>
+      <p class="muted">Dùng chính tab J&amp;T bạn đã đăng nhập: extension vào Dòng tiền &gt; Lịch sử đối soát, chọn từng khoảng ngày, bấm Tra cứu rồi bấm "Tải về" ở các kỳ adh chưa có. Không đăng nhập hộ: nếu J&amp;T đòi đăng nhập, OTP hay captcha thì dừng và báo bạn. File chỉ nằm trong bộ nhớ, không lưu xuống đĩa. Đơn đã giao trong file đối soát sẽ giúp khách hết cờ "Cần kiểm tra".</p>
       <div class="row">
-        <button id="settle-start">Bắt đầu nhận file</button>
+        <label for="settle-from">Từ ngày</label><input id="settle-from" type="date">
+        <label for="settle-to">Đến ngày</label><input id="settle-to" type="date">
+      </div>
+      <div class="row">
+        <label class="inline"><input id="settle-auto-commit" type="checkbox"> Tự xác nhận nhập nếu bản xem trước sạch (không dòng lỗi, không dòng trùng)</label>
+      </div>
+      <div class="row">
+        <button id="settle-auto">Tự lấy đối soát từ J&amp;T và xem trước</button>
+        <button id="settle-auto-cancel" class="secondary" hidden>Dừng</button>
+      </div>
+
+      <h3>Cách 2: tự bấm "Tải về" trên J&amp;T</h3>
+      <p class="muted">Bấm "Bắt đầu nhận file", rồi tự vào J&amp;T: Dòng tiền &gt; Lịch sử đối soát và bấm "Tải về" ở từng kỳ. Extension chỉ nhận các file đối soát.</p>
+      <div class="row">
+        <button id="settle-start" class="secondary">Bắt đầu nhận file</button>
         <button id="settle-stop" class="secondary" hidden>Dừng nhận</button>
         <button id="settle-upload" class="secondary" disabled>Tải lên và xem trước</button>
       </div>

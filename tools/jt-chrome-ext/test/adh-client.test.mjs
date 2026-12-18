@@ -82,11 +82,13 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/imports/7') return send(page('<div class="cards"><div class="card"><div class="big">118</div><div class="label">Đã nhập</div></div></div>'));
   if (u.pathname === '/imports/settlement' && req.method === 'GET') {
     return send(page(`${flags.settleDone ? '<div class="notice ok">Đã nhập xong 2 kỳ</div>' : ''}<p class="hint">Kỳ mới nhất đã nhập kết thúc ngày <strong>21/11/2026</strong>; hãy tải</p>
-      <form action="/imports/settlement?_csrf=TOK" method="post" enctype="multipart/form-data"><input type="file" name="file"></form>`));
+      <form action="/imports/settlement?_csrf=TOK" method="post" enctype="multipart/form-data"><input type="file" name="file"></form>
+      <table><tr><th>Kỳ</th></tr><tr><td class="mono">024LC29229-20261120-1122</td></tr><tr><td class="mono">024LC29229-20261118-1119</td></tr></table>`));
   }
   if (u.pathname === '/imports/settlement' && req.method === 'POST') return redirect('/imports/settlement/3');
   if (u.pathname === '/imports/settlement/3') {
     return send(page(`<div class="cards c5"><div class="card"><div class="big">2</div><div class="label">Kỳ đối soát</div></div><div class="card"><div class="big">40</div><div class="label">Dòng hợp lệ</div></div></div>
+      <div class="notice ok"><strong>1.234 đơn sẽ được đổi thành Giao thành công theo file đối soát</strong> J&amp;T đã ghi ký nhận</div>
       <form action="/imports/settlement/3/commit" method="post"><input type="hidden" name="_csrf" value="TOK"><button type="submit" class="btn">Xác nhận nhập</button></form>`));
   }
   if (u.pathname === '/imports/settlement/3/commit') { flags.settleDone = true; return redirect('/imports/settlement'); }
@@ -162,9 +164,12 @@ test('không gửi form tới máy chủ lạ', async () => {
 
 test('đối soát: đọc kỳ mới nhất, tải lên, xem trước, xác nhận', async () => {
   const c = new AdhClient(base);
-  assert.equal((await c.settlementAdvice()).latestEnd, '21/11/2026');
+  const advice = await c.settlementAdvice();
+  assert.equal(advice.latestEnd, '21/11/2026');
+  assert.deepEqual(advice.codes, ['024LC29229-20261120-1122', '024LC29229-20261118-1119']);
   const p = await c.uploadSettlement([{ name: 'KH1-20261021-1022.xlsx', bytes: new Uint8Array([1, 2, 3]) }]);
   assert.equal(p.cards.find((x) => /hợp lệ/.test(x.label)).value, 40);
+  assert.equal(p.upgraded, 1234, 'đọc số đơn sẽ được nâng lên Giao thành công');
   assert.equal(calls.filter((x) => x.path === '/imports/settlement/3/commit').length, 0);
   assert.match(await c.commitSettlement(p), /Đã nhập xong 2 kỳ/);
 });

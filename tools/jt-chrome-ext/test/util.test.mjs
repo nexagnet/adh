@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseVnDate, fmtVnDate, splitRange, halveRange, datesIn, parseShownCount, parseExportCount,
-  parseSettlementLatestEnd, SETTLEMENT_FILE, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay,
+  parseSettlementLatestEnd, SETTLEMENT_FILE, splitRangeOverlap, periodsMissing, isPeriodCode, chunk, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay,
 } from '../lib/util.js';
 
 test('ngày dd/MM/yyyy đi và về', () => {
@@ -52,4 +52,29 @@ test('tên file đối soát', () => {
 test('base64 đi và về với dữ liệu lớn', () => {
   const bytes = Uint8Array.from({ length: 100000 }, (_, i) => i % 256);
   assert.deepEqual(base64ToBytes(bytesToBase64(bytes)), bytes);
+});
+
+test('chia khoảng tra cứu đối soát: mỗi đoạn tối đa 28 ngày, gối nhau 4 ngày, phủ kín khoảng', () => {
+  const parts = splitRangeOverlap(parseVnDate('01/06/2026'), parseVnDate('30/08/2026'));
+  assert.deepEqual(parts.map((p) => `${fmtVnDate(p.from)}-${fmtVnDate(p.to)}`),
+    ['01/06/2026-28/06/2026', '25/06/2026-22/07/2026', '19/07/2026-15/08/2026', '12/08/2026-30/08/2026']);
+  for (const p of parts) assert.ok((p.to - p.from) / 86400000 + 1 <= 28);
+  for (let i = 1; i < parts.length; i++) assert.ok(parts[i].from <= new Date(parts[i - 1].to.getTime() + 86400000 * 4), 'gối nhau, không hở');
+  assert.equal(splitRangeOverlap(parseVnDate('06/11/2026'), parseVnDate('10/11/2026')).length, 1);
+  assert.throws(() => splitRangeOverlap(parseVnDate('10/11/2026'), parseVnDate('06/11/2026')));
+  assert.throws(() => splitRangeOverlap(parseVnDate('01/01/2026'), parseVnDate('01/03/2026'), 5, 5));
+});
+
+test('chỉ lấy mã kỳ đúng dạng mà adh chưa có, không trùng', () => {
+  assert.equal(isPeriodCode('024LC29229-20261216-1217'), true);
+  assert.equal(isPeriodCode('Tổng'), false);
+  assert.equal(isPeriodCode(''), false);
+  const listed = ['024LC29229-20261216-1217', ' 024LC29229-20261214-1215 ', '024LC29229-20261216-1217', 'abc', '024LC29229-20261211-1213'];
+  assert.deepEqual(periodsMissing(listed, new Set(['024LC29229-20261211-1213'])),
+    ['024LC29229-20261216-1217', '024LC29229-20261214-1215']);
+});
+
+test('chia danh sách thành các lô', () => {
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunk([], 60), []);
 });

@@ -5,8 +5,8 @@ import * as jtl from './lib/jt-login.js';
 import * as gm from './lib/gmail.js';
 import { awaitJtOutcome, waitForNewOtp } from './lib/otp-flow.js';
 import {
-  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_MAX_ROWS, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
-  fmtVnDate, fromIsoDay, splitRange, halveRange, basename, base64ToBytes, sleep, pickNewOtp, autoCommitVerdict, nextRunAt,
+  DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_CASHFLOW_URL, JT_MAX_ROWS, SETTLE_DEFAULT_FROM, SETTLE_BATCH_FILES, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
+  fmtVnDate, fromIsoDay, toIsoDay, splitRange, splitRangeOverlap, periodsMissing, halveRange, basename, base64ToBytes, sleep, pickNewOtp, autoCommitVerdict, nextRunAt,
   JtLoggedOut, retryAfterLogout,
 } from './lib/util.js';
 
@@ -32,8 +32,9 @@ function setStatus(id, msg, bad = false) {
   $(id).classList.toggle('bad', bad);
 }
 function setBusy(busy) {
-  for (const id of ['orders-check', 'orders-run', 'settle-start', 'settle-upload']) $(id).disabled = busy;
+  for (const id of ['orders-check', 'orders-run', 'settle-start', 'settle-upload', 'settle-auto']) $(id).disabled = busy;
   $('orders-cancel').hidden = !busy;
+  $('settle-auto-cancel').hidden = !busy;
   // Nút xác nhận chỉ bật khi đang có bản xem trước hợp lệ và không bận việc khác.
   const valid = pending?.preview.cards.find((c) => /hợp lệ/.test(c.label))?.value ?? 0;
   $('confirm').disabled = busy || !pending || !pending.preview.canCommit || valid === 0;
@@ -301,11 +302,12 @@ $('confirm').addEventListener('click', async () => {
       log(`Đã nhập xong đơn hàng: ${r.url}`);
       showResult(['Đã nhập xong đơn hàng vào adh.', ...r.cards.map((c) => `${c.label}: ${c.value}`)]);
     } else {
-      const msg = await client.commitSettlement(pending.preview);
+      const preview = pending.preview;
+      const msg = await client.commitSettlement(preview);
       log(`Đã nhập xong đối soát. ${msg}`);
       showResult(['Đã nhập xong file đối soát.', msg]);
-      settle.files = [];
-      renderSettleFiles();
+      dropUploaded(preview);
+      settleRemainderHint();
     }
   } catch (e) { fail(e); } finally { setBusy(false); updateSettleButtons(); }
 });
@@ -450,13 +452,204 @@ $('settle-stop').addEventListener('click', async () => {
   updateSettleButtons();
 });
 
+/** Tải lô đầu (SETTLE_BATCH_FILES file) của hàng đợi lên adh, chỉ xem trước. */
+async function uploadNextSettleBatch() {
+  const batch = settle.files.slice(0, SETTLE_BATCH_FILES);
+  log(`Tải ${batch.length} file đối soát lên adh (chỉ xem trước, chưa lưu gì)...`);
+  const preview = await client.uploadSettlement(batch);
+  preview.batchNames = batch.map((f) => f.name);
+  return preview;
+}
+
+/** Bỏ khỏi hàng đợi các file thuộc lô đã nhập xong. */
+function dropUploaded(preview) {
+  const done = new Set(preview?.batchNames ?? []);
+  settle.files = settle.files.filter((f) => !done.has(f.name));
+  renderSettleFiles();
+}
+
+function settleRemainderHint() {
+  if (settle.files.length) log(`Còn ${settle.files.length} file chưa nhập: bấm "Tải lên và xem trước" để nhập tiếp.`);
+}
+
 $('settle-upload').addEventListener('click', async () => {
   setBusy(true);
   try {
-    log(`Tải ${settle.files.length} file đối soát lên adh (chỉ xem trước, chưa lưu gì)...`);
-    showPreview('settlement', await client.uploadSettlement(settle.files));
+    showPreview('settlement', await uploadNextSettleBatch());
   } catch (e) { fail(e); } finally { setBusy(false); updateSettleButtons(); }
 });
+
+// ---------- tự lấy đối soát từ J&T (dùng tab J&T đã đăng nhập; không đăng nhập hộ) ----------
+
+const ymd = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+
+/** J&T đòi đăng nhập, OTP hay captcha: đưa tab lên trước, báo người, DỪNG. Extension không đăng nhập hộ, không né, không giải. */
+async function stopForHuman(tabId, why) {
+  const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => null);
+  if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  notify('ADH: cần bạn xử lý J&T', why);
+  throw new NeedsHuman(why);
+}
+
+/** Đưa tab J&T tới trang Dòng tiền đã đăng nhập sẵn. Gặp trang đăng nhập/OTP/captcha thì dừng. */
+async function cashflowReady(tabId) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!(tab.url || '').startsWith(JT_CASHFLOW_URL)) {
+    await chrome.tabs.update(tabId, { url: JT_CASHFLOW_URL });
+    await waitTabComplete(tabId);
+  }
+  for (let i = 0; i < 40; i++) {
+    checkCancel();
+    let s;
+    try { s = await run(tabId, jt.jtCashState); } catch (e) {
+      if (/đã bị đóng/i.test(e.message)) throw e;
+      await sleep(750); continue; // tab đang chuyển trang
+    }
+    if (s.loginPage) await stopForHuman(tabId, 'J&T đang ở trang đăng nhập. Hãy tự đăng nhập J&T trong tab đó (kể cả OTP/captcha) rồi bấm lại.');
+    if (s.hasTable && !s.loading) return;
+    if (!s.hasTable) {
+      const d = await run(tabId, jtl.jtDetect).catch(() => null);
+      if (d && ['login', 'otp', 'captcha'].includes(d.state)) {
+        await stopForHuman(tabId, `J&T đang đòi ${d.state === 'captcha' ? 'captcha' : d.state === 'otp' ? 'mã OTP' : 'đăng nhập'}. Hãy tự xử lý trong tab J&T rồi bấm lại (extension không đăng nhập hộ, không giải captcha).`);
+      }
+    }
+    await sleep(750);
+  }
+  throw new NeedsHuman('Không thấy bảng "Lịch sử đối soát" trên trang Dòng tiền của J&T (giao diện có thể đã đổi, hoặc trang chưa tải xong).');
+}
+
+/** Chờ bảng kỳ đối soát ngừng tải và đứng yên (hai lần đọc liền nhau giống nhau). */
+async function periodTableStable(tabId) {
+  await sleep(1500);
+  let prev = null;
+  for (let i = 0; i < 40; i++) {
+    checkCancel();
+    const s = await run(tabId, jt.jtCashState);
+    if (s.loginPage) await stopForHuman(tabId, 'J&T đã đưa về trang đăng nhập giữa chừng. Hãy đăng nhập lại rồi bấm lại.');
+    if (!s.loading && prev !== null && JSON.stringify(prev) === JSON.stringify(s.codes)) return s;
+    prev = s.loading ? null : s.codes;
+    await sleep(700);
+  }
+  throw new Error('Bảng kỳ đối soát của J&T không ngừng tải.');
+}
+
+/** Các mã kỳ J&T liệt kê cho khoảng ngày này (đủ mọi trang). */
+async function periodCodesIn(tabId, win) {
+  const f = fmtVnDate(win.from); const t = fmtVnDate(win.to);
+  const r = await run(tabId, jt.jtPickPeriodRange, [ymd(win.from), ymd(win.to)]);
+  if (!r?.ok) throw new Error(`Chọn chu kỳ ${f} đến ${t} trên J&T không được: ${r?.reason ?? 'không rõ lý do'}`);
+  const codes = [];
+  for (let page = 0; page < 30; page++) {
+    const s = await periodTableStable(tabId);
+    codes.push(...s.codes);
+    if (!s.hasNext) break;
+    await run(tabId, jt.jtPeriodNextPage);
+  }
+  return codes;
+}
+
+/** Bấm "Tải về" của một kỳ và nhận file từ bộ bắt file (không lưu xuống đĩa). */
+async function downloadPeriod(tabId, code) {
+  await run(tabId, jt.jtDrain); // bỏ file còn sót của kỳ trước
+  if (!(await run(tabId, jt.jtPeriodDownload, [code]))) throw new Error(`Không thấy nút Tải về của kỳ ${code} trên J&T.`);
+  const started = Date.now();
+  for (;;) {
+    checkCancel();
+    await sleep(500);
+    const got = await run(tabId, jt.jtDrain);
+    const hit = got.find((g) => basename(g.name) === `${code}.xlsx`) ?? got.at(-1);
+    if (hit) return base64ToBytes(hit.b64);
+    if (Date.now() - started > 45000) throw new Error(`J&T không trả file kỳ ${code} trong 45 giây.`);
+  }
+}
+
+/**
+ * Lấy các file đối soát adh còn thiếu từ J&T vào hàng đợi settle.files. Chỉ ĐỌC trên J&T (chọn khoảng, Tra cứu, Tải về).
+ * Trả { found, fetched, failed } để báo người dùng.
+ */
+async function fetchSettlementFiles({ from, to }) {
+  const advice = await client.settlementAdvice();
+  const have = new Set(advice.codes);
+  log(`adh đã có ${have.size} kỳ đối soát${advice.latestEnd ? ` (tới hết ngày ${advice.latestEnd})` : ''}.`);
+  const tabId = await jtTab({ needOrders: false });
+  await cashflowReady(tabId);
+  await run(tabId, jt.jtInstall, [true]); // file bắt được không rơi xuống thư mục Tải xuống
+  const watch = watchDownloads();
+  const seen = new Set();
+  const failed = [];
+  let found = 0; let fetched = 0;
+  try {
+    const wins = splitRangeOverlap(from, to);
+    log(`Tra cứu ${wins.length} khoảng ngày trên J&T (mỗi khoảng tối đa 28 ngày, gối nhau 4 ngày).`);
+    for (const [i, win] of wins.entries()) {
+      checkCancel();
+      const codes = await periodCodesIn(tabId, win);
+      const need = periodsMissing(codes, new Set([...have, ...seen]));
+      codes.forEach((c) => seen.add(c));
+      found += need.length;
+      log(`Khoảng ${i + 1}/${wins.length} (${fmtVnDate(win.from)} đến ${fmtVnDate(win.to)}): J&T có ${codes.length} kỳ, adh còn thiếu ${need.length}.`);
+      for (const code of need) {
+        try {
+          const bytes = await downloadPeriod(tabId, code);
+          settle.files.push({ name: `${code}.xlsx`, bytes });
+          fetched++;
+          renderSettleFiles();
+          await sleep(400);
+        } catch (e) {
+          if (e instanceof NeedsHuman || /đã dừng|đã bị đóng/i.test(e.message)) throw e;
+          failed.push(code);
+          log(`Bỏ qua kỳ ${code}: ${e.message}`);
+        }
+      }
+    }
+  } finally {
+    await run(tabId, jt.jtInstall, [false]).catch(() => {});
+    await watch.cleanup();
+  }
+  return { found, fetched, failed };
+}
+
+$('settle-auto-cancel').addEventListener('click', () => { cancelled = true; log('Đang dừng...'); });
+
+$('settle-auto').addEventListener('click', async () => {
+  cancelled = false;
+  pending = null;
+  $('preview').hidden = true; $('result').hidden = true;
+  setBusy(true);
+  try {
+    const from = fromIsoDay($('settle-from').value);
+    const to = $('settle-to').value ? fromIsoDay($('settle-to').value) : new Date();
+    log(`Tự lấy đối soát J&T từ ${fmtVnDate(from)} đến ${fmtVnDate(to)}.`);
+    const r = await fetchSettlementFiles({ from, to });
+    log(`Xong phần lấy file: ${r.fetched} file mới${r.failed.length ? `, ${r.failed.length} kỳ lỗi (${r.failed.join(', ')})` : ''}.`);
+    if (!settle.files.length) {
+      showResult([r.found ? 'Không lấy được file nào từ J&T, xem nhật ký.' : 'adh đã có đủ các kỳ đối soát trong khoảng này, không cần nhập thêm.']);
+      return;
+    }
+    const auto = $('settle-auto-commit').checked;
+    const totals = { files: 0, upgraded: 0, recalculated: 0 };
+    while (settle.files.length) {
+      const preview = await uploadNextSettleBatch();
+      log(`Bản xem trước: ${preview.upgraded} đơn sẽ được đổi thành Giao thành công theo đối soát.`);
+      const verdict = autoCommitVerdict(preview);
+      if (!auto || !verdict.ok) {
+        showPreview('settlement', preview);
+        if (auto) log(`Chưa tự nhập: ${verdict.reason} Hãy xem bản xem trước và xác nhận tay.`);
+        return;
+      }
+      const msg = await client.commitSettlement(preview);
+      log(`Đã tự nhập ${preview.batchNames.length} file. ${msg}`);
+      totals.files += preview.batchNames.length;
+      totals.upgraded += preview.upgraded;
+      totals.recalculated += Number((/tính lại (\d[\d.,]*) khách/.exec(msg) ?? [])[1]?.replace(/[.,]/g, '') ?? 0);
+      dropUploaded(preview);
+    }
+    showResult([`Đã nhập ${totals.files} file đối soát.`, `${totals.upgraded} đơn được đổi thành Giao thành công, adh tính lại ${totals.recalculated} khách.`]);
+  } catch (e) { fail(e); } finally { setBusy(false); updateSettleButtons(); }
+});
+
+$('settle-from').value = SETTLE_DEFAULT_FROM;
+$('settle-to').value = toIsoDay(new Date());
 
 // ---------- cài đặt: tài khoản J&T, Gmail, lịch hằng ngày ----------
 

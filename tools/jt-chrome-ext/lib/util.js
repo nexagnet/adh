@@ -3,6 +3,19 @@
 export const DEFAULT_ADH_URL = 'https://adh.43-134-105-89.sslip.io';
 export const JT_ORIGIN = 'https://khachhang.jtexpress.vn';
 export const JT_ORDERS_URL = `${JT_ORIGIN}/orderTable`;
+/** Trang "Dòng tiền", có mục "Lịch sử đối soát" với nút Tải về ở từng kỳ. */
+export const JT_CASHFLOW_URL = `${JT_ORIGIN}/cashFlow`;
+/** Lịch "Chu kỳ đối soát" của J&T chỉ cho chọn tối đa khoảng 31 ngày; dùng 28 ngày cho chắc. */
+export const JT_PERIOD_SPAN_DAYS = 28;
+/** Mỗi kỳ đối soát dài chừng 2 đến 3 ngày: các khoảng tra cứu gối nhau 4 ngày để kỳ nằm vắt giữa hai khoảng không bị sót. */
+export const JT_PERIOD_OVERLAP_DAYS = 4;
+/** Ngày bắt đầu gợi ý khi tự lấy đối soát: từ lúc cửa hàng chuyển hẳn sang J&T (các đơn J&T tháng 6 trở đi cần đối soát để biết đã giao). */
+export const SETTLE_DEFAULT_FROM = '2026-06-01';
+/**
+ * Số file đối soát gửi lên adh mỗi lần. Backend cho tối đa 60 (SettlementImportService.MAX_FILES_PER_BATCH) nhưng
+ * máy chủ web từ chối (HTTP 413) khi một yêu cầu có quá nhiều phần file; đã thử thật 18/12/2026: 10 file qua, 60 file bị từ chối.
+ */
+export const SETTLE_BATCH_FILES = 10;
 /** J&T chỉ cho lọc tối đa 31 ngày và xuất tối đa 500 đơn mỗi lần. */
 export const JT_MAX_DAYS = 31;
 export const JT_MAX_ROWS = 500;
@@ -60,6 +73,24 @@ export function splitRange(from, to, maxDays = JT_MAX_DAYS) {
   return out;
 }
 
+/**
+ * Chia khoảng ngày (gồm cả hai đầu) thành các đoạn không quá `span` ngày, mỗi đoạn gối `overlap` ngày với đoạn trước
+ * (kỳ nằm vắt giữa hai đoạn vẫn lọt vào ít nhất một đoạn). Mã kỳ trùng giữa các đoạn do người gọi loại.
+ */
+export function splitRangeOverlap(from, to, span = JT_PERIOD_SPAN_DAYS, overlap = JT_PERIOD_OVERLAP_DAYS) {
+  if (to < from) throw new Error('Ngày kết thúc trước ngày bắt đầu.');
+  if (overlap >= span) throw new Error('Số ngày gối phải nhỏ hơn độ dài mỗi đoạn.');
+  const out = [];
+  let start = from;
+  for (;;) {
+    const end = addDays(start, span - 1);
+    if (end >= to) { out.push({ from: start, to }); break; }
+    out.push({ from: start, to: end });
+    start = addDays(end, 1 - overlap);
+  }
+  return out;
+}
+
 /** Chia đôi một khoảng ngày (khi vượt 500 đơn); null nếu đã chỉ còn một ngày. */
 export function halveRange(from, to) {
   const n = daysBetween(from, to);
@@ -89,6 +120,31 @@ export function parseExportCount(label) {
 export function parseSettlementLatestEnd(text) {
   const m = /Kỳ mới nhất đã nhập kết thúc ngày\s+(\d{2}\/\d{2}\/\d{4})/.exec(String(text));
   return m ? m[1] : null;
+}
+
+/** Mã kỳ đối soát có đúng dạng "<mã khách>-yyyyMMdd-MMdd" (cũng là tên file J&T tải về, bỏ đuôi .xlsx) không. */
+export function isPeriodCode(code) {
+  return SETTLEMENT_FILE.test(`${String(code || '').trim()}.xlsx`);
+}
+
+/** Các mã kỳ J&T đang hiện mà adh CHƯA có, giữ thứ tự, không trùng. */
+export function periodsMissing(listed, have) {
+  const seen = new Set(have);
+  const out = [];
+  for (const raw of listed) {
+    const code = String(raw || '').trim();
+    if (!isPeriodCode(code) || seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+  }
+  return out;
+}
+
+/** Tách danh sách file thành các lô không quá `size` file (mỗi lần gửi lên adh chỉ một lô nhỏ). */
+export function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
 }
 
 export function basename(path) {
