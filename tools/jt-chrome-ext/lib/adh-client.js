@@ -130,7 +130,9 @@ export class AdhClient {
   async settlementAdvice() {
     const p = await this.#fetch('/imports/settlement');
     if (this.#isLogin(p.url)) throw new AdhError('Phiên adh đã hết, hãy đăng nhập lại.');
-    return { latestEnd: parseSettlementLatestEnd(text(p.doc.querySelector('main'))) };
+    // codes: các mã kỳ adh đã có (cột "Kỳ" của bảng "Các kỳ đã nhập"), để extension khỏi tải lại.
+    const codes = [...p.doc.querySelectorAll('td.mono')].map(text).filter(Boolean);
+    return { latestEnd: parseSettlementLatestEnd(text(p.doc.querySelector('main'))), codes };
   }
 
   async uploadSettlement(files) {
@@ -141,7 +143,10 @@ export class AdhClient {
     for (const f of files) fd.append('file', new Blob([f.bytes]), f.name);
     const up = await this.#fetch(this.#resolve(form, page.url), { method: 'POST', body: fd });
     if (!/\/imports\/settlement\/\d+$/.test(new URL(up.url).pathname)) throw new AdhError(this.#failure(up, 'adh không nhận file đối soát'));
-    return this.#readPreview(up, '.cards.c5');
+    const preview = this.#readPreview(up, '.cards.c5');
+    // Số đơn sẽ được đổi thành "Giao thành công" nhờ đối soát = số khách có thể hết cờ "Cần kiểm tra".
+    preview.upgraded = Number((/([\d.,]+)\s*đơn sẽ được đổi thành Giao thành công/.exec(text(up.doc.querySelector('main'))) ?? [])[1]?.replace(/[.,]/g, '') ?? 0);
+    return preview;
   }
 
   async commitSettlement(preview) {

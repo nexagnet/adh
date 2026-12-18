@@ -6,7 +6,7 @@ Extension lấy file Excel **đơn hàng** và file **đối soát** từ cửa 
 - **Đăng nhập J&T:** nếu bạn lưu tài khoản J&T trong extension, nó tự điền đăng nhập; nếu J&T hỏi OTP, nó đọc mã từ tab Gmail đã đăng nhập (xem mục "Tự đăng nhập J&T"). Nếu không lưu, bạn tự đăng nhập J&T trong một tab Chrome như trước.
 - **Captcha: extension không né và không giải.** J&T hiện captcha trượt ghép hình thì extension dừng, giữ tab J&T và gửi thông báo Chrome để bạn tự trượt, rồi chạy lại.
 - Tài khoản J&T và (nếu bạn tích "Nhớ tài khoản") tài khoản adh chỉ nằm trong bộ nhớ riêng của extension trên máy này (`chrome.storage.local`), không gửi đi đâu ngoài chính J&T và adh, không có trên máy chủ adh. Nút "Xóa tài khoản đã lưu" xóa sạch. Ai dùng được hồ sơ Chrome này thì có thể xem được chúng.
-- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tra cứu** và **Tải xuống**. Không sửa, hủy hay in đơn. Với đối soát, bạn tự bấm "Tải về", nó chỉ nhận file.
+- Trên J&T nó chỉ gõ hai ô ngày "Thời gian tạo", bấm **Tra cứu** và **Tải xuống**. Không sửa, hủy hay in đơn. Với đối soát có hai cách: "Tự lấy" (nó chỉ bấm **Tra cứu** và **Tải về** trên trang Dòng tiền, xem mục dưới) hoặc bạn tự bấm "Tải về", nó chỉ nhận file.
 - Chạy tay thì **luôn có bước xem trước và bạn bấm "Xác nhận nhập vào adh"**. Chạy theo lịch thì tự xác nhận **chỉ khi bản xem trước sạch** (có dòng hợp lệ, 0 dòng lỗi, không trạng thái chưa rõ nghĩa, không chạm giới hạn 500 đơn, không dòng trùng); không sạch thì để nguyên bản xem trước và báo bạn.
 - Dữ liệu khách (file Excel) chỉ nằm trong bộ nhớ của tab bảng điều khiển rồi bị bỏ. Nếu Chrome lỡ lưu file J&T xuống thư mục Tải xuống thì extension xóa file đó.
 - Lịch hằng ngày dùng `chrome.alarms`: chỉ chạy khi Chrome đang mở (đang đóng thì chạy lúc mở lại).
@@ -58,6 +58,17 @@ Khi bạn cập nhật extension và manifest thêm quyền mới (Gmail, hẹn 
 
 ## Nhập file đối soát
 
+### Cách 1: extension tự lấy từ J&T (khuyên dùng)
+
+Dùng tab J&T **đã đăng nhập sẵn**. Extension không lưu mật khẩu cho việc này, không đăng nhập hộ; gặp trang đăng nhập, OTP hay captcha thì **dừng, đưa tab J&T lên trước và báo bạn tự xử lý** (không né, không giải captcha).
+
+1. Tab **Đối soát**, mục "Cách 1": kiểm tra ngày bắt đầu (mặc định 01/06/2026) và ngày kết thúc (mặc định hôm nay).
+2. Bấm **Tự lấy đối soát từ J&T và xem trước**. Extension chuyển tab J&T tới Dòng tiền > Lịch sử đối soát, đọc danh sách các kỳ trong khoảng đó (J&T chỉ cho lọc tối đa 31 ngày nên nó chia thành các khoảng 28 ngày gối nhau 4 ngày), chỉ tải các kỳ **adh chưa có**, và bắt file trong bộ nhớ (không lưu xuống ổ đĩa).
+3. File được gửi lên adh theo lô 10 file (máy chủ web từ chối khi một lần gửi quá nhiều file). Mỗi lô dừng ở bản xem trước: kiểm tra rồi bấm **Xác nhận nhập vào adh**, rồi bấm lại nút tự lấy để nhập lô tiếp theo (kỳ đã nhập sẽ không tải lại). Tích "Tự xác nhận nhập nếu bản xem trước sạch" nếu muốn nó chạy hết các lô một mạch; bản xem trước không sạch thì nó vẫn dừng.
+4. Bản xem trước cho biết "N đơn sẽ được đổi thành Giao thành công theo file đối soát": đó là những khách được gỡ cờ "Cần kiểm tra" nhờ đối soát.
+
+### Cách 2: bạn tự bấm "Tải về"
+
 1. Tab **Đối soát**: bấm **Bắt đầu nhận file**.
 2. Trong J&T vào Dòng tiền > Lịch sử đối soát, bấm **Tải về** ở từng kỳ adh còn thiếu (adh cho biết kỳ mới nhất đã nhập).
 3. Bấm **Dừng nhận**, rồi **Tải lên và xem trước**, kiểm tra và bấm **Xác nhận nhập vào adh**.
@@ -66,11 +77,13 @@ Chỉ nhận file có tên dạng `<mã khách>-yyyyMMdd-MMdd.xlsx`; file khác 
 
 ## Trạng thái kiểm chứng (đọc kỹ)
 
-- **Đã kiểm thử tự động** (`npm test`, 14 test): các hàm ngày tháng, chia khoảng, đọc số đơn; toàn bộ luồng với adh (đăng nhập có CSRF, tải lên, bước chọn cột, xem trước, xác nhận, đối soát, chặn form gửi đi máy chủ lạ) trên máy chủ giả mô phỏng HTML adh.
+- **Đã kiểm thử tự động** (`npm test`, 46 test): các hàm ngày tháng, chia khoảng, đọc số đơn; toàn bộ luồng với adh (đăng nhập có CSRF, tải lên, bước chọn cột, xem trước, xác nhận, đối soát, chặn form gửi đi máy chủ lạ) trên máy chủ giả mô phỏng HTML adh.
 - **Đã thử trên J&T thật ngày 02/12/2026** (trang đơn hàng, bằng chính mã chạy trong tab J&T): bộ chọn `input.ccmvn-range-input`, `button.ccmvn-button--green` và "Hiển thị: N đơn hàng" khớp; gõ ngày bằng sự kiện giả lập được ô ngày của J&T nhận (20/11 đến 25/11 ra 7 đơn, nút `Xuất (7)`); J&T tạo file xuất bằng Blob trong trang rồi bấm một liên kết có thuộc tính `download`, bộ bắt file bắt được đúng file (xlsx, 7 đơn). Phát hiện khi thử: nút tìm trên J&T nay tên là **"Tra cứu"** (không còn "Tìm kiếm"), đã sửa.
 - **08/12/2026:** J&T đổi tên nút "Xuất (N)" thành **"Tải xuống (N)"**. Extension nay tìm nút theo chữ (nhận cả hai tên), không theo lớp CSS; đã kiểm trên J&T thật qua Microsoft Edge (17/11 đến 08/12, 45 đơn, nhận file xlsx).
 - **Tự đăng nhập, OTP Gmail và lịch hằng ngày chưa chạy thật.** Đã kiểm tra: hàm nhận diện trang J&T trả đúng trạng thái "đã đăng nhập" trên trang thật, và widget captcha của J&T (Tencent) luôn có sẵn nhưng ẩn nên chỉ tính là captcha khi đang hiện trên màn hình; các hàm đọc OTP, quyết định tự xác nhận và tính giờ chạy có test. Chưa kiểm chứng: dạng trang đăng nhập và trang OTP của J&T, cách Gmail dựng danh sách thư (bộ chọn `tr.zA`, `.bog`, `.y2`, `.xW`), và báo thức chạy khi Chrome mở lúc đến giờ. Lần chạy đầu hãy mở bảng điều khiển, bấm **Chạy thử ngay như tự động** khi đang có mặt và đọc nhật ký.
-- **Đã chạy trọn một vòng đơn hàng trong extension đã cài ngày 02/12/2026** (36 đơn từ J&T thật nhập vào adh thật). Chưa thử tab Đối soát với J&T thật. Gặp lỗi thì đọc nhật ký ở cuối bảng điều khiển và báo lại để chỉnh.
+- **Đã chạy trọn một vòng đơn hàng trong extension đã cài ngày 02/12/2026** (36 đơn từ J&T thật nhập vào adh thật).
+- **Tự lấy đối soát đã thử trên J&T thật và adh thật ngày 18/12/2026** (Edge, đã đăng nhập sẵn; chỉ bước xem trước, chưa nhập): chọn khoảng ngày trên lịch "Chu kỳ đối soát" bằng cách bấm chọn ngày, bấm Tra cứu, lật trang, bấm Tải về từng kỳ và bắt file Blob không lưu xuống đĩa: quét 01/06 đến 18/12/2026 ra 75 kỳ (từ 29/06/2026), 0 lỗi; gửi lên adh 10 file một lô thì được xem trước, 60 file một lần bị máy chủ từ chối (HTTP 413). Chưa kiểm chứng: bước xác nhận nhập tự động qua nhiều lô, và hành vi khi J&T đòi OTP/captcha giữa chừng (chỉ có test cho nhánh dừng).
+- Gặp lỗi thì đọc nhật ký ở cuối bảng điều khiển và báo lại để chỉnh.
 
 ## Phát triển
 
