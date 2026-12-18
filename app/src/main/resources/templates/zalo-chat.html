@@ -54,7 +54,8 @@
                        th:href="@{/zalo/chat(tab='viec',customer=${w.customerId},account=${accountOf[w.customerId]})}"
                        th:classappend="${w.customerId == selectedId} ? 'active'" th:attr="aria-current=${w.customerId == selectedId} ? 'page'">
                         <span class="chat-name" th:text="${w.name}">Nguyễn Văn A</span>
-                        <span class="chat-time" th:text="${w.at != null} ? ${#temporals.format(w.at, 'dd/MM HH:mm')} : ''">01/12 09:15</span>
+                        <span class="chat-time" th:text="${w.at != null} ? ${#temporals.format(w.at, 'dd/MM HH:mm')} : ''"
+                              th:title="${w.overdue} ? 'Việc cũ nhất mở từ ' + ${#temporals.format(w.since, 'dd/MM HH:mm')} : null">01/12 09:15</span>
                         <span class="chat-tags"><span class="badge" th:each="g : ${w.tags}" th:classappend="${g.tone}" th:text="${g.text}">Nghi từ chối</span></span>
                         <span class="chat-last" th:if="${w.excerpt != null}" th:text="${w.excerpt}">Thôi đừng nhắn nữa</span>
                         <span class="chat-acc" th:if="${accounts.size() > 1}" th:text="${accountLabels[accountOf[w.customerId]]}">Tài khoản phụ 1</span>
