@@ -112,6 +112,8 @@ public class ImportService {
             DateTimeFormatter.ofPattern("uuuu-MM-dd"),
             DateTimeFormatter.ofPattern("dd-MM-uuuu"));
 
+    private static final java.util.regex.Pattern EXCEL_SERIAL = java.util.regex.Pattern.compile("\\d{5}(\\.\\d+)?");
+
     private final JdbcClient jdbc;
     private final StatusMappingService statuses;
     private final CustomerService customers;
@@ -789,6 +791,10 @@ public class ImportService {
             return null;
         }
         String t = text.strip();
+        LocalDateTime serial = excelSerial(t);
+        if (serial != null) {
+            return serial;
+        }
         for (DateTimeFormatter f : DATE_TIME_FORMATS) {
             try {
                 return LocalDateTime.parse(t, f);
@@ -804,6 +810,26 @@ public class ImportService {
             }
         }
         return null; // ngày chỉ để tham khảo, không làm hỏng dòng dữ liệu
+    }
+
+    /**
+     * Ngày dạng SỐ SERI của Excel ("46216.58068287037" = 13/07/2026 13:56:59). File đối soát J&T ghi cột ngày bằng số
+     * này kèm định dạng ngày mà thư viện đọc xlsx không nhận ra, nên chữ nhận được là số trần và trước đây bị bỏ trống
+     * (mọi "Thời gian ký nhận" thành rỗng, đơn không bao giờ được coi là đã ký nhận). Chỉ nhận khoảng năm 1954 đến 2119
+     * để một mã số ngẫu nhiên không bị đọc thành ngày. Gốc ngày của Excel là 30/12/1899.
+     */
+    static LocalDateTime excelSerial(String t) {
+        if (!EXCEL_SERIAL.matcher(t).matches()) {
+            return null;
+        }
+        java.math.BigDecimal v = new java.math.BigDecimal(t);
+        if (v.compareTo(java.math.BigDecimal.valueOf(20_000)) < 0 || v.compareTo(java.math.BigDecimal.valueOf(80_000)) >= 0) {
+            return null;
+        }
+        long days = v.setScale(0, java.math.RoundingMode.FLOOR).longValueExact();
+        long seconds = v.subtract(java.math.BigDecimal.valueOf(days)).multiply(java.math.BigDecimal.valueOf(86_400))
+                .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        return LocalDate.of(1899, 12, 30).plusDays(days).atStartOfDay().plusSeconds(seconds);
     }
 
     private static LocalDateTime toLocal(OffsetDateTime t) {
