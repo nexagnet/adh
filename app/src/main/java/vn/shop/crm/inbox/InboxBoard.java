@@ -53,8 +53,12 @@ public class InboxBoard {
      * Một khách đang có việc. {@code accountId} là tài khoản Zalo phụ của việc nếu biết (để mở đúng cuộc trò chuyện), null nếu việc không ghi.
      * {@code rank} nhỏ là gấp hơn: an toàn pin 0, tin kẹt 1, nghi từ chối hoặc gấp 2, bình thường 3 đến 4.
      */
-    public record Waiting(long customerId, String name, Long accountId, LocalDateTime at, List<Tag> tags, String excerpt, int rank) {
+    public record Waiting(long customerId, String name, Long accountId, LocalDateTime at, List<Tag> tags, String excerpt, int rank,
+                          LocalDateTime since, boolean overdue) {
     }
+
+    /** Việc mở quá chừng này thì gắn dấu "Quá 24 giờ" (rà soát 15/12/2026, việc 2), để mẹ thấy việc bị bỏ quên. */
+    static final java.time.Duration OVERDUE = java.time.Duration.ofHours(24);
 
     private final SafetyWatch safety;
     private final ZaloInboundStore inbound;
@@ -86,6 +90,11 @@ public class InboxBoard {
 
     /** Các khách đang có việc, gấp trước, cùng mức thì việc mới hơn trước. */
     public List<Waiting> waiting(Board b) {
+        return waiting(b, LocalDateTime.now(VN));
+    }
+
+    /** Như trên, với giờ Việt Nam hiện tại cho trước: việc cũ nhất của khách mở từ trước {@code now - 24 giờ} thì quá hạn. */
+    List<Waiting> waiting(Board b, LocalDateTime now) {
         Map<Long, Acc> by = new LinkedHashMap<>();
         for (SafetyWatch.Alert a : b.safety()) {
             acc(by, a.customerId(), a.customerName()).add(new Tag("An toàn pin", "bad"), 0,
@@ -111,7 +120,8 @@ public class InboxBoard {
         for (ComebackService.Row r : b.comebacks()) {
             acc(by, r.customerId(), r.customerName()).add(new Tag("Khách quay lại", "info"), 4, r.createdAt(), r.excerpt(), null);
         }
-        return by.values().stream().map(Acc::toWaiting)
+        LocalDateTime cutoff = now.minus(OVERDUE);
+        return by.values().stream().map(a -> a.toWaiting(cutoff))
                 .sorted(Comparator.comparingInt(Waiting::rank)
                         .thenComparing(Waiting::at, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
@@ -128,6 +138,7 @@ public class InboxBoard {
         private final List<Tag> tags = new ArrayList<>();
         private Long accountId;
         private LocalDateTime at;
+        private LocalDateTime since;
         private String excerpt;
         private int excerptRank = Integer.MAX_VALUE;
         private LocalDateTime excerptAt;
@@ -146,6 +157,9 @@ public class InboxBoard {
             if (at != null && (this.at == null || at.isAfter(this.at))) {
                 this.at = at;
             }
+            if (at != null && (this.since == null || at.isBefore(this.since))) {
+                this.since = at;
+            }
             // Đoạn tin hiện ở danh sách là của việc GẤP NHẤT (cùng mức thì việc mới hơn), để việc gấp không bị việc thường che mất.
             if (excerpt != null && !excerpt.isBlank()
                     && (this.excerpt == null || rank < excerptRank || (rank == excerptRank && at != null && (excerptAt == null || at.isAfter(excerptAt))))) {
@@ -159,8 +173,13 @@ public class InboxBoard {
             return this;
         }
 
-        Waiting toWaiting() {
-            return new Waiting(customerId, name, accountId, at, List.copyOf(tags), excerpt, rank);
+        Waiting toWaiting(LocalDateTime cutoff) {
+            boolean overdue = since != null && since.isBefore(cutoff);
+            List<Tag> all = new ArrayList<>(tags);
+            if (overdue) {
+                all.add(new Tag("Quá 24 giờ", "bad"));
+            }
+            return new Waiting(customerId, name, accountId, at, List.copyOf(all), excerpt, rank, since, overdue);
         }
     }
 }

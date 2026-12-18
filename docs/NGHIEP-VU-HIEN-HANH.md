@@ -270,6 +270,8 @@ Khách đã nhận tin nhắn riêng báo lỗi (AI gắn nhãn khiếu nại): 
 
 Trang `/handoffs` là **hàng đợi chung** (cột `assigned_to` để dành cho đội bán hàng ở giai đoạn 2, không gắn cứng mẹ). Gồm bảy khối: việc trợ lý chuyển; khách nhắn riêng cần xem (nghi từ chối, nút "Từ chối thật" / "Cho tiếp tục"); bảo hành và khiếu nại (gấp xếp trước); khách nhắn riêng cần người thật trả lời; khách từng từ chối nay nhắn lại (nút "Gỡ cờ" / "Giữ"); khách quay lại đã gỡ cờ trong 14 ngày (Hoàn tác); trợ lý AI đã ghi khách từ chối trong 14 ngày (Hoàn tác).
 
+Ở danh sách việc của trang Tin nhắn khách (tab "Cần xử lý"), khách có việc cũ nhất đã mở quá 24 giờ được gắn dấu đỏ **"Quá 24 giờ"** (rà soát 15/12/2026, việc 2; `InboxBoard.OVERDUE`); rê chuột lên giờ để xem việc cũ nhất mở từ lúc nào. Báo ra ngoài vẫn qua `APP_ALERT_WEBHOOK_URL`, chưa đặt trên máy chủ thì không báo.
+
 Báo việc cho mẹ hiện **chỉ trên web**; kênh báo ngoài trang Adh (ví dụ qua Zalo của mẹ) **chưa chốt**.
 
 ### 4.11 AI đề xuất chiến dịch và thời điểm gửi (D21) **[CÓ MÃ, TẮT, CHƯA THỬ THẬT]**
