@@ -147,6 +147,14 @@ export function chunk(list, size) {
   return out;
 }
 
+/**
+ * Thời gian nghỉ (ms) trước lần thử lại thứ `attempt` (bắt đầu từ 1) khi J&T tải chậm hoặc từ chối: 5s, 15s, 30s, rồi 30s.
+ * Nghỉ lâu dần để J&T hết quá tải thay vì dồn dập thêm yêu cầu.
+ */
+export function retryDelayMs(attempt) {
+  return [5000, 15000, 30000][Math.min(Math.max(attempt, 1), 3) - 1];
+}
+
 export function basename(path) {
   return String(path || '').split(/[\\/]/).pop();
 }
