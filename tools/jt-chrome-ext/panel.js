@@ -557,7 +557,7 @@ async function downloadPeriod(tabId, code) {
     checkCancel();
     await sleep(500);
     const got = await run(tabId, jt.jtDrain);
-    const hit = got.find((g) => basename(g.name) === `${code}.xlsx`) ?? got.at(-1);
+    const hit = got.find((g) => basename(g.name) === `${code}.xlsx`); // chỉ nhận đúng file của kỳ này
     if (hit) return base64ToBytes(hit.b64);
     if (Date.now() - started > 45000) throw new Error(`J&T không trả file kỳ ${code} trong 45 giây.`);
   }
