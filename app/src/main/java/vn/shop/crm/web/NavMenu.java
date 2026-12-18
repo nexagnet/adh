@@ -124,7 +124,10 @@ public class NavMenu {
                         item("Trạng thái đơn", "/status-mappings", "/status-mappings", unmapped, key),
                         item("In giấy giới thiệu", "/print", "/print", 0, key),
                         // Trợ lý trong nhóm (/bot) đóng băng, ngoài phạm vi: bỏ khỏi menu (rà soát 15/12/2026, việc 14). Trang vẫn mở được bằng địa chỉ.
-                        item("Bản đồ khách", "/map", "/map", 0, key)), true));
+                        item("Bản đồ khách", "/map", "/map", 0, key),
+                        // 18/12/2026 (chủ dự án): khách và sản phẩm gian hàng TikTok, tách riêng khỏi khách mời Zalo.
+                        item("Sản phẩm TikTok", "/tiktok/products", "/tiktok/products", 0, key),
+                        item("Khách TikTok", "/tiktok/buyers", "/tiktok/buyers", 0, key)), true));
     }
 
     private static Item item(String label, String url, String itemKey, long badge, String current) {

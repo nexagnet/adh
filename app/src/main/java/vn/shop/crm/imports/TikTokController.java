@@ -50,7 +50,8 @@ public class TikTokController {
             return "redirect:/imports/tiktok";
         }
         model.addAttribute("view", view);
-        model.addAttribute("fields", TikTokImportService.Field.values());
+        model.addAttribute("fields", java.util.Arrays.stream(TikTokImportService.Field.values()).filter(f -> !f.buyer()).toList());
+        model.addAttribute("buyerFields", java.util.Arrays.stream(TikTokImportService.Field.values()).filter(TikTokImportService.Field::buyer).toList());
         model.addAttribute("selected", view.suggested());
         return "tiktok-mapping";
     }
@@ -67,7 +68,13 @@ public class TikTokController {
 
     @PostMapping("/{id}/commit")
     public String commit(@PathVariable long id, @RequestParam Map<String, String> form, RedirectAttributes redirect) {
-        redirect.addFlashAttribute("result", tiktok.commit(id, toMapping(form)));
+        TikTokImportService.Mapping mapping = toMapping(form);
+        TikTokImportService.Report report = tiktok.commit(id, mapping);
+        redirect.addFlashAttribute("result", report);
+        if (report.buyers() != null) {
+            redirect.addFlashAttribute("buyerReport", report.buyers());
+            return "redirect:/tiktok/buyers";
+        }
         return "redirect:/product-groups";
     }
 
@@ -78,13 +85,14 @@ public class TikTokController {
         } catch (NumberFormatException e) {
             throw new ImportException("Dòng tiêu đề phải là một số.");
         }
+        boolean saveBuyers = "true".equals(form.get("saveBuyers")) || "on".equals(form.get("saveBuyers"));
         Map<TikTokImportService.Field, String> columns = new EnumMap<>(TikTokImportService.Field.class);
         for (TikTokImportService.Field f : TikTokImportService.Field.values()) {
             String v = form.get(COLUMN_PREFIX + f.name());
-            if (v != null && !v.isBlank()) {
+            if (v != null && !v.isBlank() && (saveBuyers || !f.buyer())) {
                 columns.put(f, v.strip());
             }
         }
-        return new TikTokImportService.Mapping(headerRow, columns);
+        return new TikTokImportService.Mapping(headerRow, columns, saveBuyers);
     }
 }
