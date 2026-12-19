@@ -110,7 +110,8 @@ public class TikTokBuyerService {
     // ================= xem trước và ghi =================
 
     /** Dự tính, không ghi gì. */
-    public Result preview(List<Row> rows) {
+    public Result preview(List<Row> input) {
+        List<Row> rows = unify(input);
         Map<String, Row> buyers = distinctBuyers(rows);
         Set<String> orders = new HashSet<>();
         rows.forEach(r -> orders.add(r.orderRef()));
@@ -134,7 +135,8 @@ public class TikTokBuyerService {
     }
 
     @Transactional
-    public Result record(List<Row> rows, long batchId) {
+    public Result record(List<Row> input, long batchId) {
+        List<Row> rows = unify(input);
         Map<String, Row> distinct = distinctBuyers(rows);
         Map<String, Long> buyerOfOrder = new LinkedHashMap<>();
         int newBuyers = 0;
@@ -209,20 +211,30 @@ public class TikTokBuyerService {
         return r.phone() != null ? "p:" + r.phone() : "i:" + r.tiktokId();
     }
 
-    /** Mỗi người một dòng đại diện, gộp số và ID gặp ở các dòng khác nhau của cùng người (cùng số hoặc cùng ID). */
-    private static Map<String, Row> distinctBuyers(List<Row> rows) {
-        Map<String, Row> out = new LinkedHashMap<>();
+    /**
+     * Gộp một lần cho CẢ xem trước lẫn ghi: dòng chỉ có ID mà ở dòng khác của cùng file cùng ID có kèm số thì coi là cùng người và dùng số đó.
+     * Mọi bước sau đều dùng đúng danh sách này, nên khóa người mua của từng đơn luôn có trong danh sách người mua.
+     */
+    private static List<Row> unify(List<Row> rows) {
         Map<String, String> phoneOfId = new LinkedHashMap<>();
         for (Row r : rows) {
             if (r.phone() != null && r.tiktokId() != null) {
                 phoneOfId.putIfAbsent(r.tiktokId(), r.phone());
             }
         }
+        List<Row> out = new ArrayList<>(rows.size());
         for (Row r : rows) {
-            // Dòng chỉ có ID mà ở dòng khác cùng ID có kèm số: coi là cùng người, dùng số.
-            Row eff = r.phone() == null && r.tiktokId() != null && phoneOfId.containsKey(r.tiktokId())
-                    ? new Row(r.orderRef(), r.trackingNo(), r.tiktokId(), phoneOfId.get(r.tiktokId()), r.orderedAt()) : r;
-            out.putIfAbsent(key(eff), eff);
+            out.add(r.phone() == null && r.tiktokId() != null && phoneOfId.containsKey(r.tiktokId())
+                    ? new Row(r.orderRef(), r.trackingNo(), r.tiktokId(), phoneOfId.get(r.tiktokId()), r.orderedAt()) : r);
+        }
+        return out;
+    }
+
+    /** Mỗi người một dòng đại diện (danh sách đã qua {@link #unify}). */
+    private static Map<String, Row> distinctBuyers(List<Row> rows) {
+        Map<String, Row> out = new LinkedHashMap<>();
+        for (Row r : rows) {
+            out.putIfAbsent(key(r), r);
         }
         return out;
     }

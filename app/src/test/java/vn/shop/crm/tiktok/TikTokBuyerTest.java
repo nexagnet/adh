@@ -113,6 +113,26 @@ class TikTokBuyerTest extends AbstractPostgresTest {
     }
 
     @Test
+    void cungIdHaiDongMotCoSoMotKhongThiVanNhapDuocVaLaMotNguoi() {
+        // Cùng một ID: dòng đầu có số đầy đủ, dòng sau số bị che. Trước đây ghi đơn thứ hai bị lỗi NPE làm hỏng cả lần nhập.
+        String rows = "7001,Completed,17/12/2026 10:00:00,AO,Áo điều hòa,L,T1,CungNguoi,x,0987000111,y\n"
+                + "7002,Completed,18/12/2026 10:00:00,AO,Áo điều hòa,L,T2,cungnguoi,x,(+84)******12,y\n"
+                + "7003,Completed,19/12/2026 10:00:00,AO,Áo điều hòa,L,T3,cungnguoi,x,,y\n";
+        long id = tiktok.createBatch("don.csv", (HEADER + rows).getBytes(StandardCharsets.UTF_8));
+        var view = tiktok.open(id, null);
+        var mapping = new TikTokImportService.Mapping(view.headerRow(), view.suggested(), true);
+        var preview = tiktok.preview(id, mapping);
+        assertThat(preview.buyers().result().buyers()).isEqualTo(1);
+        assertThat(preview.buyers().result().orders()).isEqualTo(3);
+        var report = tiktok.commit(id, mapping);
+        assertThat(report.buyers().result().buyers()).isEqualTo(1);
+        assertThat(report.buyers().result().newOrders()).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM tiktok_buyer")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM tiktok_buyer_order")).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT phone FROM tiktok_buyer").query(String.class).single()).isEqualTo("+84987000111");
+    }
+
+    @Test
     void nhapLaiKhongTrungVaBoSungSoChoNguoiDaCoId() {
         importBuyers(SAMPLE);
         var again = importBuyers(SAMPLE);
