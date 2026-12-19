@@ -9,7 +9,8 @@
             <h1>Đơn TikTok: chọn cột</h1>
             <p class="hint">Đã nhận file <strong th:text="${view.filename}">file.xlsx</strong>
                 (tiêu đề ở dòng <span th:text="${view.headerRow}">1</span>). Hệ thống đã đoán sẵn các cột, bạn chỉ cần kiểm tra lại.
-                Chỉ đọc các cột sản phẩm dưới đây; các cột khác trong file (kể cả tên, số điện thoại, địa chỉ người mua) không được đọc.</p>
+                Mặc định chỉ đọc các cột sản phẩm dưới đây; các cột khác trong file (kể cả tên, số điện thoại, địa chỉ người mua) không được đọc.
+                Muốn lưu thêm danh sách khách TikTok thì tick ô ở phần «Khách TikTok» bên dưới.</p>
         </div>
     </header>
     <ol th:replace="~{fragments :: steps(2)}"></ol>
@@ -29,6 +30,27 @@
                 </select>
             </div>
         </div>
+        <fieldset class="panel stack">
+            <legend><strong>Khách TikTok (tùy chọn)</strong></legend>
+            <p class="hint">Lưu danh sách người mua ở TikTok vào một danh sách <strong>riêng</strong>, không dùng để mời Zalo và không nối với khách J&amp;T.
+                Khóa là số điện thoại nếu file có số đầy đủ (TikTok thường che số bằng dấu *), không thì ID tài khoản TikTok.
+                Chỉ lưu ID, số điện thoại đầy đủ, mã đơn, mã vận đơn và giờ đặt đơn; tên, địa chỉ và lời nhắn của người mua không được đọc.</p>
+            <label class="check inline-label fw-normal">
+                <input type="checkbox" name="saveBuyers" value="true" id="saveBuyers">
+                <span>Có, lưu danh sách khách TikTok từ file này</span>
+            </label>
+            <div class="maprows">
+                <div class="maprow" th:each="f : ${buyerFields}">
+                    <label th:for="${'col_' + f.name()}"><span th:text="${f.label()}">ID người mua</span></label>
+                    <select th:id="${'col_' + f.name()}" th:name="${'col_' + f.name()}" class="mapsel">
+                        <option value="">(không có cột này)</option>
+                        <option th:each="h : ${view.headers}" th:value="${h}" th:text="${h}"
+                                th:selected="${selected.get(f) != null and selected.get(f) == h}">Cột</option>
+                    </select>
+                </div>
+            </div>
+            <p class="hint">Cần chọn ít nhất cột ID người mua hoặc cột số điện thoại. Hãy kiểm tra cột ID đúng là tên tài khoản, không phải họ tên.</p>
+        </fieldset>
         <p class="hint">Nên chọn <strong>SKU người bán</strong> (Seller SKU) nếu có: mỗi SKU được gán nhóm một lần. Không có SKU thì hệ thống gom theo tên sản phẩm.</p>
         <div class="actions">
             <button type="submit" class="btn">Xem trước</button>

@@ -16,7 +16,7 @@
 
 Cửa hàng của bố mẹ bán chủ yếu **áo điều hòa và phụ kiện** (trong đó có pin) theo **hai kênh bán tách biệt** (sửa 16/12/2026 theo rà soát 15/12):
 
-- **Trên sàn TikTok Shop:** TikTok tự gửi hàng. File đơn TikTok **không có số điện thoại** người mua, nên khách TikTok **không** mời được và không vào danh sách mời. File TikTok chỉ dùng làm danh mục sản phẩm chuẩn (từ 16/12/2026 không đọc cột người mua, không tạo khách).
+- **Trên sàn TikTok Shop:** TikTok tự gửi hàng. File đơn TikTok **không có số điện thoại** người mua, nên khách TikTok **không** mời được và không vào danh sách mời. File TikTok chỉ dùng làm danh mục sản phẩm chuẩn (từ 16/12/2026 không đọc cột người mua, không tạo khách). Từ 18/12/2026 có thể (tùy chọn, tick lúc nhập) lưu thêm danh sách khách TikTok ở bảng **riêng**, khóa là số điện thoại nếu đầy đủ, không thì ID TikTok; danh sách này không dùng để mời và không nối với khách J&T.
 - **Ngoài sàn:** shop tự gửi hàng bằng Viettel Post (đầu năm, tới 23/06) rồi chuyển hẳn sang J&T. **Khách được mời chỉ đến từ các đơn ngoài sàn này.** Mã vận đơn TikTok và mã vận đơn J&T không bao giờ trùng nhau.
 
 Adh lấy file đơn của hai hãng này, gộp theo số điện thoại, và tìm những **khách đã nhận hàng thành công đúng một lần**. Với nhóm khách đó, hệ thống dùng **một tài khoản Zalo phụ** (không phải tài khoản của bố mẹ) để:

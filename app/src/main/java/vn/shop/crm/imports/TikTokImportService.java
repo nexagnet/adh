@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.contact.ProductGroup;
 import vn.shop.crm.shipping.StatusKey;
+import vn.shop.crm.tiktok.TikTokBuyerService;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -25,32 +26,49 @@ import java.util.Set;
  *
  * <p>16/12/2026 (rà soát 15/12, việc 10, chủ dự án duyệt): đơn TikTok là bán TRÊN SÀN, TikTok tự gửi hàng và che số điện thoại; khách được mời
  * chỉ đến từ đơn J&amp;T/Viettel Post ngoài sàn. Vì vậy file này KHÔNG còn tạo hay ghép khách (từ 11/12 đến 16/12 có tạo khách theo ID TikTok).
- * Các cột người mua trong file bị bỏ qua. Sau khi xác nhận nhập thì xóa nội dung file gốc. File này không tạo đơn và không đổi trạng thái đơn.
+ * Các cột người mua trong file bị bỏ qua. Sau khi xác nhận nhập thì xóa nội dung file gốc.
+ *
+ * <p>18/12/2026 (chủ dự án yêu cầu): TÙY CHỌN (người dùng phải tự tick) lưu thêm danh sách khách mua trên TikTok vào bảng RIÊNG
+ * ({@link TikTokBuyerService}), khóa là số điện thoại nếu đầy đủ, không thì ID TikTok; tách hẳn khách J&amp;T, không dùng để mời Zalo. Không tick thì
+ * các cột người mua vẫn không được đọc như trước. File này không tạo đơn và không đổi trạng thái đơn.
  */
 @Service
 public class TikTokImportService {
 
     /**
-     * Các cột cần lấy từ file TikTok, kèm từ khóa để đoán cột (chỉ gợi ý, người dùng luôn xác nhận được). Chỉ cột sản phẩm: từ 16/12/2026 không đọc
-     * cột người mua nào (tên, số điện thoại, địa chỉ, ID TikTok).
+     * Các cột cần lấy từ file TikTok, kèm từ khóa để đoán cột (chỉ gợi ý, người dùng luôn xác nhận được). Cột sản phẩm luôn đọc. Cột người mua
+     * ({@link #buyer()}) CHỈ đọc khi người dùng tick lưu khách TikTok (18/12/2026); không bao giờ đọc tên hay địa chỉ người mua.
      */
     public enum Field {
-        TRACKING_NO("Mã vận đơn (trùng với mã vận đơn J&T/Viettel Post)", true,
+        TRACKING_NO("Mã vận đơn (trùng với mã vận đơn J&T/Viettel Post)", true, false,
                 List.of("tracking id", "tracking number", "tracking no", "ma van don", "tracking", "van don")),
-        PRODUCT_NAME("Tên sản phẩm", true,
+        PRODUCT_NAME("Tên sản phẩm", true, false,
                 List.of("product name", "ten san pham", "san pham", "item name")),
-        SKU("SKU của sản phẩm (nên chọn SKU người bán)", false,
+        SKU("SKU của sản phẩm (nên chọn SKU người bán)", false, false,
                 List.of("seller sku", "sku nguoi ban", "ma sku nguoi ban", "sku id", "ma sku", "sku")),
-        VARIATION("Phân loại hàng (màu, cỡ...)", false,
-                List.of("variation", "phan loai hang", "phan loai"));
+        VARIATION("Phân loại hàng (màu, cỡ...)", false, false,
+                List.of("variation", "phan loai hang", "phan loai")),
+        // Các cột dưới đây chỉ được đọc khi người dùng tick "lưu khách TikTok" (xem Mapping.saveBuyers); không có tên, địa chỉ người mua.
+        BUYER_ID("ID tài khoản TikTok của người mua (Buyer Username)", false, true,
+                List.of("buyer username", "buyer user name", "buyer id", "ten dang nhap nguoi mua", "ten nguoi dung nguoi mua")),
+        PHONE("Số điện thoại người mua (chỉ lưu khi file có số đầy đủ, số bị che bằng * sẽ bỏ qua)", false, true,
+                List.of("phone #", "phone", "so dien thoai", "sdt")),
+        ORDER_NO("Mã đơn hàng TikTok (Order ID)", false, true,
+                List.of("order id", "ma don hang", "order no", "order number")),
+        ORDER_TIME("Thời gian đặt đơn", false, true,
+                List.of("created time", "order created time", "order time", "thoi gian tao", "thoi gian dat hang", "ngay tao don")),
+        ORDER_STATUS("Trạng thái đơn (đơn đã hủy không tính là khách mua)", false, true,
+                List.of("order status", "trang thai don hang", "trang thai don"));
 
         private final String label;
         private final boolean required;
+        private final boolean buyer;
         private final List<String> synonyms;
 
-        Field(String label, boolean required, List<String> synonyms) {
+        Field(String label, boolean required, boolean buyer, List<String> synonyms) {
             this.label = label;
             this.required = required;
+            this.buyer = buyer;
             this.synonyms = synonyms;
         }
 
@@ -61,8 +79,17 @@ public class TikTokImportService {
         public boolean required() {
             return required;
         }
+
+        /** Cột thuộc phần khách TikTok (tùy chọn, chỉ đọc khi người dùng tick lưu khách). */
+        public boolean buyer() {
+            return buyer;
+        }
     }
-    public record Mapping(int headerRow, Map<Field, String> columns) {
+    /** {@code saveBuyers}: người dùng tick lưu danh sách khách TikTok (mặc định không); không tick thì cột người mua không được đọc. */
+    public record Mapping(int headerRow, Map<Field, String> columns, boolean saveBuyers) {
+        public Mapping(int headerRow, Map<Field, String> columns) {
+            this(headerRow, columns, false);
+        }
     }
 
     public record FileView(long id, String filename, String status, int headerRow, List<String> headers,
@@ -75,9 +102,14 @@ public class TikTokImportService {
     public record RowError(int rowNumber, String message) implements java.io.Serializable {
     }
 
+    /** Phần khách TikTok của lần nhập (chỉ có khi tick lưu khách). */
+    public record BuyerReport(TikTokBuyerService.Result result, int skippedRows, int cancelledRows, int maskedPhoneRows)
+            implements java.io.Serializable {
+    }
+
     public record Report(int totalRows, int validRows, int errorRows, int withoutTracking, int duplicatesInFile,
                          int orders, int linkedOrders, int products, int newProducts,
-                         List<RowError> sampleErrors) implements java.io.Serializable {
+                         List<RowError> sampleErrors, BuyerReport buyers) implements java.io.Serializable {
         public int unlinkedOrders() {
             return orders - linkedOrders;
         }
@@ -91,7 +123,8 @@ public class TikTokImportService {
     }
 
     private record Parsed(List<Item> items, List<RowError> errors, int errorCount, int totalRows, int withoutTracking,
-                          int duplicates) {
+                          int duplicates, List<TikTokBuyerService.Row> buyerRows, int buyerSkipped, int buyerCancelled,
+                          int buyerMasked) {
     }
 
     private record Staged(long id, String filename, String status, byte[] content) {
@@ -106,12 +139,14 @@ public class TikTokImportService {
     private static final int CHUNK = 1000;
 
     private final JdbcClient jdbc;
+    private final TikTokBuyerService buyers;
     private final int maxRows;
     private final long maxUncompressedBytes;
 
-    public TikTokImportService(JdbcClient jdbc, @Value("${app.imports.max-rows:50000}") int maxRows,
+    public TikTokImportService(JdbcClient jdbc, TikTokBuyerService buyers, @Value("${app.imports.max-rows:50000}") int maxRows,
                                @Value("${app.imports.max-uncompressed-bytes:104857600}") long maxUncompressedBytes) {
         this.jdbc = jdbc;
+        this.buyers = buyers;
         this.maxRows = maxRows;
         this.maxUncompressedBytes = maxUncompressedBytes;
     }
@@ -185,7 +220,7 @@ public class TikTokImportService {
 
     /** Cột sản phẩm không bao giờ chọn nhầm cột người mua. */
     private static boolean rejected(Field f, String headerKey) {
-        return isBuyerColumn(headerKey);
+        return !f.buyer() && isBuyerColumn(headerKey);
     }
 
     /** Cột của người mua: không bao giờ được gợi ý (tránh chọn nhầm cột có "tên", "địa chỉ" của người mua). */
@@ -201,7 +236,8 @@ public class TikTokImportService {
         requireOpen(s);
         Parsed parsed = parse(s.content(), mapping);
         // 16/12/2026 (rà soát, việc 10): file đơn TikTok là kênh bán khác, không tạo hay ghép khách nữa; chỉ giữ danh mục sản phẩm.
-        return report(parsed, linked(parsed.items()), existingProducts(parsed.items()));
+        return report(parsed, linked(parsed.items()), existingProducts(parsed.items()),
+                mapping.saveBuyers() ? buyers.preview(parsed.buyerRows()) : null);
     }
 
     @Transactional
@@ -236,7 +272,8 @@ public class TikTokImportService {
                                 imported_at = now()""")
                     .param("t", it.trackingNo()).param("key", it.productKey()).param("batch", id).update();
         }
-        Report report = report(parsed, linked, existing);
+        TikTokBuyerService.Result buyerResult = mapping.saveBuyers() ? buyers.record(parsed.buyerRows(), id) : null;
+        Report report = report(parsed, linked, existing, buyerResult);
         jdbc.sql("""
                         UPDATE import_batch SET status = 'COMMITTED', committed_at = now(), total_rows = :total,
                             valid_rows = :valid, error_rows = :errors, duplicate_in_file = :dups,
@@ -268,8 +305,15 @@ public class TikTokImportService {
             throw new ImportException("Dòng tiêu đề không hợp lệ (file có " + all.size() + " dòng).");
         }
         List<String> headers = all.get(mapping.headerRow() - 1);
+        boolean wantBuyers = mapping.saveBuyers();
+        if (wantBuyers && mapping.columns().get(Field.BUYER_ID) == null && mapping.columns().get(Field.PHONE) == null) {
+            throw new ImportException("Muốn lưu khách TikTok thì hãy chọn cột ID người mua (Buyer Username) hoặc cột số điện thoại.");
+        }
         Map<Field, Integer> index = new EnumMap<>(Field.class);
         for (Map.Entry<Field, String> e : mapping.columns().entrySet()) {
+            if (e.getKey().buyer() && !wantBuyers) {
+                continue; // không tick lưu khách: cột người mua không được đọc
+            }
             int i = indexOf(headers, e.getValue());
             if (i < 0) {
                 throw new ImportException("Không thấy cột \"" + e.getValue() + "\" trong file. Hãy chọn lại.");
@@ -283,6 +327,10 @@ public class TikTokImportService {
         int noTracking = 0;
         int dups = 0;
         int errorCount = 0;
+        List<TikTokBuyerService.Row> buyerRows = new ArrayList<>();
+        int buyerSkipped = 0;
+        int buyerCancelled = 0;
+        int buyerMasked = 0;
         for (int r = mapping.headerRow(); r < all.size(); r++) {
             List<String> row = all.get(r);
             if (ImportService.isBlankRow(row)) {
@@ -291,6 +339,28 @@ public class TikTokImportService {
             total++;
             int rowNumber = r + 1;
             String tracking = ImportService.normalizeCode(cell(row, index, Field.TRACKING_NO));
+            if (wantBuyers) {
+                // Khách TikTok (tùy chọn): chỉ ID, số điện thoại ĐẦY ĐỦ, mã đơn, mã vận đơn, giờ đặt. Không đọc tên, địa chỉ.
+                if (TikTokBuyerService.cancelled(cell(row, index, Field.ORDER_STATUS))) {
+                    buyerCancelled++;
+                } else {
+                    String rawPhone = cell(row, index, Field.PHONE);
+                    java.util.Optional<String> phone = TikTokBuyerService.phone(rawPhone);
+                    java.util.Optional<String> tid = TikTokBuyerService.tiktokId(cell(row, index, Field.BUYER_ID));
+                    java.util.Optional<String> ref = TikTokBuyerService.orderRef(cell(row, index, Field.ORDER_NO))
+                            .or(() -> TikTokBuyerService.orderRef(tracking));
+                    if (phone.isEmpty() && !rawPhone.isBlank()) {
+                        buyerMasked++; // số bị che hoặc không hợp lệ: không dùng, định danh bằng ID TikTok
+                    }
+                    if (ref.isEmpty() || (phone.isEmpty() && tid.isEmpty())) {
+                        buyerSkipped++;
+                    } else {
+                        String trackingOrNull = tracking.isEmpty() || tracking.equals("-") ? null : tracking;
+                        buyerRows.add(new TikTokBuyerService.Row(ref.get(), trackingOrNull, tid.orElse(null), phone.orElse(null),
+                                ImportService.parseDate(cell(row, index, Field.ORDER_TIME))));
+                    }
+                }
+            }
             String name = ImportService.clean(cell(row, index, Field.PRODUCT_NAME), MAX_NAME);
             String sku = ImportService.clean(cell(row, index, Field.SKU), MAX_SKU);
             String variation = ImportService.clean(cell(row, index, Field.VARIATION), MAX_VARIATION);
@@ -313,7 +383,7 @@ public class TikTokImportService {
         if (total > maxRows) {
             throw new ImportException("File có quá nhiều dòng (tối đa " + maxRows + " dòng dữ liệu).");
         }
-        return new Parsed(items, errors, errorCount, total, noTracking, dups);
+        return new Parsed(items, errors, errorCount, total, noTracking, dups, buyerRows, buyerSkipped, buyerCancelled, buyerMasked);
     }
 
     private static void addError(List<RowError> errors, int row, String message) {
@@ -349,7 +419,7 @@ public class TikTokImportService {
 
     // ================= báo cáo =================
 
-    private Report report(Parsed p, Set<String> linked, Set<String> existingProducts) {
+    private Report report(Parsed p, Set<String> linked, Set<String> existingProducts, TikTokBuyerService.Result buyerResult) {
         Set<String> orders = new LinkedHashSet<>();
         Set<String> products = new LinkedHashSet<>();
         for (Item it : p.items()) {
@@ -359,7 +429,8 @@ public class TikTokImportService {
         long newProducts = products.stream().filter(k -> !existingProducts.contains(k)).count();
         long linkedOrders = orders.stream().filter(linked::contains).count();
         return new Report(p.totalRows(), p.items().size(), p.errorCount(), p.withoutTracking(), p.duplicates(),
-                orders.size(), (int) linkedOrders, products.size(), (int) newProducts, p.errors());
+                orders.size(), (int) linkedOrders, products.size(), (int) newProducts, p.errors(),
+                buyerResult == null ? null : new BuyerReport(buyerResult, p.buyerSkipped(), p.buyerCancelled(), p.buyerMasked()));
     }
 
     /** Mã vận đơn của file mà hệ thống đã có đơn (của bất kỳ hãng nào). */

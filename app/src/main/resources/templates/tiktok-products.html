@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Sản phẩm gian hàng TikTok')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Sản phẩm gian hàng TikTok</h1>
+            <p class="hint">Danh sách sản phẩm của gian hàng, lấy từ file đơn hàng xuất ở TikTok Seller Center đã nhập. Chỉ có sản phẩm đã từng có đơn
+                trong các file đã nhập. Trang này chỉ để xem; gán nhóm hàng ở trang «Nhóm hàng».</p>
+        </div>
+        <div class="actions">
+            <a class="btn" th:href="@{/imports/tiktok}">Nhập file đơn TikTok</a>
+            <a class="btn secondary" th:href="@{/product-groups}">Gán nhóm hàng</a>
+            <a class="btn secondary" th:href="@{/tiktok/buyers}">Khách TikTok</a>
+        </div>
+    </header>
+
+    <div class="cards c5">
+        <div class="card"><div class="big" th:text="${overview.products}">0</div><div class="label">Sản phẩm</div></div>
+        <div class="card"><div class="big" th:text="${overview.assigned}">0</div><div class="label">Đã gán nhóm hàng</div></div>
+        <div class="card" th:classappend="${overview.unassigned > 0} ? 'warn'"><div class="big" th:text="${overview.unassigned}">0</div><div class="label">Chưa gán nhóm</div></div>
+        <div class="card"><div class="big" th:text="${overview.orders}">0</div><div class="label">Đơn TikTok đã nhập</div></div>
+        <div class="card"><div class="big" th:text="${overview.buyers}">0</div><div class="label">Khách TikTok đã nhập</div></div>
+    </div>
+
+    <section class="filterbar" aria-label="Lọc sản phẩm">
+        <form class="fb-search" th:action="@{/tiktok/products}" method="get" role="search">
+            <input type="hidden" name="group" th:value="${group}">
+            <input type="search" class="search" name="q" th:value="${q}" placeholder="Tìm theo tên, SKU hoặc phân loại" aria-label="Tìm sản phẩm">
+            <button type="submit" class="btn">Tìm</button>
+        </form>
+        <div class="fb-group">
+            <span class="fb-label" id="fb-group">Nhóm hàng</span>
+            <div class="chips" aria-labelledby="fb-group">
+                <a class="chip" th:classappend="${group == ''} ? 'on'" th:href="@{/tiktok/products(q=${q})}">Tất cả</a>
+                <a class="chip" th:classappend="${group == unassignedKey} ? 'on'" th:href="@{/tiktok/products(q=${q}, group=${unassignedKey})}">Chưa gán</a>
+                <a class="chip" th:each="o : ${groupOptions}" th:classappend="${group == o.name()} ? 'on'"
+                   th:href="@{/tiktok/products(q=${q}, group=${o.name()})}" th:text="${o.label()}">Pin</a>
+            </div>
+        </div>
+    </section>
+
+    <p class="muted" th:if="${rows.isEmpty()}">Chưa có sản phẩm nào khớp. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a> từ Seller Center.</p>
+    <div class="table-wrap" th:if="${!rows.isEmpty()}">
+        <table>
+            <tr><th>Sản phẩm</th><th>SKU</th><th>Nhóm hàng</th><th>Số đơn</th><th>Số khách</th><th>Đơn gần nhất</th></tr>
+            <tr th:each="r : ${rows}">
+                <td>
+                    <span th:text="${r.name}">Áo điều hòa</span>
+                    <span class="muted" th:if="${r.variation != null}" th:text="' · ' + ${r.variation}">size L</span>
+                </td>
+                <td class="mono" th:text="${r.sku != null} ? ${r.sku} : '-'">SKU</td>
+                <td>
+                    <span th:if="${r.assigned()}">
+                        <span class="badge ok" th:each="g : ${r.groups}" th:text="${g.label()}">Pin</span>
+                    </span>
+                    <span th:if="${!r.assigned() and r.hasAi()}" class="muted">
+                        AI đề xuất:
+                        <span th:each="g, st : ${r.aiGroups}" th:text="${g.label()} + ${st.last ? '' : ', '}">Pin</span>
+                        (chờ duyệt)
+                    </span>
+                    <a th:if="${!r.assigned() and !r.hasAi()}" th:href="@{/product-groups}">Chưa gán</a>
+                </td>
+                <td th:text="${r.orders}">0</td>
+                <td th:text="${r.buyers}">0</td>
+                <td th:text="${r.lastOrdered != null} ? ${#temporals.format(r.lastOrdered, 'dd/MM/yyyy')} : '-'">-</td>
+            </tr>
+        </table>
+    </div>
+    <p class="hint" th:if="${!rows.isEmpty()}">Số khách chỉ đếm được khi bạn đã nhập danh sách khách TikTok cùng file đơn.</p>
+</main>
+</body>
+</html>
