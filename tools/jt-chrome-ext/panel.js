@@ -6,7 +6,7 @@ import * as gm from './lib/gmail.js';
 import { awaitJtOutcome, waitForNewOtp } from './lib/otp-flow.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_CASHFLOW_URL, JT_MAX_ROWS, SETTLE_DEFAULT_FROM, SETTLE_BATCH_FILES, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
-  fmtVnDate, fromIsoDay, toIsoDay, splitRange, splitRangeOverlap, periodsMissing, halveRange, basename, base64ToBytes, sleep, pickNewOtp, autoCommitVerdict, nextRunAt,
+  fmtVnDate, fromIsoDay, toIsoDay, splitRange, splitRangeOverlap, periodsMissing, halveRange, basename, base64ToBytes, sleep, retryDelayMs, pickNewOtp, autoCommitVerdict, nextRunAt,
   JtLoggedOut, retryAfterLogout,
 } from './lib/util.js';
 
@@ -518,11 +518,13 @@ async function cashflowReady(tabId) {
   throw new NeedsHuman('Không thấy bảng "Lịch sử đối soát" trên trang Dòng tiền của J&T (giao diện có thể đã đổi, hoặc trang chưa tải xong).');
 }
 
-/** Chờ bảng kỳ đối soát ngừng tải và đứng yên (hai lần đọc liền nhau giống nhau). */
+class TableStuck extends Error {}
+
+/** Chờ bảng kỳ đối soát ngừng tải và đứng yên (hai lần đọc liền nhau giống nhau). Chờ tối đa khoảng 90 giây; quá thì ném TableStuck. */
 async function periodTableStable(tabId) {
   await sleep(1500);
   let prev = null;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 130; i++) {
     checkCancel();
     const s = await run(tabId, jt.jtCashState);
     if (s.loginPage) await stopForHuman(tabId, 'J&T đã đưa về trang đăng nhập giữa chừng. Hãy đăng nhập lại rồi bấm lại.');
@@ -530,11 +532,19 @@ async function periodTableStable(tabId) {
     prev = s.loading ? null : s.codes;
     await sleep(700);
   }
-  throw new Error('Bảng kỳ đối soát của J&T không ngừng tải.');
+  throw new TableStuck('Bảng kỳ đối soát của J&T không ngừng tải.');
 }
 
-/** Các mã kỳ J&T liệt kê cho khoảng ngày này (đủ mọi trang). */
-async function periodCodesIn(tabId, win) {
+/** Tải lại trang Dòng tiền của J&T (vẫn là phiên đã đăng nhập) và cài lại bộ bắt file. */
+async function reloadCashflow(tabId) {
+  await chrome.tabs.update(tabId, { url: JT_CASHFLOW_URL });
+  await waitTabComplete(tabId);
+  await cashflowReady(tabId);
+  await run(tabId, jt.jtInstall, [true]);
+}
+
+/** Một lượt tra cứu khoảng ngày: chọn chu kỳ rồi đọc mọi trang của bảng. */
+async function periodCodesOnce(tabId, win) {
   const f = fmtVnDate(win.from); const t = fmtVnDate(win.to);
   const r = await run(tabId, jt.jtPickPeriodRange, [ymd(win.from), ymd(win.to)]);
   if (!r?.ok) throw new Error(`Chọn chu kỳ ${f} đến ${t} trên J&T không được: ${r?.reason ?? 'không rõ lý do'}`);
@@ -546,6 +556,29 @@ async function periodCodesIn(tabId, win) {
     await run(tabId, jt.jtPeriodNextPage);
   }
   return codes;
+}
+
+/**
+ * Các mã kỳ J&T liệt kê cho khoảng ngày này (đủ mọi trang). J&T đôi lúc tải rất chậm: nếu bảng không ngừng tải thì nghỉ rồi
+ * thử lại (lần 2 chọn lại chu kỳ, lần 3 và 4 tải lại trang Dòng tiền), tối đa 4 lần; chỉ khi cả 4 lần đều hỏng mới báo lỗi.
+ */
+async function periodCodesIn(tabId, win) {
+  const MAX = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await periodCodesOnce(tabId, win);
+    } catch (e) {
+      if (e instanceof TableStuck && attempt >= MAX) {
+        e.message += ' Đã thử 4 lần. Các file đã lấy được vẫn được giữ; chờ ít phút rồi bấm lại để tiếp tục từ chỗ dở.';
+      }
+      if (!(e instanceof TableStuck) || attempt >= MAX) throw e;
+      const wait = retryDelayMs(attempt);
+      log(`J&T tải chậm (lần ${attempt}/${MAX}), nghỉ ${wait / 1000} giây rồi thử lại${attempt >= 2 ? ' sau khi tải lại trang Dòng tiền' : ''}...`);
+      await sleep(wait);
+      checkCancel();
+      if (attempt >= 2) await reloadCashflow(tabId);
+    }
+  }
 }
 
 /** Bấm "Tải về" của một kỳ và nhận file từ bộ bắt file (không lưu xuống đĩa). */
@@ -571,6 +604,9 @@ async function fetchSettlementFiles({ from, to }) {
   const advice = await client.settlementAdvice();
   const force = $('settle-force').checked;
   const have = force ? new Set() : new Set(advice.codes);
+  // đã lấy được ở lần chạy trước mà chưa gửi lên adh (bảng điều khiển còn mở): không tải lại
+  const queued = settle.files.map((f) => basename(f.name).replace(/\.xlsx$/i, ''));
+  if (queued.length) log(`Đã có sẵn ${queued.length} file lấy từ lần chạy trước, tiếp tục từ chỗ dở, không tải lại.`);
   log(`adh đã có ${advice.codes.length} kỳ đối soát${advice.latestEnd ? ` (tới hết ngày ${advice.latestEnd})` : ''}.${force ? ' Đã tích "Nhập lại": lấy lại cả các kỳ đó (kỳ cũ được thay bằng bản mới).' : ''}`);
   const tabId = await jtTab({ needOrders: false });
   await cashflowReady(tabId);
@@ -584,22 +620,32 @@ async function fetchSettlementFiles({ from, to }) {
     log(`Tra cứu ${wins.length} khoảng ngày trên J&T (mỗi khoảng tối đa 28 ngày, gối nhau 4 ngày).`);
     for (const [i, win] of wins.entries()) {
       checkCancel();
+      if (i > 0) await sleep(2000); // nghỉ giữa hai lần tra cứu để J&T không bị dồn yêu cầu
       const codes = await periodCodesIn(tabId, win);
-      const need = periodsMissing(codes, new Set([...have, ...seen]));
+      const need = periodsMissing(codes, new Set([...have, ...seen, ...queued]));
       codes.forEach((c) => seen.add(c));
       found += need.length;
       log(`Khoảng ${i + 1}/${wins.length} (${fmtVnDate(win.from)} đến ${fmtVnDate(win.to)}): J&T có ${codes.length} kỳ, adh còn thiếu ${need.length}.`);
       for (const code of need) {
-        try {
-          const bytes = await downloadPeriod(tabId, code);
-          settle.files.push({ name: `${code}.xlsx`, bytes });
-          fetched++;
-          renderSettleFiles();
-          await sleep(400);
-        } catch (e) {
-          if (e instanceof NeedsHuman || /đã dừng|đã bị đóng/i.test(e.message)) throw e;
-          failed.push(code);
-          log(`Bỏ qua kỳ ${code}: ${e.message}`);
+        let done = false;
+        for (let attempt = 1; attempt <= 2 && !done; attempt++) {
+          try {
+            const bytes = await downloadPeriod(tabId, code);
+            settle.files.push({ name: `${code}.xlsx`, bytes });
+            fetched++;
+            renderSettleFiles();
+            done = true;
+            await sleep(800);
+          } catch (e) {
+            if (e instanceof NeedsHuman || /đã dừng|đã bị đóng/i.test(e.message)) throw e;
+            if (attempt < 2) {
+              log(`Kỳ ${code}: ${e.message} Thử lại sau ${retryDelayMs(1) / 1000} giây...`);
+              await sleep(retryDelayMs(1));
+            } else {
+              failed.push(code);
+              log(`Bỏ qua kỳ ${code}: ${e.message}`);
+            }
+          }
         }
       }
     }
