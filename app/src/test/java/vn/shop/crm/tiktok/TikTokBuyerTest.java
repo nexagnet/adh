@@ -167,7 +167,7 @@ class TikTokBuyerTest extends AbstractPostgresTest {
         importBuyers(SAMPLE);
         List<String> columns = jdbc.sql("""
                         SELECT table_name || '.' || column_name FROM information_schema.columns
-                        WHERE table_name IN ('tiktok_buyer', 'tiktok_buyer_order') ORDER BY 1""").query(String.class).list();
+                        WHERE table_schema = current_schema() AND table_name IN ('tiktok_buyer', 'tiktok_buyer_order') ORDER BY 1""").query(String.class).list();
         assertThat(columns).containsExactlyInAnyOrder("tiktok_buyer.id", "tiktok_buyer.tiktok_id", "tiktok_buyer.phone",
                 "tiktok_buyer.first_seen_at", "tiktok_buyer_order.order_ref", "tiktok_buyer_order.buyer_id",
                 "tiktok_buyer_order.tracking_no", "tiktok_buyer_order.ordered_at", "tiktok_buyer_order.last_batch_id",
