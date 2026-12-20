@@ -48,8 +48,26 @@ check_compose_files() {
 }
 check_compose_files || exit 1
 
+# Tách tài khoản cơ sở dữ liệu (infra/db/roles.sql): nếu .env đặt DB_APP_USER thì ứng dụng chạy bằng tài khoản đó. Kiểm TRƯỚC khi đổi gì: thiếu mật khẩu hay
+# tài khoản chưa tạo thì ứng dụng không đăng nhập được và (vì bản cũ cũng dùng cùng .env) việc lùi ảnh cũng không cứu được.
+check_db_app_user() {
+    local u; u="$(env_get DB_APP_USER '')"
+    if [ -z "$u" ]; then
+        # Mật khẩu của tài khoản ứng dụng đứng một mình sẽ bị ghép với tài khoản crm và làm ứng dụng không đăng nhập được: bắt buộc đi đôi hoặc cùng vắng.
+        [ -z "$(env_get DB_APP_PASSWORD '')" ] || { echo "LỖI: .env có DB_APP_PASSWORD nhưng không có DB_APP_USER. Hoặc đặt DB_APP_USER=adh_app, hoặc đặt cả hai dòng thành chú thích (#) để quay về tài khoản crm. Không có gì bị đổi." >&2; return 1; }
+        return 0
+    fi
+    [[ "$u" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || { echo "LỖI: DB_APP_USER trong .env có tên không hợp lệ." >&2; return 1; }
+    [ -n "$(env_get DB_APP_PASSWORD '')" ] || { echo "LỖI: .env đặt DB_APP_USER=$u nhưng thiếu DB_APP_PASSWORD. Không có gì bị đổi." >&2; return 1; }
+    local pg; pg="$(${SUDO:-}docker ps -q --filter label=com.docker.compose.project=adh --filter label=com.docker.compose.service=postgres | head -n1)"
+    [ -n "$pg" ] || return 0   # chưa có Postgres đang chạy (cài mới): không kiểm được, để migration và ứng dụng báo lỗi
+    [ "$(${SUDO:-}docker exec -i "$pg" psql -U crm -d crm -X -t -A -c "SELECT 1 FROM pg_roles WHERE rolname = '$u' AND rolcanlogin" </dev/null 2>/dev/null | tr -d '[:space:]')" = 1 ] \
+        || { echo "LỖI: tài khoản '$u' chưa có trong Postgres. Chạy ./db-roles-setup.sh trước (docs/RUNBOOK.md mục B.5d). Không có gì bị đổi." >&2; return 1; }
+}
+
 if docker info >/dev/null 2>&1; then SUDO=""; else SUDO="sudo "; fi
 export DOCKER_SUDO="$SUDO"
+case "${1:-status}" in deploy|rollback) check_db_app_user || exit 1 ;; esac
 # sudo xóa biến môi trường, nên truyền ADH_TAG qua env để thẻ ảnh không bị mất. Tệp và profile đi bằng cờ -f / --profile (sudo-an toàn);
 # hai biến COMPOSE_* được đặt rỗng để biến của môi trường không chen vào.
 dc() { $SUDO env "ADH_TAG=${ADH_TAG:-}" COMPOSE_FILE= COMPOSE_PROFILES= docker compose "${compose_args[@]}" --env-file .env "$@"; }

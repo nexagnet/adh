@@ -18,6 +18,7 @@ echo "docker $*" >>"$FAKE/docker.calls"
 case "$1" in
   info) exit 0 ;;
   ps) [ -f "$FAKE/pg" ] && echo abc123; exit 0 ;;
+  exec) case "$*" in *pg_roles*) [ -f "$FAKE/norole" ] || echo 1 ;; esac; exit 0 ;;
 esac
 if [ "$1" = compose ]; then
   args=" $* "
@@ -176,6 +177,33 @@ touch "$FAKE/unhealthy"
 deploy && bad "chấp nhận ảnh không khỏe" || ok "báo ảnh không khỏe"
 grep -qF "khóa lùi ảnh vì nhóm dùng chung" "$FAKE/out" && ok "báo cần xử lý thay vì tự lùi" || bad "không giải thích là đang khóa lùi"
 [ "$(grep -cF ' up -d' "$FAKE/docker.calls")" = 1 ] && ok "chỉ khởi động ảnh mới một lần" || bad "đã có lần khởi động thứ hai"
+
+echo "15. tách tài khoản cơ sở dữ liệu: kiểm trước khi đổi gì"
+reset 'DB_APP_USER=adh_app
+DB_APP_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+'; touch "$FAKE/pg"
+deploy && ok "tài khoản có sẵn và có mật khẩu: cập nhật được" || { bad "từ chối nhầm"; cat "$FAKE/out"; }
+expect_has "up -d" "đã khởi động ứng dụng"
+reset 'DB_APP_USER=adh_app
+'; touch "$FAKE/pg"
+deploy && bad "cho cập nhật khi thiếu mật khẩu" || ok "từ chối khi thiếu DB_APP_PASSWORD"
+expect_not " up " "không khởi động gì khi thiếu mật khẩu"
+reset 'DB_APP_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+'; touch "$FAKE/pg"
+deploy && bad "cho cập nhật khi chỉ có mật khẩu" || ok "từ chối khi chỉ có DB_APP_PASSWORD (sẽ ghép sai với crm)"
+expect_not " up " "không khởi động gì khi chỉ có mật khẩu"
+reset 'DB_APP_USER=adh_app
+DB_APP_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+'; touch "$FAKE/pg" "$FAKE/norole"
+deploy && bad "cho cập nhật khi tài khoản chưa tạo" || ok "từ chối khi tài khoản chưa có trong Postgres"
+expect_not " up " "không khởi động gì khi tài khoản chưa tạo"
+expect_not "pg_dump" "không sao lưu rồi mới báo lỗi (kiểm trước)"
+reset 'DB_APP_USER=Adh;drop
+DB_APP_PASSWORD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+'; touch "$FAKE/pg"
+deploy && bad "nhận tên tài khoản lạ" || ok "từ chối tên tài khoản không hợp lệ"
+reset; touch "$FAKE/pg"
+deploy && ok "không đặt DB_APP_*: chạy như cũ (đường lùi)" || bad "hỏng khi không đặt DB_APP_*"
 
 echo
 [ "$fails" = 0 ] && echo "TẤT CẢ ĐẠT" || { echo "$fails kiểm tra lỗi"; exit 1; }

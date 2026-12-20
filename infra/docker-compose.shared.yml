@@ -20,12 +20,14 @@ services:
       POSTGRES_DB: crm
       POSTGRES_USER: crm
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}
-    # Cấu hình nhỏ: máy 2 GB RAM còn phải chạy dự án khác.
-    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20", "-c", "work_mem=4MB"]
+    # Cấu hình nhỏ: máy 2 GB RAM còn phải chạy dự án khác. shared_buffers=32MB là số máy chủ thật đang chạy (đã đặt tay trên máy từ trước; 20/12/2026 đưa vào đây cho khớp).
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20", "-c", "work_mem=4MB"]
     volumes:
       - pgdata:/var/lib/postgresql
     networks: [internal]
     mem_limit: 256m
+    # Trần CPU (quy tắc dùng chung VPS, mục 6): một container không được chiếm hết nhân của máy. Chỉnh bằng ADH_PG_CPUS trong .env nếu cần.
+    cpus: ${ADH_PG_CPUS:-1.0}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U crm -d crm"]
       interval: 10s
@@ -41,8 +43,13 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:postgresql://postgres:5432/crm
-      DB_USER: crm
-      DB_PASSWORD: ${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}
+      # Tách tài khoản (infra/db/roles.sql, docs/RUNBOOK.md mục B.5d): đặt DB_APP_USER=adh_app và DB_APP_PASSWORD trong .env thì ứng dụng chạy bằng tài khoản ít quyền;
+      # để trống thì vẫn chạy bằng crm như trước (đường lùi). deploy.sh từ chối nếu đặt DB_APP_USER mà thiếu mật khẩu hay chưa có tài khoản.
+      DB_USER: ${DB_APP_USER:-crm}
+      DB_PASSWORD: ${DB_APP_PASSWORD:-${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}}
+      # Flyway luôn chạy migration bằng tài khoản chủ bảng (crm).
+      DB_MIGRATE_USER: crm
+      DB_MIGRATE_PASSWORD: ${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}
       APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Hãy đặt APP_ADMIN_PASSWORD trong file .env}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-https://adh.invalid}
@@ -110,6 +117,9 @@ services:
       - "127.0.0.1:${ADH_HOST_PORT:-8081}:8080"
     networks: [internal, zalo]
     mem_limit: 512m
+    # Java cần dư một nhân lúc khởi động và chạy migration; trần 1 nhân (không phải 0,5 như mẫu của quy tắc) để không làm chậm lần khởi động và lần kiểm sức khỏe 3 phút của deploy.sh.
+    # Chỉnh bằng ADH_APP_CPUS trong .env nếu cần.
+    cpus: ${ADH_APP_CPUS:-1.0}
     logging: *adh-logging
 
   # Cầu nối Zalo không chính thức (D16, docs/ADR-0002). MẶC ĐỊNH KHÔNG KHỞI ĐỘNG: chỉ chạy khi bật profile "zalo-auto"
@@ -141,6 +151,7 @@ services:
       - zalo-bridge-data:/data
     networks: [zalo]
     mem_limit: 160m
+    cpus: ${ADH_BRIDGE_CPUS:-0.5}
     logging: *adh-logging
     read_only: true
     tmpfs: ["/tmp"]
