@@ -21,7 +21,18 @@
         <div class="card"><div class="big" th:text="${report.newProducts}">0</div><div class="label">Sản phẩm mới cần gán nhóm (trên <span th:text="${report.products}">0</span>)</div></div>
     </div>
 
-    <div class="notice info">File đơn TikTok chỉ dùng để biết sản phẩm của từng vận đơn. Lần nhập này không tạo hay sửa khách nào.</div>
+    <div class="notice info" th:unless="${report.buyers != null}">File đơn TikTok chỉ dùng để biết sản phẩm của từng vận đơn. Lần nhập này không tạo hay sửa khách nào.</div>
+    <div class="notice info" th:if="${report.buyers != null}">
+        <strong>Khách TikTok (danh sách riêng, không dùng để mời Zalo)</strong>
+        Sẽ có <span th:text="${report.buyers.result.buyers}">0</span> khách (<span th:text="${report.buyers.result.newBuyers}">0</span> mới,
+        <span th:text="${report.buyers.result.withPhone}">0</span> có số điện thoại đầy đủ) và
+        <span th:text="${report.buyers.result.orders}">0</span> đơn (<span th:text="${report.buyers.result.newOrders}">0</span> mới).
+        Không tạo hay sửa khách J&amp;T, Viettel Post.
+        <span th:if="${report.buyers.maskedPhoneRows > 0}"><span th:text="${report.buyers.maskedPhoneRows}">0</span> dòng có số bị che hoặc không hợp lệ nên dùng ID TikTok.</span>
+        <span th:if="${report.buyers.cancelledRows > 0}"><span th:text="${report.buyers.cancelledRows}">0</span> dòng đơn đã hủy bỏ qua.</span>
+        <span th:if="${report.buyers.skippedRows > 0}"><strong th:text="${report.buyers.skippedRows}">0</strong> dòng không có cả ID lẫn số điện thoại (hoặc thiếu mã đơn) nên bỏ qua.</span>
+        <span th:if="${report.buyers.result.conflicts > 0}"><strong th:text="${report.buyers.result.conflicts}">0</strong> người có số và ID đang thuộc hai khách khác nhau, giữ nguyên, không gộp.</span>
+    </div>
 
     <div class="notice" th:if="${report.withoutTracking > 0}">
         <strong><span th:text="${report.withoutTracking}">0</span> dòng chưa có mã vận đơn nên bỏ qua</strong>
@@ -44,6 +55,7 @@
 
     <form th:if="${report.validRows > 0}" th:action="@{/imports/tiktok/{id}/commit(id=${batchId})}" method="post" class="stack">
         <input type="hidden" name="headerRow" th:value="${mapping.headerRow}">
+        <input type="hidden" name="saveBuyers" value="true" th:if="${mapping.saveBuyers}">
         <input type="hidden" th:each="c : ${mapping.columns}" th:name="${'col_' + c.key.name()}" th:value="${c.value}">
         <div class="actions">
             <button type="submit" class="btn">Xác nhận nhập</button>

@@ -12,6 +12,8 @@
         </div>
         <div class="actions">
             <a class="btn secondary" th:href="@{/product-groups}">Nhóm hàng</a>
+            <a class="btn secondary" th:href="@{/tiktok/products}">Sản phẩm gian hàng</a>
+            <a class="btn secondary" th:href="@{/tiktok/buyers}">Khách TikTok</a>
             <a class="btn secondary" th:href="@{/imports}">Về Nhập đơn</a>
         </div>
     </header>
@@ -19,9 +21,11 @@
 
     <div class="notice info">
         <strong>Những gì hệ thống làm và không làm với file này</strong>
-        Adh chỉ đọc bốn cột sản phẩm (mã vận đơn, tên sản phẩm, SKU, phân loại hàng) để gán nhóm hàng. Các cột người mua (tên, số điện thoại,
-        địa chỉ, tài khoản TikTok) <strong>không được đọc</strong> và file này <strong>không tạo khách</strong>: đơn TikTok là bán trên sàn, khách được mời
-        chỉ đến từ đơn J&amp;T, Viettel Post. File gốc bị xóa ngay sau khi xác nhận. File này không tạo đơn và không đổi trạng thái đơn.
+        Mặc định Adh chỉ đọc bốn cột sản phẩm (mã vận đơn, tên sản phẩm, SKU, phân loại hàng) để gán nhóm hàng. Các cột người mua <strong>không được đọc</strong> và
+        file này <strong>không tạo khách J&amp;T</strong>: đơn TikTok là bán trên sàn, khách được mời chỉ đến từ đơn J&amp;T, Viettel Post.
+        Nếu bạn tick «lưu danh sách khách TikTok» ở bước chọn cột, Adh lưu thêm ID TikTok, số điện thoại (khi đầy đủ) và mã đơn vào một danh sách
+        <strong>riêng</strong> (<a th:href="@{/tiktok/buyers}">Khách TikTok</a>), không dùng để mời Zalo. File gốc bị xóa ngay sau khi xác nhận.
+        File này không tạo đơn và không đổi trạng thái đơn.
     </div>
 
     <section data-sub="Cách xuất file">

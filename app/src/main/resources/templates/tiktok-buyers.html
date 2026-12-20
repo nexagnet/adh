@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Khách TikTok')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <header class="page-head">
+        <div class="titles">
+            <h1>Khách TikTok</h1>
+            <p class="hint">Người đã mua ở gian hàng TikTok, lấy từ file đơn hàng đã nhập. Khóa là số điện thoại nếu file có số đầy đủ, không thì ID tài khoản TikTok.</p>
+        </div>
+        <div class="actions">
+            <a class="btn" th:href="@{/imports/tiktok}">Nhập file đơn TikTok</a>
+            <a class="btn secondary" th:href="@{/tiktok/products}">Sản phẩm gian hàng</a>
+        </div>
+    </header>
+
+    <div class="notice info">
+        <strong>Danh sách này nằm riêng, không dùng để mời Zalo</strong>
+        Khách TikTok không vào danh sách mời, chiến dịch hay tin nhắn Zalo, và không bị nối với khách J&amp;T, Viettel Post dù trùng số điện thoại.
+        Chỉ lưu ID TikTok, số điện thoại (khi file có số đầy đủ), mã đơn, mã vận đơn và giờ đặt đơn; không lưu tên, địa chỉ hay lời nhắn của người mua.
+    </div>
+    <div class="notice ok" th:if="${done != null}"><strong th:text="${done}">Đã xóa</strong></div>
+    <div class="notice ok" th:if="${buyerReport != null}">
+        <strong>Đã nhập xong khách TikTok</strong>
+        <span th:text="${buyerReport.result.buyers}">0</span> khách (<span th:text="${buyerReport.result.newBuyers}">0</span> mới),
+        <span th:text="${buyerReport.result.orders}">0</span> đơn (<span th:text="${buyerReport.result.newOrders}">0</span> mới).
+    </div>
+
+    <div class="cards c4">
+        <div class="card"><div class="big" th:text="${overview.buyers}">0</div><div class="label">Khách TikTok</div></div>
+        <div class="card"><div class="big" th:text="${overview.withPhone}">0</div><div class="label">Có số điện thoại</div></div>
+        <div class="card"><div class="big" th:text="${overview.idOnly}">0</div><div class="label">Chỉ có ID TikTok</div></div>
+        <div class="card"><div class="big" th:text="${overview.orders}">0</div><div class="label">Đơn</div></div>
+    </div>
+
+    <section class="filterbar" aria-label="Tìm khách TikTok">
+        <form class="fb-search" th:action="@{/tiktok/buyers}" method="get" role="search">
+            <input type="search" class="search" name="q" th:value="${q}" placeholder="Tìm theo ID TikTok hoặc số điện thoại" aria-label="Tìm khách TikTok">
+            <button type="submit" class="btn">Tìm</button>
+        </form>
+    </section>
+
+    <p class="muted" th:if="${rows.isEmpty()}">Chưa có khách TikTok nào. Khi nhập file đơn TikTok, chọn thêm các cột người mua và bấm lưu khách TikTok.</p>
+    <div class="table-wrap" th:if="${!rows.isEmpty()}">
+        <table>
+            <tr><th>Khách</th><th>Số đơn</th><th>Đơn đầu</th><th>Đơn gần nhất</th><th>Đã mua</th><th></th></tr>
+            <tr th:each="r : ${rows}">
+                <td>
+                    <span class="mono" th:if="${r.phoneDisplay != null}" th:text="${r.phoneDisplay}">0912 345 678</span>
+                    <span th:if="${r.tiktokId != null}" th:classappend="${r.phoneDisplay != null} ? 'muted'"
+                          th:text="${r.phoneDisplay != null} ? ' · ' + ${r.tiktokId} : ${r.tiktokId}">nguoimua</span>
+                </td>
+                <td th:text="${r.orders}">1</td>
+                <td th:text="${r.firstOrder != null} ? ${#temporals.format(r.firstOrder, 'dd/MM/yyyy')} : '-'">-</td>
+                <td th:text="${r.lastOrder != null} ? ${#temporals.format(r.lastOrder, 'dd/MM/yyyy')} : '-'">-</td>
+                <td>
+                    <span th:each="p, st : ${r.products}" th:text="${p} + ${st.last ? '' : '; '}">Áo điều hòa</span>
+                    <span class="muted" th:if="${r.products.isEmpty()}">chưa nối được sản phẩm</span>
+                </td>
+                <td>
+                    <form class="inline" th:action="@{/tiktok/buyers/{id}/delete(id=${r.id})}" method="post">
+                        <button type="submit" class="btn secondary sm">Xóa</button>
+                    </form>
+                </td>
+            </tr>
+        </table>
+    </div>
+</main>
+</body>
+</html>
