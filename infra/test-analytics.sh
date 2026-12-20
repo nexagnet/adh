@@ -61,4 +61,7 @@ echo "4. analytics-psql.sh luôn dùng tài khoản analytics_ro"
 "$SRC/analytics-psql.sh" "SELECT 1" >/dev/null 2>&1
 grep -q -- "-U analytics_ro" "$FAKE/exec.calls" && ok "chạy bằng analytics_ro" || bad "không dùng analytics_ro"
 
+echo "5. db-roles-setup.sh (tài khoản ứng dụng ít quyền): chạy bộ thử riêng"
+"$SRC/test-db-roles.sh" >"$T/db-roles.out" 2>&1 && ok "test-db-roles.sh đạt" || { bad "test-db-roles.sh lỗi"; cat "$T/db-roles.out"; }
+
 [ "$fails" -eq 0 ] && echo "TẤT CẢ ĐẠT" || { echo "$fails LỖI"; exit 1; }

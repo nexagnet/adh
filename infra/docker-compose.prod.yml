@@ -18,6 +18,7 @@ services:
       - pgdata:/var/lib/postgresql
     networks: [internal]
     mem_limit: 512m
+    cpus: ${ADH_PG_CPUS:-1.0}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U crm -d crm"]
       interval: 10s
@@ -66,6 +67,7 @@ services:
       APP_ZALO_LIVE: ${APP_ZALO_LIVE:-false}
     networks: [internal, zalo]
     mem_limit: 768m
+    cpus: ${ADH_APP_CPUS:-1.0}
 
   caddy:
     image: caddy:2
@@ -83,6 +85,7 @@ services:
       - caddy_config:/config
     networks: [internal]
     mem_limit: 128m
+    cpus: ${ADH_CADDY_CPUS:-0.25}
 
   # Cầu nối Zalo không chính thức (D16, docs/ADR-0002). MẶC ĐỊNH KHÔNG KHỞI ĐỘNG: chỉ chạy khi bật profile "zalo-auto"
   # (đặt COMPOSE_PROFILES=zalo-auto trong .env). Không công bố cổng; chỉ ứng dụng (cùng mạng "zalo") gọi được.
@@ -104,6 +107,7 @@ services:
       - zalo-bridge-data:/data
     networks: [zalo]
     mem_limit: 192m
+    cpus: ${ADH_BRIDGE_CPUS:-0.5}
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]

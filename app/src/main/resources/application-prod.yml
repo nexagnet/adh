@@ -5,6 +5,15 @@ server:
       cookie:
         secure: true
 
+spring:
+  # Tách tài khoản cơ sở dữ liệu (quy tắc dùng chung VPS, mục 5): ứng dụng chạy bằng tài khoản ít quyền (DB_USER, ví dụ adh_app, chỉ đọc ghi bảng),
+  # còn Flyway chạy migration bằng tài khoản chủ bảng (DB_MIGRATE_USER, hiện là crm). Không đặt DB_MIGRATE_* thì Flyway dùng đúng tài khoản của ứng dụng
+  # như trước đây (hành vi cũ). Đường lùi: bỏ DB_APP_USER khỏi infra/.env rồi tạo lại container app.
+  flyway:
+    url: ${DB_MIGRATE_URL:${DB_URL:jdbc:postgresql://localhost:5432/crm}}
+    user: ${DB_MIGRATE_USER:${DB_USER:crm}}
+    password: ${DB_MIGRATE_PASSWORD:${DB_PASSWORD:}}
+
 logging:
   level:
     root: INFO
