@@ -31,6 +31,10 @@ Tin nhắn RIÊNG (1-1, dạng văn bản, không phải của chính tài kho�
 ```
 Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì cầu nối **không đăng ký nghe tin nhắn** và trả `{ "enabled": false, "messages": [] }`. Cầu nối lọc bằng sổ gửi tin của chính nó (băm HMAC): tin của người chưa từng nhận tin của hệ thống bị bỏ ngay, không lưu, không ghi log. Không đọc tin nhóm, tệp, ảnh hay lịch sử cũ. Tin giữ **trong bộ nhớ** tối đa 6 giờ và 300 tin, cắt còn 500 ký tự, bỏ khi Adh xác nhận (`seq` ≤ `after`); nội dung, mã Zalo không bao giờ vào log. Adh che dữ liệu (`PiiMasker`) rồi mới nhờ AI gắn nhãn.
 
+### Một nơi gửi cho mỗi tài khoản
+
+`BRIDGE_SEND_CONTROLLER` là hệ thống duy nhất được ra lệnh gửi: `adh` (mặc định) hoặc `hub`. Khác `adh` thì mọi đường ghi (`/messages`, `/reactions`, `/friend-requests*`, `/groups` và việc trong nhóm) trả `RESTRICTED`/`NOT_ACTIVE` kèm `detail: "NOT_SEND_CONTROLLER"` trước khi chạm Zalo; việc nhận tin vẫn chạy. Giá trị sai thì không ai được gửi. Đổi bằng cách sửa biến rồi tạo lại container, không đổi được qua mạng. `GET /status` và log lúc khởi động cho biết ai đang giữ quyền. Hub hiện CHƯA có đường gửi nào.
+
 ### Đẩy bản sao tin riêng sang hộp thư chung (23/12/2026, TẮT mặc định)
 
 Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự án `hub`; Adh không tham gia và vẫn đọc `GET /inbox` như cũ. Không gửi gì cho Zalo.

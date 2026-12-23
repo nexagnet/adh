@@ -44,6 +44,15 @@ function hubConfig(env) {
   return { hub: { url: u.origin + u.pathname, secret, account }, hubProblem: null };
 }
 
+/**
+ * Hệ thống DUY NHẤT được ra lệnh gửi trên tài khoản này: adh (mặc định) hoặc hub. Đổi là việc có chủ ý của người vận hành (sửa biến rồi tạo lại
+ * container), không có đường nào đổi qua mạng. Khai báo sai thì KHÔNG ai được gửi, vẫn nhận tin.
+ */
+function sendController(env) {
+  const v = String(env.BRIDGE_SEND_CONTROLLER ?? '').trim().toLowerCase() || 'adh';
+  return v === 'adh' || v === 'hub' ? v : 'none';
+}
+
 /** Đọc cấu hình. {@code env} mặc định là process.env; test truyền vào một đối tượng riêng. */
 export function loadConfig(env = process.env) {
   const mode = env.BRIDGE_MODE ?? 'zca';
@@ -65,6 +74,7 @@ export function loadConfig(env = process.env) {
   const maxDaily = int(env, 'APP_ZALO_AUTO_MAX_DAILY', 300, 1, 10000);
   return {
     ...hubConfig(env),
+    sendController: sendController(env),
     mode,
     host: env.BRIDGE_HOST ?? '0.0.0.0',
     port: int(env, 'BRIDGE_PORT', 3100, 1, 65535),

@@ -30,6 +30,8 @@ services:
       BRIDGE_HUB_URL: ${BRIDGE_HUB_URL:-}
       BRIDGE_HUB_SECRET: ${BRIDGE_HUB_SECRET:-}
       BRIDGE_HUB_ACCOUNT: ${BRIDGE_HUB_ACCOUNT:-}
+      # Hệ thống DUY NHẤT được gửi trên tài khoản này: adh hoặc hub.
+      BRIDGE_SEND_CONTROLLER: ${BRIDGE_SEND_CONTROLLER:-adh}
       # Đồng bộ tin riêng cũ từ điện thoại (chỉ đọc, tắt mặc định); cần chạy src/fetch-zproto.mjs một lần, xem docs/ZALO-BRIDGE-API.md.
       BRIDGE_PHONE_SYNC_ENABLED: ${BRIDGE_PHONE_SYNC_ENABLED:-false}
       NODE_OPTIONS: --max-old-space-size=80

@@ -68,6 +68,9 @@ export const ROUTES = [
   'POST /session/resume',
 ];
 
+/** Mọi đường LÀM THAY ĐỔI gì đó trên Zalo. Chỉ hệ thống đang giữ quyền gửi được gọi; server.test.mjs khóa danh sách này. */
+const WRITE = /^POST \/(messages|reactions|friend-requests(\/(undo|accept))?|groups(\/[^/]+\/(join|members|deputy))?)$/;
+
 export function createServer({ bridge, config, fake = null }) {
   return http.createServer(async (req, res) => {
     const send = (status, body) => {
@@ -83,6 +86,12 @@ export function createServer({ bridge, config, fake = null }) {
       const accountTag = req.headers['x-bridge-account-tag'];
       if (accountTag !== undefined && accountTag !== bridge.status().accountTag) {
         return send(409, { error: 'account_mismatch' });
+      }
+
+      // X-Bridge-Key là khóa của Adh, nên người gọi ở đây luôn là Adh. Hệ thống khác giữ quyền thì từ chối trước khi chạm Zalo, không đổi cầu dao
+      // hay sổ gửi. NOT_ACTIVE là mã Adh đã hiểu là "chắc chắn chưa gửi".
+      if (WRITE.test(route) && config.sendController !== 'adh') {
+        return send(200, { ok: false, outcome: 'RESTRICTED', code: 'NOT_ACTIVE', detail: 'NOT_SEND_CONTROLLER' });
       }
 
       if (route === 'GET /status') return send(200, bridge.status());

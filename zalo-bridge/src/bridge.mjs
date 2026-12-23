@@ -1796,6 +1796,7 @@ export class Bridge {
   status() {
     return {
       state: this.state,
+      sendController: this.config.sendController,
       tripReason: this.tripReason,
       accountOk: this.accountOk,
       friendReconcileAvailable: this.friendReconcileAvailable(),

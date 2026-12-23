@@ -59,6 +59,7 @@ const bridge = new Bridge({
   hub,
   log,
 });
+log(config.sendController === 'none' ? 'quyền gửi: BRIDGE_SEND_CONTROLLER sai, KHÔNG hệ thống nào được gửi' : `quyền gửi: ${config.sendController}`);
 await bridge.start();
 let phoneSync = null;
 if (config.phoneSyncEnabled && config.hub && config.mode === 'zca') {
