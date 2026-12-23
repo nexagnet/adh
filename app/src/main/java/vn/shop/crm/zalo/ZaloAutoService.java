@@ -70,6 +70,13 @@ public class ZaloAutoService {
     /** Trạng thái cầu nối lần hỏi gần nhất (do bộ hẹn giờ cập nhật) để các trang không gọi cầu nối mỗi lần mở. */
     private final Map<Long, ZaloGateway.Status> bridgeStatuses = new ConcurrentHashMap<>();
     private final Map<Long, FriendSync> friendSyncs = new ConcurrentHashMap<>();
+    /** Sổ tên Zalo của khách (chỉ ghi nhận); null nghĩa là không có (các bài test dựng tay). */
+    private ZaloNameBook names;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNames(ZaloNameBook names) {
+        this.names = names;
+    }
 
     public ZaloAutoService(JdbcClient jdbc, ZaloGateway gateway, ZaloSession session, ZaloAutoSettings cfg,
                            InviteService invites, GroupService groups, ContactService contacts, TransactionTemplate tx,
@@ -167,17 +174,22 @@ public class ZaloAutoService {
         // 29/11/2026: cùng MỘT lần đọc còn hỏi thêm các khách đã là bạn mà chưa vào nhóm, để biết ai đã hủy bạn (màn "Lệch trạng thái").
         // Không thêm lượt đọc Zalo nào: mỗi lần hỏi vẫn tối đa 500 mã và theo hạn mức, khoảng nghỉ của cầu nối.
         Map<String, Long> befriended = befriendedToCheck(500 - uids.size());
-        if (uids.isEmpty() && befriended.isEmpty()) {
+        java.util.Set<String> askedSet = new java.util.LinkedHashSet<>(uids);
+        askedSet.addAll(befriended.keySet());
+        askedSet.addAll(friendsWithoutName(500 - askedSet.size(), askedSet)); // 23/12/2026: lấy bù tên Zalo cho khách cũ
+        if (askedSet.isEmpty()) {
             return 0;
         }
-        List<String> asked = new java.util.ArrayList<>(uids);
-        befriended.keySet().stream().filter(u -> !uids.contains(u)).forEach(asked::add);
+        List<String> asked = List.copyOf(askedSet);
         ZaloGateway.FriendCheck r = gateway.friendsAmong(asked);
         if (!r.ok()) {
             if (List.of("WINDOW", "BUSY", "NOT_ACTIVE", "BRIDGE_DOWN").contains(r.code())) {
                 friendSyncs.remove(account); // chưa hỏi được vì lý do tạm thời: thử lại ở nhịp sau
             }
             return 0;
+        }
+        if (names != null) {
+            r.names().forEach(names::seenAsFriend);
         }
         int done = 0;
         for (String uid : r.friends()) {
@@ -191,6 +203,22 @@ public class ZaloAutoService {
         }
         recordPresence(befriended, java.util.Set.copyOf(r.friends()), now);
         return done;
+    }
+
+    /**
+     * Mã Zalo của khách đã kết bạn mà chưa có tên Zalo (23/12/2026, chủ dự án duyệt đọc tên từ danh sách bạn), kể cả đã vào nhóm hay kết bạn từ lâu.
+     * Chỉ lấp phần còn trống của một lần hỏi 500 mã; có tên rồi thì không hỏi ở đây nữa.
+     */
+    private List<String> friendsWithoutName(int room, java.util.Set<String> already) {
+        if (room <= 0 || names == null) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT i.zalo_uid FROM invitation i JOIN customer c ON c.id = i.customer_id
+                        WHERE i.friended_at IS NOT NULL AND c.zalo_name IS NULL AND i.zalo_uid ~ '^[0-9]{1,32}$'
+                        """ + testMode.onlyTestSql("c.phone") + " AND " + ZaloAccountContext.sql("i.account_id")
+                        + " ORDER BY i.friended_at DESC, i.id LIMIT 1000").query(String.class).list().stream()
+                .filter(u -> !already.contains(u)).distinct().limit(room).toList();
     }
 
     /** Khách đã kết bạn (30 ngày gần đây) mà chưa vào nhóm: mã Zalo -> mã lời mời, ưu tiên người lâu chưa được hỏi. */

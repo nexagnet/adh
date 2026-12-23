@@ -59,10 +59,11 @@ class ZcaBridgeGatewayTest {
 
     @Test
     void doiChieuBanBeChiNhanLaiDungMaDaHoiVaChiGuiMaDaHoi() {
-        reply.set("{\"ok\":true,\"friends\":[\"501\",\"777\"]}");
+        reply.set("{\"ok\":true,\"friends\":[\"501\",\"777\"],\"names\":{\"501\":\"Bố Bin\",\"777\":\"Người Lạ\"}}");
         ZaloGateway.FriendCheck r = gateway.friendsAmong(List.of("501", "502"));
         assertThat(r.ok()).isTrue();
         assertThat(r.friends()).containsExactly("501"); // mã 777 không được hỏi thì bỏ
+        assertThat(r.names()).containsExactly(java.util.Map.entry("501", "Bố Bin"));
         assertThat(requests).containsExactly("POST /friends/check");
         assertThat(bodies.get(0)).contains("501").contains("502");
         reply.set("{\"ok\":false,\"code\":\"WINDOW\"}");

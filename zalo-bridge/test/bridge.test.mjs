@@ -1704,6 +1704,18 @@ test('đối chiếu bạn bè: chỉ trả lại mã Adh hỏi mà đã là b�
   c.cleanup();
 });
 
+test('đối chiếu bạn bè: trả tên của đúng người Adh hỏi, không lộ tên người khác, tên không vào log', async () => {
+  const c = setup();
+  await c.bridge.start();
+  await loginAndListen(c);
+  c.adapter.friends = new Set(['501', '502', '503']);
+  c.adapter.friendNames = new Map([['501', '  Bố   Bin '], ['502', 'Người Lạ']]);
+  assert.deepEqual(await c.bridge.checkFriends(['501', '503', '504']), { ok: true, friends: ['501', '503'], names: { 501: 'Bố Bin' } });
+  assert.equal(c.adapter.friendReads, 1);
+  assert.ok(!c.logs.some((l) => l.includes('Bố Bin') || l.includes('Người Lạ')));
+  c.cleanup();
+});
+
 test('đối chiếu bạn bè: đầu vào sai, chưa nghe, ngoài khung giờ thì không đọc Zalo', async () => {
   const c = setup();
   await c.bridge.start();

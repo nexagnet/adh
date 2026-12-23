@@ -1616,9 +1616,10 @@ export class Bridge {
   /**
    * Đối chiếu bạn bè (24/11/2026, chủ shop duyệt). CHỈ ĐỌC, không gửi gì, không nhận lời mời, không lưu gì ra đĩa: Adh gửi danh sách mã Zalo của những
    * khách đã nhận Tin 1 (tối đa 500), bộ nối đọc danh sách bạn của tài khoản phụ và chỉ trả lại những mã trong danh sách Adh hỏi mà đã là bạn.
-   * Mã của người ngoài danh sách hỏi không rời bộ nối. Chốt chặn công khai và cố định: khung giờ, giữa hai lần đọc Zalo tối thiểu
+   * Từ 23/12/2026 (chủ dự án duyệt) trả kèm tên hiển thị của đúng những người đó, từ cùng lần đọc, để Adh lưu cạnh tên trên đơn.
+   * Mã và tên của người ngoài danh sách hỏi không rời bộ nhớ của bộ nối. Chốt chặn công khai và cố định: khung giờ, giữa hai lần đọc Zalo tối thiểu
    * {@code friendSyncMinMs} (trong khoảng đó trả từ bản đã đọc, không hỏi Zalo), tối đa {@code friendSyncDaily} lần đọc mỗi ngày, mỗi lúc một việc.
-   * Lỗi thì trả {ok:false}, không dừng cầu dao (như đọc danh sách nhóm). Mã Zalo không vào log.
+   * Lỗi thì trả {ok:false}, không dừng cầu dao (như đọc danh sách nhóm). Mã Zalo và tên không vào log.
    */
   async checkFriends(uids) {
     if (!Array.isArray(uids) || uids.length === 0 || uids.length > 500 || !uids.every((u) => typeof u === 'string' && ZALO_ID.test(u))) {
@@ -1628,8 +1629,12 @@ export class Bridge {
     if (this.state !== 'LISTENING') return { ok: false, code: 'NOT_ACTIVE' };
     const t = this.now();
     if (!inWindow(t, this.config.windowStartMin, this.config.windowEndMin)) return { ok: false, code: 'WINDOW' };
-    const answer = (set) => ({ ok: true, friends: [...new Set(uids)].filter((u) => set.has(u)) });
-    if (this.friendSnapshot && t - this.friendSnapshot.at < this.config.friendSyncMinMs) return answer(this.friendSnapshot.set);
+    const answer = (known) => {
+      const friends = [...new Set(uids)].filter((u) => known.has(u));
+      const names = Object.fromEntries(friends.filter((u) => known.get(u)).map((u) => [u, known.get(u)]));
+      return { ok: true, friends, ...(Object.keys(names).length > 0 ? { names } : {}) };
+    };
+    if (this.friendSnapshot && t - this.friendSnapshot.at < this.config.friendSyncMinMs) return answer(this.friendSnapshot.known);
     const dayStart = vnDayStart(t);
     if (this.friendReads.day !== dayStart) this.friendReads = { day: dayStart, n: 0 };
     if (this.friendReads.n >= this.config.friendSyncDaily) return { ok: false, code: 'LIMIT' };
@@ -1637,10 +1642,10 @@ export class Bridge {
     this.busy = true;
     try {
       this.friendReads.n += 1;
-      const list = await withTimeout(this.adapter.friendUids(), this.config.addTimeoutMs * 2);
-      this.friendSnapshot = { at: t, set: new Set(list.map(String)) };
+      const list = await withTimeout(this.adapter.friendList(), this.config.addTimeoutMs * 2);
+      this.friendSnapshot = { at: t, known: new Map(list.map((f) => [String(f.uid), cleanZaloName(f.name)])) };
       this.log('đối chiếu bạn bè: xong');
-      return answer(this.friendSnapshot.set);
+      return answer(this.friendSnapshot.known);
     } catch (e) {
       this.log(isSessionDead(e) ? 'đối chiếu bạn bè: phiên có vẻ đã hỏng' : 'đối chiếu bạn bè: lỗi');
       return { ok: false, code: 'LIST_FAILED' };
