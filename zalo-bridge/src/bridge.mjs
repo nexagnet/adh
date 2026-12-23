@@ -333,6 +333,16 @@ export class Bridge {
     return this.msgLedger.has('INVITE', String(uid)) || this.msgLedger.has('LINK', String(uid));
   }
 
+  /** Đồng bộ tin cũ chỉ chạy khi đang nghe bình thường (không khi cầu dao nhảy, dừng tay hay mất phiên). */
+  canPhoneSync() {
+    return this.state === 'LISTENING' && this.accountOk === true && this.activeListen !== 0;
+  }
+
+  /** Kênh CHỈ ĐỌC để xin tin riêng cũ từ điện thoại (xem phone-sync.mjs); không gửi gì cho ai. */
+  openPhoneSync() {
+    return this.adapter.openPhoneSync();
+  }
+
   /**
    * Khách gửi thứ không phải chữ (ảnh, nhãn dán, ghi âm...). Chỉ giữ LOẠI, chỉ của người đã được mời, để Adh chuyển người thật.
    * Không mở đường trả lời tự động hay thả tim cho tin này.

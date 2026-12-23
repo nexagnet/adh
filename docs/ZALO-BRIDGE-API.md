@@ -40,6 +40,16 @@ Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự
 - Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin cũ nhất và ghi số lượng vào log; Adh không bị ảnh hưởng.
 - Hub chống trùng theo mã tin Zalo; tin thiếu mã dùng `seq-<số>`.
 
+### Đồng bộ tin riêng cũ từ điện thoại sang hộp thư chung (23/12/2026, TẮT mặc định, CHƯA chạy với Zalo thật)
+
+Người dùng bấm "Đồng bộ tin cũ" ở hộp thư; cầu nối hỏi hub mỗi 20 giây (`POST /api/ingest/phone-sync/next`), nhận việc rồi xin tin từ điện thoại qua đúng kết nối đang nghe. **Người giữ điện thoại phải bấm "Đồng bộ ngay" trong ứng dụng Zalo** (có thể phải bấm vài lần: một lần lấy danh sách, rồi mỗi 30 cuộc trò chuyện một lần). Chỉ đọc, không gửi gì cho khách, không đăng nhập thêm.
+
+- Lấy tối đa 90 ngày, chỉ tin **chữ**, cả tin khách gửi và tin tài khoản shop gửi (chủ dự án duyệt 23/12/2026), chỉ với người cầu nối đã mời. Không lấy tin nhóm, ảnh, nhãn dán, ghi âm. Nội dung không vào log hay đĩa của cầu nối.
+- Bật: `BRIDGE_PHONE_SYNC_ENABLED=true` (cầu nối 2 của `docker-compose.zalo-2.yml`: `BRIDGE_PHONE_SYNC_ENABLED_2`), cần cả ba biến `BRIDGE_HUB_*`, rồi chạy một lần `docker compose ... exec <cầu nối> node src/fetch-zproto.mjs` để tải thư viện mã hóa của Zalo Web về `/data/zproto.wasm` (kiểm mã băm SHA-256; tệp là của Zalo nên không đưa vào repo).
+- Theo nơi tham khảo (ChatbotX), **Zalo từ chối yêu cầu này từ địa chỉ máy chủ ở nước ngoài**. Cầu nối 1 ở Tencent vì vậy có thể không dùng được; cầu nối 2 ở máy Việt Nam thì có khả năng. KHÔNG dùng proxy hay đổi địa chỉ để vượt qua.
+- Lỗi thì dừng, báo mã lỗi lên hộp thư, không tự chạy lại, không đụng cầu dao. Đang dừng tay, cầu dao nhảy hay mất phiên thì không chạy.
+- Đây là giao thức nội bộ của Zalo Web, Zalo đổi thì hỏng. Kiểm phần mã hóa với tệp thật: `ZPROTO_WASM=<đường dẫn> node --test test/phone-sync.test.mjs`.
+
 ### `GET /friend-requests/status?uid=123456789`
 
 Đọc trạng thái lời mời của một UID đã có trong sổ Tin 1 của cầu nối. Trả `{"ok":true,"state":"FRIENDS"}` hoặc một trong các trạng thái `OUTGOING`, `INCOMING`, `NONE`. Lỗi đọc trả `{"ok":false,"code":"..."}`. Dữ liệu trống hoặc trái hợp đồng được coi là lỗi đọc. ADH hiển thị hai nhãn chờ dưới cùng trạng thái chưa xác minh bên gửi, vì các cờ của nguồn đọc chưa được kiểm chứng độc lập. `NONE` nghĩa là hiện không thấy quan hệ bạn bè hay lời mời chờ. ADH giữ lịch sử gửi và bỏ qua thu hồi tự động khi quan sát xác nhận `NONE` hoặc `FRIENDS` cho đúng lần gửi.

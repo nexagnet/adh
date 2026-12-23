@@ -44,6 +44,8 @@ services:
       BRIDGE_HUB_URL: ${BRIDGE_HUB_URL_2:-}
       BRIDGE_HUB_SECRET: ${BRIDGE_HUB_SECRET_2:-}
       BRIDGE_HUB_ACCOUNT: ${BRIDGE_HUB_ACCOUNT_2:-}
+      # Đồng bộ tin riêng cũ từ điện thoại (chỉ đọc, tắt mặc định); cần chạy src/fetch-zproto.mjs một lần, xem docs/ZALO-BRIDGE-API.md.
+      BRIDGE_PHONE_SYNC_ENABLED: ${BRIDGE_PHONE_SYNC_ENABLED_2:-false}
       NODE_OPTIONS: --max-old-space-size=80
     volumes:
       - zalo-bridge-2-data:/data
