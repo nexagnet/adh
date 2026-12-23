@@ -26,9 +26,16 @@ if [ "$mode" = check ]; then
     echo "Kết nối đang mở theo tài khoản (max_connections=$(psql_owner -t -A -c 'SHOW max_connections' </dev/null)):"
     psql_owner -P pager=off -c "SELECT usename AS tai_khoan, count(*) AS so_ket_noi FROM pg_stat_activity WHERE datname = 'crm' GROUP BY 1 ORDER BY 1" </dev/null
     echo "adh_app có quyền gì (số bảng được đọc ghi, có quyền tạo bảng hay không):"
-    psql_owner -P pager=off -t -A -c "SELECT count(*) || ' bảng có đủ SELECT/INSERT/UPDATE/DELETE; được tạo bảng trong public: ' || has_schema_privilege('adh_app', 'public', 'CREATE')
-                                      FROM information_schema.tables t WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'
-                                       AND has_table_privilege('adh_app', quote_ident(table_name), 'SELECT, INSERT, UPDATE, DELETE')" </dev/null || echo "(chưa có tài khoản adh_app)"
+    # Đếm qua pg_class theo mã bảng: tra theo tên thì Postgres có thể kiểm cả bảng hệ thống ngoài schema public và báo lỗi.
+    # Mỗi quyền một điều kiện, vì danh sách "SELECT, INSERT" chỉ đòi có MỘT trong các quyền đó.
+    if [ "$(psql_owner -t -A -c "SELECT count(*) FROM pg_roles WHERE rolname = 'adh_app'" </dev/null)" = 0 ]; then
+        echo "(chưa có tài khoản adh_app)"
+    else
+        psql_owner -P pager=off -t -A -c "SELECT count(*) || ' bảng có đủ SELECT/INSERT/UPDATE/DELETE; được tạo bảng trong public: ' || has_schema_privilege('adh_app', 'public', 'CREATE')
+                                          FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND c.relname <> 'flyway_schema_history'
+                                           AND has_table_privilege('adh_app', c.oid, 'SELECT') AND has_table_privilege('adh_app', c.oid, 'INSERT')
+                                           AND has_table_privilege('adh_app', c.oid, 'UPDATE') AND has_table_privilege('adh_app', c.oid, 'DELETE')" </dev/null
+    fi
     exit 0
 fi
 
