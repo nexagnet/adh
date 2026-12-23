@@ -31,6 +31,15 @@ Tin nhắn RIÊNG (1-1, dạng văn bản, không phải của chính tài kho�
 ```
 Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì cầu nối **không đăng ký nghe tin nhắn** và trả `{ "enabled": false, "messages": [] }`. Cầu nối lọc bằng sổ gửi tin của chính nó (băm HMAC): tin của người chưa từng nhận tin của hệ thống bị bỏ ngay, không lưu, không ghi log. Không đọc tin nhóm, tệp, ảnh hay lịch sử cũ. Tin giữ **trong bộ nhớ** tối đa 6 giờ và 300 tin, cắt còn 500 ký tự, bỏ khi Adh xác nhận (`seq` ≤ `after`); nội dung, mã Zalo không bao giờ vào log. Adh che dữ liệu (`PiiMasker`) rồi mới nhờ AI gắn nhãn.
 
+### Đẩy bản sao tin đến sang hộp thư chung (23/12/2026, TẮT mặc định)
+
+Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự án `hub`; Adh không tham gia và vẫn đọc `GET /inbox` như cũ. Không gửi gì cho Zalo.
+
+- Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Tin tài khoản tự gửi, ảnh, nhãn dán, ghi âm không được chuyển.
+- Bật bằng ba biến: `BRIDGE_HUB_URL` (https; http chỉ dùng trong cùng máy), `BRIDGE_HUB_SECRET` (từ 32 ký tự, trùng `HUB_INGEST_SECRET` của hub), `BRIDGE_HUB_ACCOUNT` (tên tự đặt như `zalo-1`, không phải mã Zalo). Để trống địa chỉ là tắt; khai báo sai thì chỉ phần này tắt và log ghi lý do.
+- Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin cũ nhất và ghi số lượng vào log; Adh không bị ảnh hưởng.
+- Hub chống trùng theo mã tin Zalo; tin thiếu mã dùng `seq-<số>`.
+
 ### `GET /friend-requests/status?uid=123456789`
 
 Đọc trạng thái lời mời của một UID đã có trong sổ Tin 1 của cầu nối. Trả `{"ok":true,"state":"FRIENDS"}` hoặc một trong các trạng thái `OUTGOING`, `INCOMING`, `NONE`. Lỗi đọc trả `{"ok":false,"code":"..."}`. Dữ liệu trống hoặc trái hợp đồng được coi là lỗi đọc. ADH hiển thị hai nhãn chờ dưới cùng trạng thái chưa xác minh bên gửi, vì các cờ của nguồn đọc chưa được kiểm chứng độc lập. `NONE` nghĩa là hiện không thấy quan hệ bạn bè hay lời mời chờ. ADH giữ lịch sử gửi và bỏ qua thu hồi tự động khi quan sát xác nhận `NONE` hoặc `FRIENDS` cho đúng lần gửi.

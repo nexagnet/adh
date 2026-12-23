@@ -7,6 +7,7 @@ import { EventBuffer, InboxBuffer } from './events.mjs';
 import { AddLedger, MessageLedger } from './guard.mjs';
 import { SessionStore } from './session-store.mjs';
 import { createServer } from './server.mjs';
+import { HubPusher } from './hub-push.mjs';
 import { FakeAdapter } from './fake-adapter.mjs';
 
 // Nhật ký chỉ có thông điệp ngắn, KHÔNG có uid, số điện thoại hay tên.
@@ -33,6 +34,15 @@ if (config.mode === 'fake') {
   adapter = new ZcaAdapter();
 }
 
+let hub = null;
+if (config.hub) {
+  hub = new HubPusher({ ...config.hub, file: path.join(config.dataDir, 'hub-outbox.enc'), key: config.sessionKey, log });
+  hub.start();
+  log(config.inboxEnabled ? 'đẩy bản sao tin đến sang hộp thư chung: BẬT' : 'đẩy sang hộp thư chung cần bật BRIDGE_INBOX_ENABLED: hiện không có tin nào');
+} else if (config.hubProblem) {
+  log(`đẩy sang hộp thư chung: TẮT vì ${config.hubProblem}`);
+}
+
 const bridge = new Bridge({
   config,
   adapter,
@@ -45,6 +55,7 @@ const bridge = new Bridge({
   groupLedger: new AddLedger(path.join(config.dataDir, 'group-creates.json')),
   events: new EventBuffer(),
   inbox: new InboxBuffer({ file: path.join(config.dataDir, 'inbox.enc'), key: config.sessionKey }),
+  hub,
   log,
 });
 await bridge.start();
@@ -66,6 +77,7 @@ for (const ev of ['uncaughtException', 'unhandledRejection']) {
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     bridge.adapter.stopListening();
+    hub?.stop();
     server.close(() => process.exit(0));
   });
 }
