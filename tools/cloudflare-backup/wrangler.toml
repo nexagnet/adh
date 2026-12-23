@@ -19,3 +19,6 @@ MAX_AGE_HOURS = "30"
 MAX_BYTES = "52428800"
 # Các dự án phải có bản sao lưu mới; thêm dự án thì thêm cả vào NAME_RE.
 PROJECTS = "adh,hub"
+# hub tự xóa tin sau 90 ngày; giữ một bản mỗi tháng trong một năm làm kho lưu trữ tin cũ (đã mã hóa).
+MONTHLY_PROJECTS = "hub"
+MONTHLY_DAYS = "365"

@@ -112,3 +112,17 @@ test('kenh tu choi thi khong tinh la da bao, gio sau gui lai; loi khong lo dia c
   await run(7);
   assert.equal(posts.length, 10);
 });
+
+test('hub giu mot ban moi thang trong mot nam; adh thi khong', async () => {
+  const e = { ...env(), PROJECTS: 'adh,hub', MONTHLY_PROJECTS: 'hub', MONTHLY_DAYS: '365' };
+  const days = ['20251115', '20251220', '20260801', '20260802', '20260901', '20261222', '20261223'];
+  for (const p of ['adh', 'hub']) for (const d of days) {
+    const k = `${p}-${d}-031701.sql.gz.age`;
+    await e.BACKUP.put(k, 'age-encryption.org/v1');
+    e.BACKUP.m.get(k).uploaded = new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}T03:17:00Z`);
+  }
+  await runChecks(e, new Date('2026-12-23T10:00:00Z'), async () => new Response('', { status: 302 }));
+  const left = (p) => [...e.BACKUP.m.keys()].filter((k) => k.startsWith(`${p}-`)).map((k) => k.slice(4, 12)).sort();
+  assert.deepEqual(left('hub'), ['20260801', '20260901', '20261222', '20261223']);
+  assert.deepEqual(left('adh'), ['20261222', '20261223']);
+});
