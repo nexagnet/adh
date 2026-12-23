@@ -296,6 +296,8 @@ public class FakeZaloGateway implements ZaloLink {
 
     /** Danh sách bạn giả của tài khoản phụ và số lần đối chiếu (mã nào cũng có thể nằm trong, kể cả người ngoài hệ thống). */
     public final java.util.Set<String> friends = new java.util.LinkedHashSet<>();
+    /** Tên Zalo trả kèm khi đối chiếu bạn bè. */
+    public final java.util.Map<String, String> friendNames = new java.util.HashMap<>();
     public int friendChecks;
     public java.util.List<String> lastAsked = List.of();
     public String friendCheckError;
@@ -316,7 +318,10 @@ public class FakeZaloGateway implements ZaloLink {
         if (friendCheckError != null) {
             return FriendCheck.failed(friendCheckError);
         }
-        return FriendCheck.of(uids.stream().filter(friends::contains).toList());
+        List<String> found = uids.stream().filter(friends::contains).toList();
+        java.util.Map<String, String> names = new java.util.HashMap<>(friendNames);
+        names.keySet().retainAll(found);
+        return FriendCheck.of(found, names);
     }
 
     public void willReturn(AddResult... r) {

@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -413,6 +415,40 @@ class ZaloAutoTest extends AbstractPostgresTest {
         zalo.poll();
         assertThat(zalo.syncFriends()).isEqualTo(1); // không phải đợi 20 phút
         assertThat(cfg.tripped()).isFalse();
+    }
+
+    private String tenZalo(int n) {
+        return jdbc.sql("SELECT coalesce(c.zalo_name, '-') FROM invitation i JOIN customer c ON c.id = i.customer_id WHERE i.id = :id").param("id", inv(n))
+                .query(String.class).single();
+    }
+
+    @Test
+    void doiChieuBanBeLayBuTenZaloChoKhachCuKeCaDaVaoNhom() {
+        mode(ZaloMode.AUTO);
+        sent(1);
+        sent(2);
+        target(1);
+        target(2);
+        // khách 1 đã kết bạn và vào nhóm từ lâu, chưa có tên Zalo; khách 2 chưa kết bạn
+        jdbc.sql("""
+                UPDATE invitation SET status = 'JOINED', zalo_uid = '700000001', friended_at = now() - interval '60 days',
+                       joined_at = now() - interval '59 days' WHERE id = :id""").param("id", inv(1)).update();
+        String tenDon = jdbc.sql("SELECT string_agg(name, ',' ORDER BY id) FROM customer").query(String.class).single();
+        fake.friends.addAll(List.of("700000001", "999999"));
+        fake.friendNames.putAll(Map.of("700000001", "Bố Bin", "999999", "Người Lạ"));
+        zalo.poll();
+        assertThat(zalo.syncFriends()).isZero();
+        assertThat(fake.lastAsked).containsExactlyInAnyOrder("700000001", "700000002");
+        assertThat(tenZalo(1)).isEqualTo("Bố Bin");
+        assertThat(tenZalo(2)).isEqualTo("-");
+        assertThat(status(1)).isEqualTo("JOINED");
+        assertThat(jdbc.sql("SELECT string_agg(name, ',' ORDER BY id) FROM customer").query(String.class).single()).isEqualTo(tenDon);
+        assertThat(jdbc.sql("SELECT count(*) FROM customer WHERE zalo_name = 'Người Lạ'").query(Long.class).single()).isZero();
+        // có tên rồi và đã vào nhóm lâu: lần sau không hỏi lại
+        clock.advance(Duration.ofMinutes(25));
+        zalo.poll();
+        zalo.syncFriends();
+        assertThat(fake.lastAsked).containsExactly("700000002");
     }
 
     @Test

@@ -5,6 +5,7 @@
 // Từ 25/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm nhận lời mời kết bạn: acceptFriendRequest, chỉ cho người đã nhận Tin 1 từ chính bộ nối và vừa tự gửi lời mời tới (xem Bridge.acceptFriendRequest).
 // Từ 24/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm thả tim vào tin khách vừa nhắn: addReaction (xem Bridge.react).
 // Từ 24/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm CHỈ ĐỌC: getAllFriends, chỉ để đối chiếu người đã nhận Tin 1 (xem Bridge.checkFriends); danh sách không rời bộ nối.
+// Từ 23/12/2026 (chủ dự án duyệt) cũng lần đọc đó lấy thêm TÊN hiển thị, chỉ trả tên của người Adh hỏi (khách đã nhận Tin 1); không số điện thoại, không ảnh.
 // Từ 23/11/2026 (chủ shop chốt: tài khoản phụ chủ động kết bạn) có thêm đúng MỘT hàm: sendFriendRequest, chỉ cho người đã nhận Tin 1.
 // Từ 25/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm thu hồi lời mời kết bạn đã gửi mà chưa ai đồng ý: undoFriendRequest (xem Bridge.undoFriendRequest).
 // Từ D19 (23/11/2026, chủ shop chốt) có thêm đúng ba hàm để tạo nhóm theo khu vực: createGroup, enableGroupLink, addGroupDeputy.
@@ -291,7 +292,6 @@ export class ZcaAdapter {
     return out;
   }
 
-  /** Chỉ ĐỌC: mã Zalo của mọi bạn hiện có. Chỉ dùng cho {@code Bridge.checkFriends}; không trả tên, số hay ảnh và không rời khỏi bộ nối. */
   /**
    * CHỈ ĐỌC: xin MỘT trang tin cũ của các cuộc trò chuyện riêng qua kết nối nghe đang sống (sự kiện old_messages), không đăng nhập thêm,
    * không gửi tin. Chỉ trả về giờ, mã tin, cờ "tin do chính tài khoản này gửi" và cờ "thuộc đúng cuộc trò chuyện đang hỏi" (askedUid); KHÔNG trả
@@ -345,9 +345,11 @@ export class ZcaAdapter {
     return { channel: openChannel(api.listener), toUids };
   }
 
-  async friendUids() {
+  /** Chỉ ĐỌC: mã Zalo và tên hiển thị của mọi bạn hiện có. Chỉ dùng cho {@code Bridge.checkFriends}, nơi lọc còn đúng người Adh hỏi; không trả số hay ảnh. */
+  async friendList() {
     const all = await this.api.getAllFriends();
-    return (Array.isArray(all) ? all : []).map((u) => String(u?.userId ?? '')).filter((id) => /^\d{1,32}$/.test(id));
+    return (Array.isArray(all) ? all : []).map((u) => ({ uid: String(u?.userId ?? ''), name: u?.zaloName || u?.displayName || null }))
+      .filter((f) => /^\d{1,32}$/.test(f.uid));
   }
 
   /** Chỉ đọc trạng thái quan hệ của một người. */

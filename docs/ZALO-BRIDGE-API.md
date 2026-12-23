@@ -122,7 +122,7 @@ Tra tên và ảnh đại diện của **đúng một** số điện thoại (s�
 - Số điện thoại, mã Zalo và tên không vào log. Gọi `findUser` của thư viện vẫn chỉ ở một chỗ (`zca-adapter.mjs`).
 
 ### `POST /friends/check` (24/11/2026, CHỈ ĐỌC)  body `{"uids":["123","456"]}` (tối đa 500 mã số)
-Trong số mã Adh hỏi, mã nào đang là bạn của tài khoản phụ. Trả `{"ok":true,"friends":["123"]}` hoặc `{"ok":false,"code":"WINDOW|BUSY|LIMIT|NOT_ACTIVE|LOGIN_REQUIRED|LIST_FAILED|BAD_INPUT"}`. Bộ nối đọc danh sách bạn bằng zca-js `getAllFriends` (chỉ lấy mã) nhưng KHÔNG BAO GIỜ trả mã ngoài danh sách hỏi, không ghi đĩa, không ghi log. Chốt chặn cố định: trong khung giờ; giữa hai lần đọc Zalo tối thiểu `BRIDGE_FRIEND_SYNC_MIN_SEC` (mặc định 600; trong khoảng đó trả từ bản đã đọc); tối đa `BRIDGE_FRIEND_SYNC_DAILY` (48) lần đọc mỗi ngày. Lỗi không làm cầu nối dừng.
+Trong số mã Adh hỏi, mã nào đang là bạn của tài khoản phụ. Trả `{"ok":true,"friends":["123"],"names":{"123":"Tên Zalo"}}` (`names` thêm từ 23/12/2026, chủ dự án duyệt: tên hiển thị của đúng những mã trong `friends`, bỏ trống khi không có tên nào) hoặc `{"ok":false,"code":"WINDOW|BUSY|LIMIT|NOT_ACTIVE|LOGIN_REQUIRED|LIST_FAILED|BAD_INPUT"}`. Bộ nối đọc danh sách bạn bằng zca-js `getAllFriends` (chỉ lấy mã và tên, không số điện thoại hay ảnh) nhưng KHÔNG BAO GIỜ trả mã hay tên ngoài danh sách hỏi, không ghi đĩa, không ghi log. Chốt chặn cố định: trong khung giờ; giữa hai lần đọc Zalo tối thiểu `BRIDGE_FRIEND_SYNC_MIN_SEC` (mặc định 600; trong khoảng đó trả từ bản đã đọc); tối đa `BRIDGE_FRIEND_SYNC_DAILY` (48) lần đọc mỗi ngày. Lỗi không làm cầu nối dừng.
 
 ## Đọc danh sách nhóm (chỉ đọc, chỉ trang quản trị gọi)
 ### `GET /groups`

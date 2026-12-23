@@ -175,15 +175,15 @@ test('D19/D20: tin WELCOME và REPLY chỉ theo mã Zalo, cần cờ đọc tin 
   assert.equal((b.match(/this\.replyable\.set\(/g) ?? []).length, 1, 'chỉ tin đến mới mở được đường trả lời');
 });
 
-test('getAllFriends (đối chiếu bạn bè, chỉ đọc) có đúng một chỗ gọi ở bộ điều hợp thật và chỉ được dùng từ Bridge.checkFriends, không trả tên hay số', () => {
+test('getAllFriends (đối chiếu bạn bè, chỉ đọc) có đúng một chỗ gọi ở bộ điều hợp thật và chỉ được dùng từ Bridge.checkFriends, chỉ lấy mã và tên, không số hay ảnh', () => {
   for (const f of files) {
     const n = (code(f).match(/\bapi\??\.getAllFriends\b/g) ?? []).length;
     assert.equal(n, f === 'zca-adapter.mjs' ? 1 : 0, `${f}: getAllFriends`);
   }
   const b = code('bridge.mjs');
-  assert.equal((b.match(/adapter\.friendUids\(/g) ?? []).length, 1);
-  assert.match(code('zca-adapter.mjs'), /async friendUids\(\) \{[^}]*String\(u\?\.userId/s);
-  assert.ok(!/displayName|phoneNumber|avatar/.test(code('zca-adapter.mjs').split('async friendUids()')[1].split('loginQR')[0]));
+  assert.equal((b.match(/adapter\.friendList\(/g) ?? []).length, 1);
+  assert.match(code('zca-adapter.mjs'), /async friendList\(\) \{[^}]*String\(u\?\.userId/s);
+  assert.ok(!/phoneNumber|avatar/.test(code('zca-adapter.mjs').split('async friendList()')[1].split('loginQR')[0]));
 });
 
 test('addReaction (thả tim) chỉ có một chỗ gọi ở bộ điều hợp thật, chỉ thả Reactions.HEART vào tin riêng, chỉ từ Bridge.react', () => {

@@ -207,7 +207,14 @@ public class ZcaBridgeGateway implements ZaloLink {
                     out.add(uid);
                 }
             }
-            return FriendCheck.of(out);
+            java.util.Map<String, String> names = new java.util.HashMap<>();
+            for (String uid : out) {
+                String name = text(n.path("names"), uid);
+                if (name != null) {
+                    names.put(uid, name);
+                }
+            }
+            return FriendCheck.of(out, names);
         } catch (Unreachable e) {
             return FriendCheck.failed("BRIDGE_DOWN");
         } catch (Exception e) {

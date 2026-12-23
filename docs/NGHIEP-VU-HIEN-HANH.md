@@ -481,6 +481,6 @@ Gửi Tin 1 và Tin 2; hàm tìm người theo số và gửi tin của bộ n�
 ## Tên trên đơn và tên Zalo của khách (23/12/2026, V90)
 
 - Mỗi khách có **hai tên lưu riêng, không đè nhau**: `customer.name` là tên người nhận trên đơn J&T/Viettel Post mới nhất (bố mẹ ghi), `customer.zalo_name` là tên hiển thị trên Zalo.
-- Tên Zalo được ghi từ hai chỗ **đã có sẵn, không gọi Zalo thêm**: kết quả tra số lúc gửi Tin 1, và tin khách nhắn riêng tới. Khách đổi tên thì giữ tên mới nhất. Khách chưa được nhắn, hoặc đã nhận Tin 1 trước ngày này mà chưa nhắn lại, thì chưa có tên Zalo.
+- Tên Zalo được ghi từ ba chỗ: kết quả tra số lúc gửi Tin 1, tin khách nhắn riêng tới, và (23/12/2026, chủ dự án duyệt) lần đối chiếu danh sách bạn mỗi 20 phút, chỉ lấy tên của bạn bè **đã là khách** trong Adh. Không có đường gọi Zalo riêng để lấy tên; hạn mức và khoảng nghỉ đọc danh sách bạn không đổi. Khách đổi tên thì giữ tên mới nhất. Khách chưa được nhắn, hoặc đã nhận Tin 1 trước ngày này mà chưa kết bạn và chưa nhắn lại, thì chưa có tên Zalo.
 - Xem ở trang chi tiết khách (cả hai tên) và danh sách khách (hiện thêm tên Zalo khi khác tên trên đơn). Ô tìm và ô lọc tên tìm theo cả hai tên; file CSV có thêm cột `ten_zalo`.
 - `{ten}` trong mẫu tin vẫn là tên trên đơn. Tên Zalo không đưa cho AI, không vào log, không đẩy sang hộp thư chung.

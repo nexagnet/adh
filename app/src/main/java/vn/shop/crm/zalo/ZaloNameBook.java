@@ -8,7 +8,7 @@ import vn.shop.crm.zalo.ZaloMessenger.Kind;
 
 /**
  * Ghi tên hiển thị Zalo của khách ({@code customer.zalo_name}, V90) cạnh tên trên đơn ({@code customer.name}, do bố mẹ ghi). Hai tên không bao giờ đè nhau.
- * Chỉ dùng tên đã có sẵn trong kết quả tra số lúc gửi Tin 1 và trong tin khách nhắn tới: KHÔNG gọi Zalo thêm lần nào. Khách đổi tên thì giữ tên mới nhất.
+ * Chỉ dùng tên trong kết quả tra số lúc gửi Tin 1, trong tin khách nhắn tới, và (23/12/2026, chủ dự án duyệt) trong lần đối chiếu danh sách bạn: không có đường gọi Zalo riêng. Khách đổi tên thì giữ tên mới nhất.
  *
  * <p>Chỉ ghi nhận: lỗi chỉ vào log (không kèm tên) rồi bỏ qua, không làm hỏng việc gửi hay nhận tin. Tên không đưa cho AI và không điền vào mẫu tin.
  */
@@ -36,7 +36,13 @@ public class ZaloNameBook {
         }
     }
 
-    private void save(String which, long ref, String zaloName) {
+    /** Tên của một người bạn vừa đối chiếu; chỉ ghi cho khách có lời mời của chính tài khoản đang xét mang mã Zalo này. */
+    void seenAsFriend(String uid, String zaloName) {
+        save("id IN (SELECT i.customer_id FROM invitation i WHERE (i.zalo_uid = :r OR i.zalo_target_uid = :r) AND "
+                + ZaloAccountContext.sql("i.account_id") + ")", uid, zaloName);
+    }
+
+    private void save(String which, Object ref, String zaloName) {
         String name = clean(zaloName);
         if (name == null) {
             return;

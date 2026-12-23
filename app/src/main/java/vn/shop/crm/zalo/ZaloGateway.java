@@ -101,14 +101,19 @@ public interface ZaloGateway {
     /**
      * Kết quả đối chiếu bạn bè (24/11/2026, chủ shop duyệt, CHỈ ĐỌC). {@code friends} chỉ gồm những mã Adh đã hỏi mà đang là bạn của tài khoản phụ.
      * {@code ok = false}: chưa đối chiếu được (mã lý do ngắn, không chứa dữ liệu khách); không phải lỗi của Zalo và không làm cầu dao nhảy.
+     * {@code names} (23/12/2026): mã -> tên hiển thị Zalo của những người trong {@code friends}, từ cùng lần đọc; cầu nối bản cũ thì rỗng. Không vào log.
      */
-    record FriendCheck(boolean ok, String code, List<String> friends) {
+    record FriendCheck(boolean ok, String code, List<String> friends, java.util.Map<String, String> names) {
         public static FriendCheck failed(String code) {
-            return new FriendCheck(false, code, List.of());
+            return new FriendCheck(false, code, List.of(), java.util.Map.of());
         }
 
         public static FriendCheck of(List<String> friends) {
-            return new FriendCheck(true, null, List.copyOf(friends));
+            return of(friends, java.util.Map.of());
+        }
+
+        public static FriendCheck of(List<String> friends, java.util.Map<String, String> names) {
+            return new FriendCheck(true, null, List.copyOf(friends), java.util.Map.copyOf(names));
         }
     }
 

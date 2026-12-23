@@ -60,10 +60,10 @@ export class FakeAdapter {
     return pages[this.historyReads.length - 1] ?? [];
   }
 
-  async friendUids() {
+  async friendList() {
     this.friendReads = (this.friendReads ?? 0) + 1;
     if (this.friendError) throw this.friendError;
-    return [...(this.friends ?? [])].map(String);
+    return [...(this.friends ?? [])].map((uid) => ({ uid: String(uid), name: this.friendNames?.get(String(uid)) ?? null }));
   }
 
   async friendRequestStatus(uid) {
