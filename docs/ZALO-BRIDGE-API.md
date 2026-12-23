@@ -31,13 +31,14 @@ Tin nhắn RIÊNG (1-1, dạng văn bản, không phải của chính tài kho�
 ```
 Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì cầu nối **không đăng ký nghe tin nhắn** và trả `{ "enabled": false, "messages": [] }`. Cầu nối lọc bằng sổ gửi tin của chính nó (băm HMAC): tin của người chưa từng nhận tin của hệ thống bị bỏ ngay, không lưu, không ghi log. Không đọc tin nhóm, tệp, ảnh hay lịch sử cũ. Tin giữ **trong bộ nhớ** tối đa 6 giờ và 300 tin, cắt còn 500 ký tự, bỏ khi Adh xác nhận (`seq` ≤ `after`); nội dung, mã Zalo không bao giờ vào log. Adh che dữ liệu (`PiiMasker`) rồi mới nhờ AI gắn nhãn.
 
-### Đẩy bản sao tin đến sang hộp thư chung (23/12/2026, TẮT mặc định)
+### Đẩy bản sao tin riêng sang hộp thư chung (23/12/2026, TẮT mặc định)
 
 Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự án `hub`; Adh không tham gia và vẫn đọc `GET /inbox` như cũ. Không gửi gì cho Zalo.
 
-- Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Tin tài khoản tự gửi, ảnh, nhãn dán, ghi âm không được chuyển.
+- Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Ảnh, nhãn dán, ghi âm không được chuyển.
+- Chuyển thêm tin chữ do **chính tài khoản gửi** cho người đã được mời: gõ trên điện thoại, hoặc cầu nối vừa gửi và Zalo báo lại (chủ dự án duyệt 23/12/2026). Câu kèm lời mời kết bạn bị loại (so dấu băm). Các tin này chỉ sang hub, không vào `GET /inbox`, không đổi việc gửi hay hạn mức của Adh. Chỉ nghe khi có cả hub lẫn `BRIDGE_INBOX_ENABLED`. CHƯA chạy với Zalo thật.
 - Bật bằng ba biến: `BRIDGE_HUB_URL` (https; http chỉ dùng trong cùng máy), `BRIDGE_HUB_SECRET` (từ 32 ký tự, trùng `HUB_INGEST_SECRET` của hub), `BRIDGE_HUB_ACCOUNT` (tên tự đặt như `zalo-1`, không phải mã Zalo; mỗi cầu nối một tên riêng, dùng chung thì mã tin có thể trùng). Trên máy chủ đặt trong `infra/.env`; cầu nối 2 của `docker-compose.zalo-2.yml` dùng tên biến có đuôi `_2`. Để trống địa chỉ là tắt; khai báo sai thì chỉ phần này tắt và log ghi lý do.
-- Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin cũ nhất và ghi số lượng vào log; Adh không bị ảnh hưởng.
+- Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin gửi đi cũ nhất trước, rồi mới tới tin khách và ghi số lượng vào log; Adh không bị ảnh hưởng.
 - Hub chống trùng theo mã tin Zalo; tin thiếu mã dùng `seq-<số>`.
 
 ### Đồng bộ tin riêng cũ từ điện thoại sang hộp thư chung (23/12/2026, TẮT mặc định, CHƯA chạy với Zalo thật)

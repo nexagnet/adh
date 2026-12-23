@@ -89,12 +89,15 @@ export class ZcaAdapter {
       const uid = typeof ev.data === 'string' ? ev.data : ev.threadId;
       h.onFriendAdd(String(uid));
     });
+    // Tin do chính tài khoản này gửi (kể cả gõ trên điện thoại): chỉ nghe khi có nơi nhận là hộp thư chung (23/12/2026, chủ dự án duyệt).
+    listener.selfListen = Boolean(h.onMessage && h.onSelfMessage);
     if (h.onMessage) {
       // Chỉ tin nhắn RIÊNG (1-1) của người khác. Không đọc tin nhóm, không đọc lịch sử cũ. Tin không phải chữ chỉ báo LOẠI:
       // không đọc, không chuyển, không tải nội dung, đường dẫn hay tệp.
       listener.on('message', (m) => {
         if (m.type !== ThreadType.User || m.isSelf) {
           if (!m.isSelf) h.onSignal?.('nhom');
+          else if (m.type === ThreadType.User && typeof m.data?.content === 'string') h.onSelfMessage?.(String(m.threadId), m.data.content, m.data.msgId);
           return;
         }
         if (typeof m.data?.content !== 'string') {

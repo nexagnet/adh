@@ -1,4 +1,4 @@
-// Đẩy MỘT BẢN SAO tin chữ khách nhắn tới sang hộp thư chung (dự án hub), song song với đường Adh vẫn đọc. TẮT mặc định.
+// Đẩy MỘT BẢN SAO tin chữ (khách nhắn tới, và tin chính tài khoản gửi đi) sang hộp thư chung (dự án hub), song song với đường Adh vẫn đọc. TẮT mặc định.
 // Chỉ chuyển bản sao: không gửi gì cho Zalo, không đổi bộ đệm tin của Adh, không bao giờ làm hỏng việc nhận tin (mọi lỗi dừng ở đây).
 // Nội dung tin, mã Zalo và khóa không vào log. Hàng chờ có trần, ghi đĩa ĐÃ MÃ HÓA để khởi động lại không mất tin.
 // Gửi lại ở đây là gửi lại cho HUB (hub chống trùng theo mã tin), không phải gửi lại tin cho khách.
@@ -68,12 +68,14 @@ export class HubPusher {
   }
 
   /** Nhận bản sao một tin. Không bao giờ ném lỗi và không chờ mạng. */
-  push({ id, uid, text }) {
+  push({ id, uid, text, out = false }) {
     try {
       const at = this.now();
-      this.items.push({ id: String(id), uid: String(uid), text: String(text).slice(0, HUB_TEXT_MAX), at });
+      this.items.push({ id: String(id), uid: String(uid), text: String(text).slice(0, HUB_TEXT_MAX), at, ...(out ? { out: true } : {}) });
       const before = this.items.length;
-      this.items = this.items.filter((e) => e.at >= at - this.ttlMs).slice(-this.max);
+      this.items = this.items.filter((e) => e.at >= at - this.ttlMs);
+      // Tràn thì bỏ tin gửi đi cũ nhất trước: tin khách nhắn tới quan trọng hơn.
+      while (this.items.length > this.max) this.items.splice(Math.max(0, this.items.findIndex((e) => e.out)), 1);
       if (this.items.length < before) this.log(`hộp thư chung: bỏ ${before - this.items.length} tin cũ trong hàng chờ`);
       this.save();
       if (!this.timer && !this.sending) this.schedule(0);
@@ -135,7 +137,7 @@ export class HubPusher {
   async send(lot) {
     const body = JSON.stringify({
       account: { platform: 'zalo', key: this.account },
-      messages: lot.map((e) => ({ externalId: e.id, from: { externalId: e.uid }, direction: 'in', kind: 'text', text: e.text, sentAt: new Date(e.at).toISOString() })),
+      messages: lot.map((e) => ({ externalId: e.id, [e.out ? 'to' : 'from']: { externalId: e.uid }, direction: e.out ? 'out' : 'in', kind: 'text', text: e.text, sentAt: new Date(e.at).toISOString() })),
     });
     const ts = String(Math.floor(this.now() / 1000));
     const res = await this.fetchFn(this.endpoint, {

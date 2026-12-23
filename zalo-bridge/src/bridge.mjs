@@ -88,6 +88,8 @@ export function isSoftTrip(reason) {
   return typeof reason === 'string' && reason !== '' && !/^(STOP|SESSION_LOST|RESTRICTED|ACCOUNT_MISMATCH|DUPLICATE_CONNECTION|KICKED|RECONNECT_FAILED|LEDGER_CORRUPT|STATE_CORRUPT|CRASH_LOOP|INTERRUPTED)(:|$)/.test(reason);
 }
 
+const oneLine = (s) => s.trim().replace(/\s+/g, ' ');
+
 export class Bridge {
   constructor({ config, adapter, store, ledger, msgLedger = null, friendLedger = null, undoLedger = null, acceptLedger = null, groupLedger = null, events, inbox = null, hub = null, now = () => Date.now(), log = () => {} }) {
     this.config = config;
@@ -257,6 +259,7 @@ export class Bridge {
     this.activeListen = lg;
     this.rxAttempts = 0;
     const handlers = {
+      ...this.selfHandlers(lg),
       onConnected: () => this.onConnected(gen),
       onFriendAdd: (uid) => this.onFriendAdd(gen, uid),
       onFriendRequest: (uid) => this.onFriendRequest(gen, uid),
@@ -354,6 +357,25 @@ export class Bridge {
     this.rxCounts.khong_chu += 1;
     if (!MEDIA_KINDS.includes(kind) || !this.invited(uid)) return;
     this.inbox.push({ uid: String(uid), text: '', media: kind });
+  }
+
+  /** Chỉ nghe tin do chính tài khoản gửi khi đang đọc tin riêng VÀ có hộp thư chung để chuyển tới. */
+  selfHandlers(lg) {
+    return this.config.inboxEnabled && this.hub ? { onSelfMessage: (uid, text, msgId) => this.onSelfMessage(lg, uid, text, msgId) } : {};
+  }
+
+  /**
+   * Tin chữ do CHÍNH tài khoản này gửi cho khách: người gõ trên điện thoại, hoặc cầu nối vừa gửi và Zalo báo lại. Chỉ chuyển bản sao sang hộp thư
+   * chung, chỉ với người đã được mời; không vào bộ đệm của Adh, không đổi việc trả lời hay hạn mức. Thiếu mã tin thì bỏ vì không chống trùng được.
+   */
+  onSelfMessage(lg, uid, text, msgId) {
+    const id = String(uid);
+    if (lg !== this.activeListen || !ZALO_ID.test(id) || !ZALO_ID.test(String(msgId ?? '')) || typeof text !== 'string' || text.trim() === '') return;
+    // Zalo có thể báo lại Tin 1 trước khi lệnh gửi kịp ghi sổ, nên nhận cả người đang được gửi Tin 1.
+    if (!this.invited(id) && this.lastInvite?.uid !== id) return;
+    // Câu kèm lời mời kết bạn không phải tin nhắn: Zalo có thể đưa nó vào cuộc trò chuyện, kể cả nhiều ngày sau khi khách đồng ý.
+    if (this.friendLedger.has('FRIEND_TEXT', oneLine(text))) return;
+    this.hub?.push({ id: String(msgId), uid: id, text: text.trim(), out: true });
   }
 
   /**
@@ -507,6 +529,7 @@ export class Bridge {
       const lg = ++this.listenSeq;
       this.activeListen = lg;
       this.adapter.listen({
+        ...this.selfHandlers(lg),
         onConnected: () => {
           if (lg !== this.activeListen || this.state !== 'TRIPPED') return;
           this.readOnlyConnected = true;
@@ -922,6 +945,7 @@ export class Bridge {
       this.msgLedger.record(t); // ghi trước khi gọi, tính vào phanh khẩn cấp và khoảng nghỉ chung
       this.lastFriend = { uid, at: t };
       this.friendLedger.record(t);
+      if (!this.friendLedger.has('FRIEND_TEXT', oneLine(text))) this.friendLedger.markSent('FRIEND_TEXT', oneLine(text)); // chỉ dấu băm: để câu này không sang hộp thư như tin nhắn
       this.stateFile.write({ inflight: true });
       let c;
       try {
