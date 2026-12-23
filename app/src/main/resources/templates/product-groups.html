@@ -187,6 +187,81 @@
         </table>
     </section>
 
+    <section id="bo-mau" data-sub="Bộ tên hàng mẫu">
+        <h2>Bộ tên hàng mẫu</h2>
+        <meta http-equiv="refresh" content="5" th:if="${goldenProgress.running}">
+        <p class="hint">Bạn xếp đúng nhóm cho một số tên hàng thật, rồi bấm Chấm điểm để biết AI xếp đúng bao nhiêu so với từ khóa.
+            Khi bộ mẫu có từ <span th:text="${goldenMin}">20</span> tên, AI chỉ được dùng thật nếu đã chấm và không kém từ khóa.
+            Sửa bộ mẫu hoặc «Thông tin hàng cho AI» thì phải chấm lại.</p>
+        <p class="notice info" th:if="${goldenProgress.running or goldenProgress.note != null}">
+            <span th:if="${goldenProgress.running}">Đang chấm: [[${goldenProgress.done}]] / [[${goldenProgress.total}]]</span>
+            <span th:text="${goldenProgress.note}"></span>
+        </p>
+        <p>Đang có <strong th:text="${goldenRows.size()}">0</strong> tên hàng mẫu.</p>
+        <form class="inline" th:action="@{/product-groups/golden/score}" method="post"
+              th:if="${aiEnabled and !goldenRows.isEmpty() and !goldenProgress.running}">
+            <select name="provider" aria-label="AI cần chấm điểm">
+                <option th:each="p : ${providers}" th:value="${p}" th:text="${p == 'jev'} ? 'Jev (TypeSafe)' : 'DeepSeek'">Jev</option>
+            </select>
+            <button type="submit" class="btn">Chấm điểm</button>
+        </form>
+        <div class="table-wrap" th:if="${!goldenScores.isEmpty()}">
+            <table>
+                <tr><th>AI</th><th>AI đúng</th><th>Từ khóa đúng</th><th>Lúc chấm</th><th>Tên xếp sai</th></tr>
+                <tr th:each="s : ${goldenScores}">
+                    <td><span th:text="${s.provider == 'jev'} ? 'Jev' : 'DeepSeek'">Jev</span>
+                        <span class="badge warn" th:unless="${s.current}">Điểm cũ, cần chấm lại</span>
+                        <span class="badge warn" th:if="${s.current and !s.goodEnough()}">Kém từ khóa</span></td>
+                    <td>[[${s.correct}]]/[[${s.total}]] ([[${s.percent()}]]%)</td>
+                    <td>[[${s.keywordCorrect}]]/[[${s.total}]] ([[${s.keywordPercent()}]]%)</td>
+                    <td th:text="${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                    <td><details th:if="${!s.wrong.isEmpty()}"><summary>Xem</summary>
+                        <ul><li th:each="w : ${s.wrong}" th:text="${w}">tên</li></ul></details></td>
+                </tr>
+            </table>
+        </div>
+        <h3 th:if="${!goldenCandidates.isEmpty()}">Thêm vào bộ mẫu</h3>
+        <div class="table-wrap" th:if="${!goldenCandidates.isEmpty()}">
+            <table>
+                <tr><th>Tên hàng</th><th>Số đơn</th><th>Nhóm đúng</th></tr>
+                <tr th:each="c : ${goldenCandidates}">
+                    <td th:text="${c.goods}">quạt</td>
+                    <td th:text="${c.shipments}">0</td>
+                    <td>
+                        <form class="inline assign-form" th:action="@{/product-groups/golden}" method="post">
+                            <input type="hidden" name="goods" th:value="${c.goods}">
+                            <label th:each="o : ${options}" class="inline-label">
+                                <input type="checkbox" name="group" th:value="${o.name()}">
+                                <span th:text="${o.label()}">Pin</span>
+                            </label>
+                            <label class="inline-label"><input type="checkbox" name="exchange" value="true"> <span>Đơn đổi, gửi bù, trả hàng</span></label>
+                            <button type="submit" class="btn sm">Lưu</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <details th:if="${!goldenRows.isEmpty()}">
+            <summary>Xem các tên đã có trong bộ mẫu</summary>
+            <div class="table-wrap">
+                <table data-filter>
+                    <tr><th>Tên hàng</th><th>Nhóm đúng</th><th></th></tr>
+                    <tr th:each="g : ${goldenRows}">
+                        <td th:text="${g.goods}">quạt</td>
+                        <td><span th:each="x, st : ${g.groups}" th:text="${x.label()} + ${st.last ? '' : ', '}">Pin</span><span
+                                th:if="${g.exchange}"> · Đơn đổi</span></td>
+                        <td>
+                            <form class="inline" th:action="@{/product-groups/golden/remove}" method="post">
+                                <input type="hidden" name="goods" th:value="${g.goods}">
+                                <button type="submit" class="btn secondary sm">Bỏ</button>
+                            </form>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </details>
+    </section>
+
     <section id="chay-mot-lan" data-sub="Chạy một lần">
         <h2>Chạy một lần: phân loại toàn bộ tên hàng bố mẹ gõ bằng AI</h2>
         <meta http-equiv="refresh" content="5" th:if="${runningNow}">
