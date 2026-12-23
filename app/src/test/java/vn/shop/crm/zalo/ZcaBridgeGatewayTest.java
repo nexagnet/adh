@@ -399,8 +399,9 @@ class ZcaBridgeGatewayTest {
 
     @Test
     void guiTinGuiDungDuongDanBodyVaDocKetQua() {
-        reply.set("{\"outcome\":\"OK\",\"uid\":\"123456\"}");
+        reply.set("{\"outcome\":\"OK\",\"uid\":\"123456\",\"name\":\"Bố Bin\"}");
         var r = gateway.sendByPhone(ZaloMessenger.Kind.INVITE, "84912345678", "Xin chào");
+        assertThat(r.zaloName()).isEqualTo("Bố Bin");
         assertThat(r.result()).isEqualTo(ZaloMessenger.Result.OK);
         assertThat(r.uid()).isEqualTo("123456");
         assertThat(r.notSent()).isFalse();
@@ -640,7 +641,7 @@ class ZcaBridgeGatewayTest {
     void tinRiengDocTheoSoThuTuVaBoTinHong() {
         reply.set("""
                 {"enabled":true,"messages":[
-                 {"seq":12,"uid":"7001","text":"hai","at":"2026-11-22T03:00:02Z"},
+                 {"seq":12,"uid":"7001","text":"hai","at":"2026-11-22T03:00:02Z","name":"Bố Bin"},
                  {"seq":11,"uid":"7001","text":"một","at":"2026-11-22T03:00:01Z"},
                  {"seq":13,"uid":"abc","text":"mã sai","at":"2026-11-22T03:00:03Z"},
                  {"seq":14,"uid":"7002","text":"   ","at":"2026-11-22T03:00:04Z"},
@@ -652,6 +653,7 @@ class ZcaBridgeGatewayTest {
         assertThat(keys).containsExactly("khoa-chung");
         assertThat(got).extracting(ZaloInboxReader.Inbound::seq).containsExactly(11L, 12L);
         assertThat(got).extracting(ZaloInboxReader.Inbound::text).containsExactly("một", "hai");
+        assertThat(got).extracting(ZaloInboxReader.Inbound::zaloName).containsExactly(null, "Bố Bin");
     }
 
     @Test

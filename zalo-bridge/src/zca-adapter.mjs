@@ -97,10 +97,10 @@ export class ZcaAdapter {
         }
         if (typeof m.data?.content !== 'string') {
           const type = m.data?.msgType;
-          h.onNonText?.(String(m.threadId), Object.hasOwn(MEDIA_KIND_BY_TYPE, type) ? MEDIA_KIND_BY_TYPE[type] : null);
+          h.onNonText?.(String(m.threadId), Object.hasOwn(MEDIA_KIND_BY_TYPE, type) ? MEDIA_KIND_BY_TYPE[type] : null, m.data?.dName);
           return;
         }
-        h.onMessage(String(m.threadId), m.data.content, { msgId: m.data.msgId, cliMsgId: m.data.cliMsgId });
+        h.onMessage(String(m.threadId), m.data.content, { msgId: m.data.msgId, cliMsgId: m.data.cliMsgId }, m.data.dName);
       });
     }
     // Chỉ để biết đường nghe còn nhận được gói tin: đếm, không đọc nội dung.
@@ -126,10 +126,10 @@ export class ZcaAdapter {
     return p?.phoneNumber || null;
   }
 
-  /** Tìm mã Zalo của MỘT số điện thoại khách đã mua (để gửi tin mời). Không liệt kê, không dò hàng loạt. */
-  async findUid(phone) {
+  /** Tìm mã Zalo và tên hiển thị của MỘT số điện thoại khách đã mua (để gửi tin mời). Không liệt kê, không dò hàng loạt. */
+  async findPerson(phone) {
     const u = await this.findOne(phone, AvatarSize.Large);
-    return u?.uid ? String(u.uid) : null;
+    return u?.uid ? { uid: String(u.uid), name: u.zalo_name || u.display_name || null } : null;
   }
 
   /** Chỗ DUY NHẤT gọi findUser của thư viện (test no-send khóa số chỗ gọi). */

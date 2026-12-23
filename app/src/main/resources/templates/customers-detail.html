@@ -8,6 +8,8 @@
         <div class="titles">
             <h1 th:text="${detail.customer.headline()}">Nguyễn Văn An</h1>
             <p class="hint" th:text="${detail.customer.infoLine()}">0912 345 678 · Xóm 3, Hà Nam · Hà Nội (Miền Bắc)</p>
+            <p class="hint"><span th:text="|Tên trên đơn: ${detail.customer.name ?: 'chưa có'}|">Tên trên đơn: Nguyễn Văn An</span>
+                · <span th:text="|Tên Zalo: ${detail.customer.zaloName ?: 'chưa ghi nhận'}|">Tên Zalo: An Nguyễn</span></p>
         </div>
         <div class="actions"><a class="btn secondary" th:href="@{/customers(segment=${detail.customer.segment.name()})}">‹ Về danh sách khách</a></div>
     </header>

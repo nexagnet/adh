@@ -76,9 +76,10 @@ export class FakeAdapter {
     return Boolean(this.friendRequests?.some((request) => request.uid === uid) && !this.undone?.includes(uid));
   }
 
-  async findUid(phone) {
+  async findPerson(phone) {
     if (this.findError) throw this.findError;
-    return this.uids?.get(String(phone)) ?? null;
+    const uid = this.uids?.get(String(phone));
+    return uid ? { uid, name: this.names?.get(String(phone)) ?? null } : null;
   }
 
   async findProfile(phone) {
@@ -205,13 +206,13 @@ export class FakeAdapter {
     this.handlers?.onFriendAdd(String(uid));
   }
 
-  emitMessage(uid, text) {
+  emitMessage(uid, text, name) {
     this.msgCounter = (this.msgCounter ?? 0) + 1;
-    this.handlers?.onMessage?.(String(uid), text, { msgId: String(5000 + this.msgCounter), cliMsgId: String(7000 + this.msgCounter) });
+    this.handlers?.onMessage?.(String(uid), text, { msgId: String(5000 + this.msgCounter), cliMsgId: String(7000 + this.msgCounter) }, name);
   }
 
-  emitMedia(uid, kind) {
-    this.handlers?.onNonText?.(String(uid), kind);
+  emitMedia(uid, kind, name) {
+    this.handlers?.onNonText?.(String(uid), kind, name);
   }
 
   emitSignal(kind) {

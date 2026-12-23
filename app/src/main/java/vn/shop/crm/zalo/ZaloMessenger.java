@@ -60,9 +60,14 @@ public interface ZaloMessenger {
 
     /**
      * @param uid mã Zalo của người nhận khi cầu nối biết (tin 1 theo số điện thoại trả về mã tra được)
+     * @param zaloName tên hiển thị Zalo của người nhận, chỉ có khi cầu nối vừa tra theo số; không bao giờ vào log
      * @param notSent cầu nối CHẮC CHẮN chưa gửi gì (từ chối trước khi chạm Zalo); false = đã gửi hoặc không biết
      */
-    record Sent(Result result, String code, String uid, int retryAfterSeconds, boolean notSent) {
+    record Sent(Result result, String code, String uid, int retryAfterSeconds, boolean notSent, String zaloName) {
+        public Sent(Result result, String code, String uid, int retryAfterSeconds, boolean notSent) {
+            this(result, code, uid, retryAfterSeconds, notSent, null);
+        }
+
         public static Sent of(Result result, String code, boolean notSent) {
             return new Sent(result, code, null, 0, notSent);
         }

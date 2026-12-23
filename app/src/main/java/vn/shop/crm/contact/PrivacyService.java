@@ -174,10 +174,10 @@ public class PrivacyService {
     public byte[] exportCustomer(long customerId, LocalDate receivedOn) {
         contacts.phoneOf(customerId); // khách chỉ có ID TikTok (chưa có số) không có vận đơn để xuất: báo lỗi rõ ràng
         var customer = jdbc.sql("""
-                        SELECT phone, name, address, segment, successful_purchases FROM customer WHERE id = :id""")
+                        SELECT phone, name, address, segment, successful_purchases, zalo_name FROM customer WHERE id = :id""")
                 .param("id", customerId)
                 .query((rs, i) -> new String[]{rs.getString("phone"), rs.getString("name"), rs.getString("address"),
-                        rs.getString("segment"), String.valueOf(rs.getInt("successful_purchases"))})
+                        rs.getString("segment"), String.valueOf(rs.getInt("successful_purchases")), rs.getString("zalo_name")})
                 .optional().orElseThrow(() -> new ImportException("Không tìm thấy khách."));
         String phone = customer[0];
         String basis = contacts.basisOf(customerId).map(b -> b.status().label()).orElse("Chưa duyệt (không được liên hệ)");
@@ -192,13 +192,13 @@ public class PrivacyService {
                         rs.getString("raw_status"),
                         rs.getObject("created_on", java.time.LocalDateTime.class) == null ? ""
                                 : rs.getObject("created_on", java.time.LocalDateTime.class).format(DATE),
-                        nz(rs.getString("receiver_name")), nz(rs.getString("receiver_address"))))
+                        nz(rs.getString("receiver_name")), nz(rs.getString("receiver_address")), nz(customer[5])))
                 .list();
         complete(customerId, phone, Kind.EXPORT, receivedOn, null);
         contacts.event(customerId, phone, "EXPORTED", "Xuất dữ liệu khách");
         return CsvOut.write(List.of("so_dien_thoai", "ten", "dia_chi", "phan_loai", "so_lan_mua_thanh_cong",
                 "co_so_lien_he", "ghi_chu", "hang", "ma_van_don", "ma_don_hang", "trang_thai", "ngay_tao",
-                "ten_nguoi_nhan_tren_van_don", "dia_chi_tren_van_don"), rows);
+                "ten_nguoi_nhan_tren_van_don", "dia_chi_tren_van_don", "ten_zalo"), rows);
     }
 
     // ---------- ngừng liên hệ / xóa ----------

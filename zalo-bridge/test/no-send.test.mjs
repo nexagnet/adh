@@ -132,7 +132,7 @@ test('D19: tin nhắn đến chỉ được nghe ở bộ điều hợp thật, 
   assert.match(adapter, /m\.type !== ThreadType\.User \|\| m\.isSelf/);
   // Tin không phải chữ: chỉ chuyển mã người gửi và LOẠI theo danh sách cố định; không đụng nội dung, đường dẫn, tệp.
   assert.match(adapter, /typeof m\.data\?\.content !== 'string'/);
-  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null\)/);
+  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null, m\.data\?\.dName\)/);
   assert.equal((adapter.match(/data\??\.content\b/g) ?? []).length, 2);
   assert.ok(!/content\??\.(href|thumb|params|title)|downloadAttachment/.test(adapter));
   for (const f of files.filter((x) => x !== 'zca-adapter.mjs')) {

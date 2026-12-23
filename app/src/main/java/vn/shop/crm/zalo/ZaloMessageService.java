@@ -577,7 +577,11 @@ public class ZaloMessageService {
 
     /** Tin 1: tra số rồi gửi. {@code phoneDigits} dạng 849... */
     public Delivery sendByPhone(String scope, Kind kind, Long refId, String phoneDigits, String text, Integer scopeDaily, Integer scopeGap) {
-        return journaled(deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByPhone(kind, phoneDigits, text)), kind, refId, text);
+        Delivery d = journaled(deliver(scope, kind, refId, scopeDaily, scopeGap, () -> link.sendByPhone(kind, phoneDigits, text)), kind, refId, text);
+        if (names != null && d.sent() != null) {
+            names.seenWhenSending(kind, refId, d.sent().zaloName()); // kể cả khi Zalo từ chối gửi: đã tra ra đúng người
+        }
+        return d;
     }
 
     /** Tin 2: gửi cho mã Zalo đã biết. */
@@ -602,6 +606,14 @@ public class ZaloMessageService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setJournal(ZaloMessageJournal journal) {
         this.journal = journal;
+    }
+
+    /** Sổ tên Zalo của khách (chỉ ghi nhận); null nghĩa là không có (các bài test dựng tay). */
+    private ZaloNameBook names;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNames(ZaloNameBook names) {
+        this.names = names;
     }
 
     /** Tin đã gửi được thì ghi vào lịch sử để người thật xem lại; kết quả gửi không đổi dù ghi sổ lỗi. */

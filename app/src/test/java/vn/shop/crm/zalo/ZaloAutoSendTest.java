@@ -446,4 +446,31 @@ class ZaloAutoSendTest extends AbstractPostgresTest {
         assertThat(all).doesNotContain("8490000000" + a).doesNotContain(String.valueOf(col("zalo_target_uid", a))).doesNotContain("tư vấn");
         assertThat(jdbc.sql("SELECT phone_tail FROM send_log").query(String.class).single()).isEqualTo("***00" + a);
     }
+
+    // ---------- tên Zalo của khách (V90) ----------
+
+    @Test
+    void ghiTenZaloKhiTraSoMaKhongDeTenTrenDon() {
+        ready(ZaloMode.CONFIRM);
+        int n = first();
+        fake.willReturnMessage(new Sent(Result.OK, null, "9001", 0, false, "  Bố\u202E Bin\n🌻 "));
+        assertThat(sender.step()).isEqualTo(Step.INVITE_SENT);
+        assertThat(ten("zalo_name", n)).isEqualTo("Bố Bin 🌻");
+        assertThat(ten("name", n)).isEqualTo("Khach " + n);
+        assertThat(fake.messages.get(0).text()).doesNotContain("Bố Bin"); // tên Zalo không bao giờ điền vào mẫu tin
+        assertThat(count("SELECT count(*) FROM customer WHERE zalo_name IS NOT NULL")).isEqualTo(1);
+    }
+
+    @Test
+    void zaloTuChoiGuiVanGhiTenViDaTraRaDungNguoi() {
+        ready(ZaloMode.CONFIRM);
+        int n = first();
+        fake.willReturnMessage(new Sent(Result.PERSON_ERROR, "STRANGER_BLOCKED", "9001", 0, false, "Lan Áo Mát"));
+        assertThat(sender.step()).isEqualTo(Step.FAILED_ONE);
+        assertThat(ten("zalo_name", n)).isEqualTo("Lan Áo Mát");
+    }
+
+    private String ten(String column, int n) {
+        return jdbc.sql("SELECT " + column + " FROM customer WHERE phone = :p").param("p", "+8490000000" + n).query(String.class).optional().orElse(null);
+    }
 }

@@ -167,6 +167,7 @@
                         </span>
                     </th:block>
                     <th:block th:case="'name'"><strong th:text="${c.name}">Nguyễn Văn An</strong>
+                        <span class="sub-line" th:if="${c.zaloNameDiffers()}" th:text="|Tên Zalo: ${c.zaloName}|">Tên Zalo: An Nguyễn</span>
                         <span class="sub-line" th:if="${bought[c.id] != null}" th:text="|Đã mua: ${bought[c.id]}|">Đã mua: Áo điều hòa, Pin</span></th:block>
                     <span th:case="'address'" th:text="${c.address}" th:title="${c.address}">Xóm 3, Hà Nam</span>
                     <span th:case="'area'" th:text="${c.provinceLabel()}" th:classappend="${c.province == null} ? 'muted'">Hà Nội</span>

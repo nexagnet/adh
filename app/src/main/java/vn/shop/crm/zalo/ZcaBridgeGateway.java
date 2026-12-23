@@ -136,7 +136,8 @@ public class ZcaBridgeGateway implements ZaloLink {
                     continue; // tin hỏng: bỏ qua, không đoán
                 }
                 Instant at = instant(e, "at");
-                out.add(new Inbound(seq, uid, text.length() > 500 ? text.substring(0, 500) : text, at == null ? Instant.now() : at));
+                out.add(new Inbound(seq, uid, text.length() > 500 ? text.substring(0, 500) : text, at == null ? Instant.now() : at,
+                        text(e, "name")));
             }
             out.sort(java.util.Comparator.comparingLong(Inbound::seq));
             inboundFailing = false;
@@ -427,7 +428,7 @@ public class ZcaBridgeGateway implements ZaloLink {
                     || ((result == Result.RESTRICTED || result == Result.SESSION_LOST || result == Result.SYSTEM_ERROR
                     || result == Result.PERSON_ERROR) && code != null && NOT_SENT_CODES.contains(code));
             int retry = Math.max(0, Math.min(3600, n.path("retryAfterSec").asInt(0)));
-            return new Sent(result, code, uid, retry, notSent);
+            return new Sent(result, code, uid, retry, notSent, text(n, "name"));
         } catch (ReplyNoLongerEligible e) {
             return ZaloMessenger.replyNoLongerEligible();
         } catch (Unreachable e) {
