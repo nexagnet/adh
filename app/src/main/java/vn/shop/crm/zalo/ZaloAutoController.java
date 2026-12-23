@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 
 /**
- * Trang quản trị "Zalo tài khoản phụ" (D16): nấc, hạn mức, dừng/mở lại, quét QR, hàng chờ duyệt, hàng đợi tay, nhật ký.
+ * Trang quản trị "Zalo tài khoản phụ" (D16): mức, hạn mức, dừng/mở lại, quét QR, hàng chờ duyệt, hàng đợi tay, nhật ký.
  * Chỉ admin (cấu hình bảo mật chặn {@code /zalo/**} cho vai trò OWNER). Ảnh QR chỉ nằm trong phản hồi của
  * {@code /zalo/login}, không lưu đĩa, không ghi log, không cache. Mật khẩu, mã OTP Zalo không đi qua trang này.
  */
@@ -181,7 +181,7 @@ public class ZaloAutoController {
                        Principal user, RedirectAttributes redirect) {
         requireEnabled();
         service.settings().setMode(mode, confirmedTested, by(user));
-        redirect.addFlashAttribute("flash", "Đã chuyển sang nấc: " + mode.label() + ".");
+        redirect.addFlashAttribute("flash", "Đã chuyển sang mức: " + mode.label() + ".");
         return "redirect:/zalo?tab=nhom";
     }
 
@@ -192,7 +192,7 @@ public class ZaloAutoController {
                                @RequestParam(defaultValue = "false") boolean confirmedTested, Principal user, RedirectAttributes redirect) {
         requireEnabled();
         comebacks.setMode(mode, confirmedTested, by(user));
-        redirect.addFlashAttribute("flash", "Đã chuyển việc khách quay lại sang nấc: " + mode.label() + ".");
+        redirect.addFlashAttribute("flash", "Đã chuyển việc khách quay lại sang mức: " + mode.label() + ".");
         return "redirect:/zalo/reply?tab=bat-tat#tin-rieng";
     }
 
@@ -203,7 +203,7 @@ public class ZaloAutoController {
                             Principal user, RedirectAttributes redirect) {
         requireEnabled();
         groupMaker.settings().setMode(mode, confirmedTested, by(user));
-        redirect.addFlashAttribute("flash", "Đã chuyển việc tự tạo nhóm sang nấc: " + mode.label() + ".");
+        redirect.addFlashAttribute("flash", "Đã chuyển việc tự tạo nhóm sang mức: " + mode.label() + ".");
         return "redirect:/zalo?tab=nhom#tao-nhom";
     }
 
@@ -527,7 +527,7 @@ public class ZaloAutoController {
                           RedirectAttributes redirect) {
         requireEnabled();
         service.resolve(eventId, invitationId, by(user));
-        redirect.addFlashAttribute("flash", "Đã ghép. Khách này đi tiếp theo nấc hiện tại.");
+        redirect.addFlashAttribute("flash", "Đã ghép. Khách này đi tiếp theo mức hiện tại.");
         return "redirect:/zalo?tab=nhom";
     }
 

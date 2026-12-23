@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Bộ nối Zalo D16 với bộ nối GIẢ: ghép khách, hàng đợi tay, nấc, hạn mức, cầu dao. Không có Zalo thật trong test.
+ * Bộ nối Zalo D16 với bộ nối GIẢ: ghép khách, hàng đợi tay, mức, hạn mức, cầu dao. Không có Zalo thật trong test.
  */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
@@ -622,7 +622,7 @@ class ZaloAutoTest extends AbstractPostgresTest {
         friend(1, 1);
         zalo.poll();
         assertThat(status(1)).isEqualTo("FRIENDED");
-        assertThatThrownBy(() -> zalo.approve(inv(1), "mẹ")).hasMessageContaining("Nấc hiện tại");
+        assertThatThrownBy(() -> zalo.approve(inv(1), "mẹ")).hasMessageContaining("Mức hiện tại");
         assertThat(zalo.addNext()).isEqualTo(ZaloAutoService.Step.NOT_ACTIVE);
         assertThat(fake.adds).isEmpty();
         assertThat(zalo.waiting()).singleElement().satisfies(w -> assertThat(w.mayApprove()).isFalse());

@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
-<head th:replace="~{fragments :: head('Đăng nhập')}"></head>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đăng nhập – ADH</title>
+    <!--/* Chỉ nạp app.css: trang này mở khi chưa đăng nhập nên các tệp .js dùng chung sẽ bị chuyển hướng về /login và báo lỗi. */-->
+    <link rel="stylesheet" th:href="@{/app.css}">
+</head>
 <body class="login-page">
 <main class="login">
     <div class="card">

@@ -28,7 +28,7 @@
 
     <section data-sub="Chờ bạn xem">
         <h2>Chờ bạn xem</h2>
-        <p class="muted" th:if="${pending.isEmpty()}">Chưa có gợi ý nào đang chờ.</p>
+        <p class="muted empty" th:if="${pending.isEmpty()}">Chưa có gợi ý nào đang chờ.</p>
         <form th:unless="${pending.isEmpty()}" method="post">
             <div class="table-wrap">
                 <table>

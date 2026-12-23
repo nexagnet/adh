@@ -21,7 +21,7 @@ import java.util.Optional;
  * (chuyển người thật). Không câu nào do AI viết, nên không thể bịa số, hứa hẹn hay nhận là người. Câu vẫn phải qua {@link ReplyValidator}
  * (lưới phụ, cả lúc lưu lẫn lúc dùng, vì bảng thông tin cửa hàng có thể đổi sau khi câu được duyệt).
  *
- * <p>Ba nấc {@link PickMode}: OFF (mặc định, cách cũ), SHADOW (cách cũ vẫn chạy, Jev chọn song song để đối chiếu và ghi lại), ON (dùng câu Jev chọn,
+ * <p>Ba mức {@link PickMode}: OFF (mặc định, cách cũ), SHADOW (cách cũ vẫn chạy, Jev chọn song song để đối chiếu và ghi lại), ON (dùng câu Jev chọn,
  * không nhờ AI soạn tự do; Jev lỗi hoặc không chắc thì chuyển người thật). ON chỉ mở sau khi đã chạy SHADOW và có ít nhất {@value #MIN_ACTIVE_FOR_ON} câu bật.
  */
 @Service
@@ -118,7 +118,7 @@ public class ApprovedReplies {
         this.gate = gate;
     }
 
-    // ---------- nấc ----------
+    // ---------- mức ----------
 
     public PickMode mode() {
         return PickMode.parse(settings.get(MODE_KEY).orElse(null));
@@ -135,7 +135,7 @@ public class ApprovedReplies {
         }
         if (mode == PickMode.ON) {
             if (!shadowTried()) {
-                throw new ImportException("Hãy chạy nấc \"Chạy bóng\" một thời gian và xem so sánh trước khi dùng câu đã duyệt.");
+                throw new ImportException("Hãy chạy mức \"Chạy bóng\" một thời gian và xem so sánh trước khi dùng câu đã duyệt.");
             }
             if (!gate.enabled()) {
                 throw new ImportException("Jev đang tắt ở máy chủ (cần APP_JEV_ENABLED và khóa), nên chưa dùng câu đã duyệt được.");
@@ -144,7 +144,7 @@ public class ApprovedReplies {
                 throw new ImportException("Cần bật ít nhất " + MIN_ACTIVE_FOR_ON + " câu đã duyệt trước khi dùng.");
             }
             if (!confirmed) {
-                throw new ImportException("Hãy tick ô xác nhận đã xem so sánh ở nấc \"Chạy bóng\" trước khi dùng câu đã duyệt.");
+                throw new ImportException("Hãy tick ô xác nhận đã xem so sánh ở mức \"Chạy bóng\" trước khi dùng câu đã duyệt.");
             }
         }
         settings.set(MODE_KEY, mode.name(), by);
@@ -225,7 +225,7 @@ public class ApprovedReplies {
         return added;
     }
 
-    /** Một dòng so sánh ở nấc chạy bóng: cùng một tin khách, câu AI soạn tự do và câu Jev chọn từ thư viện. */
+    /** Một dòng so sánh ở mức chạy bóng: cùng một tin khách, câu AI soạn tự do và câu Jev chọn từ thư viện. */
     public record Compared(long id, String inbound, String composed, String outcome, String pickedLabel, String pickedBody, Double probability) {
     }
 

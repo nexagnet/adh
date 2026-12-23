@@ -6,7 +6,7 @@ import vn.shop.crm.common.ImportException;
 
 import java.time.Instant;
 
-/** Nấc và ngưỡng khách của việc tự tạo nhóm (D19), lưu ở bảng cài đặt; mọi thay đổi ghi người làm vào nhật ký Zalo. */
+/** Mức và ngưỡng khách của việc tự tạo nhóm (D19), lưu ở bảng cài đặt; mọi thay đổi ghi người làm vào nhật ký Zalo. */
 @Service
 public class ZaloGroupSettings {
 
@@ -46,12 +46,12 @@ public class ZaloGroupSettings {
         return props;
     }
 
-    /** Nấc người dùng chọn. Mặc định OFF. */
+    /** Mức người dùng chọn. Mặc định OFF. */
     public ZaloGroupMode chosenMode() {
         return ZaloGroupMode.parse(settings.get(MODE).orElse(null));
     }
 
-    /** Nấc có hiệu lực: OFF nếu bộ nối Zalo chưa bật ở cấu hình hoặc cầu dao (dùng chung với gửi tin) đang nhảy. */
+    /** Mức có hiệu lực: OFF nếu bộ nối Zalo chưa bật ở cấu hình hoặc cầu dao (dùng chung với gửi tin) đang nhảy. */
     public ZaloGroupMode effectiveMode() {
         if (!auto.props().enabled() || auto.tripped()) {
             return ZaloGroupMode.OFF;
@@ -65,7 +65,7 @@ public class ZaloGroupSettings {
             throw new ImportException("Bộ nối Zalo chưa được bật ở cấu hình triển khai (APP_ZALO_AUTO_ENABLED).");
         }
         if (mode == ZaloGroupMode.AUTO && !confirmedManualTest) {
-            throw new ImportException("Muốn bật nấc tự động, hãy tick xác nhận đã thử tay một nhóm thật ở nấc xác nhận.");
+            throw new ImportException("Muốn bật mức tự động, hãy tick xác nhận đã thử tay một nhóm thật ở mức xác nhận.");
         }
         ZaloGroupMode old = chosenMode();
         if (old == mode) {

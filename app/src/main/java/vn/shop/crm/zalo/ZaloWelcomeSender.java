@@ -13,9 +13,9 @@ import java.util.Optional;
 
 /**
  * Gửi MỘT tin mẫu CỐ ĐỊNH (loại tin thứ ba, {@link Kind#WELCOME}) cho khách từng từ chối mà vừa TỰ nhắn tới muốn mua và đã được gỡ cờ (D19,
- * docs/THIET-KE-KHACH-QUAY-LAI.md). Không do AI viết; AI chỉ gắn nhãn. Chỉ ở nấc TỰ ĐỘNG của phần khách quay lại.
+ * docs/THIET-KE-KHACH-QUAY-LAI.md). Không do AI viết; AI chỉ gắn nhãn. Chỉ ở mức TỰ ĐỘNG của phần khách quay lại.
  *
- * <p>Chốt chặn: đi qua đúng {@link ZaloMessageService} như mọi tin (công tắc, nấc, khung giờ, hạn mức ngày và khoảng nghỉ dùng chung, cầu dao);
+ * <p>Chốt chặn: đi qua đúng {@link ZaloMessageService} như mọi tin (công tắc, mức, khung giờ, hạn mức ngày và khoảng nghỉ dùng chung, cầu dao);
  * cầu nối chỉ cho trả lời người vừa nhắn trong 24 giờ và MỖI tin đến chỉ được trả lời một lần; mỗi nhịp tối đa một tin; khóa trước khi gọi nên
  * không gửi trùng; lỗi không rõ đã gửi chưa thì đánh dấu thất bại và KHÔNG tự gửi lại.
  */

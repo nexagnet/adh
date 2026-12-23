@@ -21,7 +21,7 @@ import java.util.Optional;
  * <p>Khi bật cho MỘT chiến dịch đã duyệt tự gửi, mỗi nhịp hệ thống lấy khách MỚI (nhập đơn sau thời điểm bật, {@code first_seen_at}) thỏa
  * tiêu chí duyệt sẵn: chỉ mua một lần, không cần kiểm tra, chưa từ chối, chưa duyệt hay chặn, chưa từng được mời, đúng khu vực của chiến dịch.
  * Các khách đó được duyệt cơ sở liên hệ (ghi rõ "tự duyệt theo chiến dịch") và có lời mời READY; Tin 1 đi sau đó qua {@link ZaloInviteSender}
- * với đủ chốt chặn cũ (công tắc, nấc, giờ gửi, hạn mức 50 khách/ngày, khoảng nghỉ, cầu dao, một Tin 1 mỗi khách).
+ * với đủ chốt chặn cũ (công tắc, mức, giờ gửi, hạn mức 50 khách/ngày, khoảng nghỉ, cầu dao, một Tin 1 mỗi khách).
  *
  * <p>Chỉ nhận khách có mặt SAU lúc bật: khách nhập từ trước (kể cả khách chưa duyệt mà mẹ chủ ý giữ lại) không bị tự duyệt. Hàng chờ có trần
  * (không quá {@code max-campaign}, và không quá số khách gửi được trước khi lời mời hết hạn) để không dồn đống rồi hết hạn. Tắt mặc định.

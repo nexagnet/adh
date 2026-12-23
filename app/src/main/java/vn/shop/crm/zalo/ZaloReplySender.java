@@ -11,10 +11,10 @@ import vn.shop.crm.zalo.ZaloMessenger.Kind;
 import java.util.Optional;
 
 /**
- * Gửi câu trả lời do trợ lý AI soạn (loại tin thứ tư, {@link Kind#REPLY}, D20) cho khách vừa TỰ nhắn tới. Chỉ ở nấc TỰ ĐỘNG của phần trả lời.
+ * Gửi câu trả lời do trợ lý AI soạn (loại tin thứ tư, {@link Kind#REPLY}, D20) cho khách vừa TỰ nhắn tới. Chỉ ở mức TỰ ĐỘNG của phần trả lời.
  * Câu đã qua kiểm tra cứng ({@code ReplyValidator}) trước khi vào hàng chờ này.
  *
- * <p>Chốt chặn: đi qua đúng {@link ZaloMessageService} như mọi tin (công tắc, nấc, khung giờ, khoảng nghỉ dùng chung, cầu dao); cầu nối chỉ cho trả lời
+ * <p>Chốt chặn: đi qua đúng {@link ZaloMessageService} như mọi tin (công tắc, mức, khung giờ, khoảng nghỉ dùng chung, cầu dao); cầu nối chỉ cho trả lời
  * người vừa nhắn trong 24 giờ và MỖI tin đến chỉ được trả lời một lần; chỉ theo mã Zalo, không bao giờ nhắn người chưa nhắn trước; mỗi nhịp tối đa một tin;
  * khi bật kiểm người thật thì cầu nối không gửi nếu người thật vừa nhắn khách (hoặc không kiểm được) và việc chuyển người thật; khóa trước khi gọi nên không gửi trùng; lỗi không rõ đã gửi chưa thì chuyển người thật và KHÔNG tự gửi lại. Tin trả lời không tính vào hạn mức khách mỗi
  * ngày (hạn mức đó chỉ đếm khách được nhắn chủ động) nhưng cầu nối có phanh khẩn cấp đếm mọi tin.

@@ -1218,3 +1218,8 @@ tr.filter-row .multi .check input { width: auto; min-width: 0; }
     .chat-head { flex-wrap: wrap; }
     .chat-head .chat-acc { margin-left: 0; width: 100%; }
 }
+/* Màn trống (làm lại 23/12/2026): khung nét đứt, chữ đầu câu đậm, có đường dẫn việc kế tiếp. */
+.empty { margin: 12px 0; padding: 18px 20px; border: 1px dashed var(--field); border-radius: 12px; background: var(--head); color: var(--muted); }
+.empty strong { color: var(--text); }
+td.empty-cell { padding: 28px 20px; text-align: center; color: var(--muted); }
+td.empty-cell strong { color: var(--text); }

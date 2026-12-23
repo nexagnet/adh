@@ -20,7 +20,7 @@ import java.util.Optional;
  * (khung giờ hẹp hơn, hạn mức ngày thấp hơn, nghỉ giữa hai tin dài hơn, ngày bắt đầu/kết thúc) và KHÔNG BAO GIỜ nới. Ô để trống (NULL) nghĩa là
  * "theo hệ thống", nên chiến dịch cũ chạy y như trước. Giá trị hiệu lực tính ở MỘT chỗ ({@link #effective}); đường gửi
  * ({@link ZaloInviteSender}) chỉ dùng lớp này để BỎ QUA chiến dịch chưa tới lượt, không bao giờ để gửi nhiều hơn: mọi chốt chặn
- * của hệ thống ({@link ZaloMessageService#blocker}: công tắc, nấc, khung giờ, hạn mức ngày, khoảng nghỉ, cầu dao) vẫn chạy sau đó.
+ * của hệ thống ({@link ZaloMessageService#blocker}: công tắc, mức, khung giờ, hạn mức ngày, khoảng nghỉ, cầu dao) vẫn chạy sau đó.
  * Không có ngẫu nhiên ở đây (khóa bởi {@code ZaloGatewayShapeTest}).
  */
 @Service

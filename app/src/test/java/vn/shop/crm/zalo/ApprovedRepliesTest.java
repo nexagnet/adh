@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Trợ lý AI tự soạn câu trả lời cho khách tự nhắn tới (D20, chủ dự án chốt 23/11/2026): phạm vi hẹp (mời vào nhóm, ưu đãi), mọi thứ khác chuyển người
- * thật; câu soạn chỉ từ bảng thông tin và phải qua bộ kiểm cứng; ba nấc, mặc định tắt; chỉ gửi qua đường chung; khách từng từ chối không bao giờ được trả lời.
+ * thật; câu soạn chỉ từ bảng thông tin và phải qua bộ kiểm cứng; ba mức, mặc định tắt; chỉ gửi qua đường chung; khách từng từ chối không bao giờ được trả lời.
  */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
