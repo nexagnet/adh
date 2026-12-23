@@ -13,8 +13,12 @@ public interface ZaloInboxReader {
     /**
      * @param seq  số thứ tự tăng dần do cầu nối cấp; Adh nhớ số lớn nhất đã xử lý
      * @param text nội dung (tối đa 500 ký tự), CHƯA che: phải qua PiiMasker trước khi đưa cho AI hoặc lưu
+     * @param zaloName tên hiển thị Zalo của người gửi, null khi không có; không bao giờ đưa cho AI hay vào log
      */
-    record Inbound(long seq, String uid, String text, Instant at) {
+    record Inbound(long seq, String uid, String text, Instant at, String zaloName) {
+        public Inbound(long seq, String uid, String text, Instant at) {
+            this(seq, uid, text, at, null);
+        }
     }
 
     /**

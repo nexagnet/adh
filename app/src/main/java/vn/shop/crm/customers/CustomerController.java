@@ -150,10 +150,10 @@ public class CustomerController {
                 c.needsReview() ? c.reviewReasonLabels().stream().collect(Collectors.joining("; ")) : "",
                 c.sources().stream().map(CustomerQuery.Source::label).collect(Collectors.joining("; ")),
                 c.messagedAt() == null ? "Chưa nhắn" : "Đã nhắn " + c.messagedAt().format(DATE),
-                c.tiktokId() == null ? "" : c.tiktokId())).toList();
+                c.tiktokId() == null ? "" : c.tiktokId(), c.zaloName() == null ? "" : c.zaloName())).toList();
         byte[] body = CsvOut.write(List.of("so_dien_thoai", "ten", "dia_chi",
                 "tinh_thanh", "mien", "so_lan_mua_thanh_cong", "phan_loai", "lan_mua_gan_nhat", "can_kiem_tra",
-                "khach_tu", "da_nhan", "id_tiktok"), rows);
+                "khach_tu", "da_nhan", "id_tiktok", "ten_zalo"), rows);
         String name = "khach_" + (segment == null ? "tat_ca" : segment.name()) + (review ? "_can_kiem_tra" : "") + ".csv";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,

@@ -2051,3 +2051,26 @@ test('không bật kiểm thì không đọc lịch sử, gửi như trước', 
   assert.equal(c.adapter.historyReads, undefined);
   c.cleanup();
 });
+
+test('tên Zalo: lấy từ chính lần tra số và tin khách nhắn tới, không gọi Zalo thêm, không vào log', async () => {
+  const c = await ready({ BRIDGE_INBOX_ENABLED: 'true' });
+  c.adapter.names = new Map([['84900000001', '  Bố\n Bin \u202e🌻 ']]);
+  const r = await c.bridge.sendMessage({ kind: 'INVITE', phone: '84900000001', text: 'Chào' });
+  assert.deepEqual(r, { outcome: 'OK', uid: '501', name: 'Bố Bin 🌻' });
+  c.adapter.emitMessage('501', 'alo', 'Bố Bin');
+  c.adapter.emitMessage('501', 'alo nữa');
+  c.adapter.emitMedia('501', 'ANH', 'x'.repeat(500));
+  c.adapter.emitMessage('555', 'người lạ', 'Người Lạ');
+  const got = c.bridge.inboxMessages(0);
+  assert.deepEqual(got.map((m) => m.name?.length > 100 ? m.name.length : m.name), ['Bố Bin', undefined, 120]);
+  assert.ok(!/Bố Bin|Người Lạ/.test(c.logs.join('\n')));
+  c.cleanup();
+});
+
+test('tên Zalo: Zalo từ chối Tin 1 vì người lạ thì vẫn trả tên đã tra được', async () => {
+  const c = await ready();
+  c.adapter.names = new Map([['84900000001', 'Bố Bin']]);
+  c.adapter.sendError = Object.assign(new Error('x'), { code: 122 });
+  assert.deepEqual(await c.bridge.sendMessage({ kind: 'INVITE', phone: '84900000001', text: 'Chào' }), { outcome: 'PERSON_ERROR', code: 'STRANGER_BLOCKED', uid: '501', name: 'Bố Bin' });
+  c.cleanup();
+});

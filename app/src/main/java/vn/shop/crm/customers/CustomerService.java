@@ -29,7 +29,7 @@ public class CustomerService {
 
     public record CustomerRow(long id, String phone, String name, String address, LocalDateTime lastOrderOn,
                               Segment segment, int successfulPurchases, boolean needsReview, String reviewReasons,
-                              String province, String tiktokId, String sourceCodes, LocalDateTime messagedAt) {
+                              String province, String tiktokId, String sourceCodes, LocalDateTime messagedAt, String zaloName) {
         /** Khách chỉ có ID TikTok chưa có số điện thoại: không bao giờ được mời hay nhắn Zalo. */
         public boolean hasPhone() {
             return phone != null;
@@ -52,6 +52,11 @@ public class CustomerService {
 
         public boolean messaged() {
             return messagedAt != null;
+        }
+
+        /** Tên Zalo khác tên trên đơn (không kể dấu, hoa thường): cần hiện thêm ở danh sách để khỏi nhầm người. */
+        public boolean zaloNameDiffers() {
+            return zaloName != null && !vn.shop.crm.common.VnText.fold(zaloName).equals(vn.shop.crm.common.VnText.fold(name == null ? "" : name));
         }
 
         /** Tiêu đề trang chi tiết: tên, không có tên thì số điện thoại, không có số thì ID TikTok. */
@@ -353,7 +358,7 @@ public class CustomerService {
 
     private static final String SELECT_COLUMNS = """
             SELECT c.id, c.phone, c.name, c.address, c.last_order_on, c.segment, c.successful_purchases,
-                   c.needs_review, c.review_reasons, c.province, c.tiktok_id,
+                   c.needs_review, c.review_reasons, c.province, c.tiktok_id, c.zalo_name,
                    %s AS source_codes, %s AS messaged_at\n""".formatted(SOURCES_EXPR, MESSAGED_EXPR);
 
     /** Khách + cơ sở liên hệ + lời mời + ghi chú. Mỗi bảng nối có tối đa một dòng cho mỗi khách nên không nhân dòng. */
@@ -436,7 +441,8 @@ public class CustomerService {
                 where.append("replace(c.phone, '+', '') LIKE :qPhone OR ");
                 params.put("qPhone", "%" + intlDigits(digits) + "%");
             }
-            where.append(vn.shop.crm.common.VnText.sqlFold("c.name")).append(" LIKE :qName ESCAPE '\\')");
+            where.append(vn.shop.crm.common.VnText.sqlFold("c.name")).append(" LIKE :qName ESCAPE '\\' OR ")
+                    .append(vn.shop.crm.common.VnText.sqlFold("c.zalo_name")).append(" LIKE :qName ESCAPE '\\')");
             params.put("qName", "%" + vn.shop.crm.common.VnText.likeEscape(vn.shop.crm.common.VnText.fold(q.q())) + "%");
         }
         if (q.phone() != null) {
@@ -449,7 +455,8 @@ public class CustomerService {
             }
         }
         if (q.name() != null) {
-            where.append(" AND ").append(vn.shop.crm.common.VnText.sqlFold("c.name")).append(" LIKE :name ESCAPE '\\'");
+            where.append(" AND (").append(vn.shop.crm.common.VnText.sqlFold("c.name")).append(" LIKE :name ESCAPE '\\' OR ")
+                    .append(vn.shop.crm.common.VnText.sqlFold("c.zalo_name")).append(" LIKE :name ESCAPE '\\')");
             params.put("name", "%" + vn.shop.crm.common.VnText.likeEscape(vn.shop.crm.common.VnText.fold(q.name())) + "%");
         }
         if (q.address() != null) {
@@ -674,7 +681,8 @@ public class CustomerService {
                 rs.getString("address"), toLocal(rs.getTimestamp("last_order_on")),
                 Segment.valueOf(rs.getString("segment")), rs.getInt("successful_purchases"),
                 rs.getBoolean("needs_review"), rs.getString("review_reasons"), rs.getString("province"),
-                rs.getString("tiktok_id"), rs.getString("source_codes"), vietnamTime(rs.getObject("messaged_at", java.time.OffsetDateTime.class)));
+                rs.getString("tiktok_id"), rs.getString("source_codes"), vietnamTime(rs.getObject("messaged_at", java.time.OffsetDateTime.class)),
+                rs.getString("zalo_name"));
     }
 
     private static ShipmentWithContact mapShipmentWithContact(ResultSet rs, int i) throws SQLException {
