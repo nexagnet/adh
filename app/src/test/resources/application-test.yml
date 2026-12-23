@@ -17,5 +17,9 @@ app:
       live: true
 
 spring:
+  datasource:
+    hikari:
+      # Mỗi bộ cấu hình test giữ một ngữ cảnh riêng tới cuối lượt chạy. Mặc định mỗi ngữ cảnh giữ sẵn 10 kết nối, cộng lại vượt trần của Postgres nhúng.
+      minimum-idle: 1
   thymeleaf:
     cache: false

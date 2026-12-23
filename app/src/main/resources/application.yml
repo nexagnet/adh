@@ -30,6 +30,10 @@ app:
     username: ${APP_ADMIN_USERNAME:admin}
     # Bắt buộc đặt qua biến môi trường APP_ADMIN_PASSWORD; ứng dụng không khởi động nếu để trống.
     password: ${APP_ADMIN_PASSWORD:}
+  hub:
+    # Hộp thư chung dùng tài khoản adh: khóa chung với hub (từ 32 ký tự; trống là tắt) và các địa chỉ hub, cách nhau dấu phẩy, không có / ở cuối.
+    login-secret: ${APP_HUB_LOGIN_SECRET:}
+    urls: ${APP_HUB_URLS:}
   imports:
     max-rows: 50000
     max-uncompressed-bytes: 104857600
