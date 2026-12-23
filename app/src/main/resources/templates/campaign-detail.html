@@ -335,6 +335,7 @@
             <form th:action="@{/campaigns/{id}/first-message(id=${campaign.id})}" method="post" class="stack">
                 <label class="field">Tin 1 (gửi lần đầu)
                     <textarea name="template" rows="6" maxlength="800" th:text="${campaign.template}">Tin 1</textarea></label>
+                <p class="hint">{uu_dai} đang là "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>", đổi một chỗ ở <a th:href="@{/performance#uu-dai}">Mức ưu đãi dùng chung</a>.</p>
                 <p class="hint" th:if="${plan.multiple()}">Chiến dịch gửi nhiều lần: Tin 1 không được còn câu "em sẽ không nhắn lại ạ".</p>
                 <details th:if="${plan.multiple()}">
                     <summary>Mẫu Tin 1 cho chiến dịch gửi nhiều lần (bỏ câu "sẽ không nhắn lại")</summary>
@@ -352,7 +353,7 @@
                     nhờ họ chủ động kết bạn lại với tài khoản phụ. Mỗi khách đúng một lần, theo hạn mức lời mời mỗi ngày, khung giờ và khoảng nghỉ như các tin khác. Tin còn chỗ điền chưa thay được thì không gửi.</p>
                 <label class="field">Nội dung tin
                     <textarea name="template" rows="3" th:maxlength="${friendAskMax}" th:text="${friendAsk}">Tin nhờ kết bạn lại</textarea></label>
-                <p class="hint">Chỗ điền dùng được: {ten}, {cua_hang}. Mẫu mặc định: <span th:text="${friendAskDefault}">Mẫu</span></p>
+                <p class="hint">Chỗ điền dùng được: {ten}, {cua_hang}, {uu_dai}. Mẫu mặc định: <span th:text="${friendAskDefault}">Mẫu</span></p>
                 <div class="actions"><button type="submit" class="btn secondary">Lưu tin nhờ kết bạn lại</button></div>
             </form>
         </details>
@@ -385,6 +386,7 @@
     <th:block th:if="${tab == 'tin'}">
     <h2 data-sub="Nội dung tin">Nội dung tin (mẫu)</h2>
     <p th:text="${campaign.template}" class="mono" data-sub="Nội dung tin">mẫu</p>
+    <p class="hint" data-sub="Nội dung tin" th:if="${campaignFollowsOffer}">Tin này đi theo mức ưu đãi dùng chung: {uu_dai} đang là "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>". Đổi mức chung thì tin chưa gửi đổi theo.</p>
     <p class="hint" data-sub="Nội dung tin">Muốn sửa: mở mục "Sửa nội dung Tin 1 (mẫu)" ở phía trên trang này. Chỉ sửa được khi chưa gửi Tin 1 cho khách nào của chiến dịch.</p>
 
     <div class="actions" th:if="${campaign.ready > 0}" data-sub="Nội dung tin">

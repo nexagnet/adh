@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.crm.common.AppSettings;
+import vn.shop.crm.common.GroupOffer;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.contact.ContactService;
 import vn.shop.crm.contact.CustomerFilter;
@@ -31,12 +32,12 @@ import java.util.Optional;
 public class InviteService {
 
     /**
-     * Tin 1 (chủ shop chốt lại 24/11/2026): ngắn, xưng "em", gọi khách là "bác", nói có ưu đãi và cách vào nhóm. Từ 16/12/2026 không nêu con số
-     * "giảm 10% so với TikTok": khách được mời vốn mua ngoài sàn nên con số đó chưa chắc đúng (rà soát 15/12, việc 12). Mức ưu đãi thật sẽ đọc từ một chỗ sau.
+     * Tin 1 (chủ shop chốt lại 24/11/2026): ngắn, xưng "em", gọi khách là "bác", nói có ưu đãi và cách vào nhóm. Từ 23/12/2026 mức
+     * ưu đãi là chỗ điền {uu_dai}, đọc từ MỘT ô dùng chung với tin chào nhóm ({@link vn.shop.crm.common.GroupOffer}), không ghi cứng con số.
      * {ten} là tên khách (khách chưa có tên thì bỏ hẳn chữ này, thành "Dạ em chào bác, ..."). Khách đồng ý kết bạn thì được thêm vào nhóm; không cần thì bỏ qua.
      */
     public static final String DEFAULT_TEMPLATE = "Dạ em chào bác {ten}, em bên shop áo điều hòa Minh Hiệp ạ.\n"
-            + "Bác từng mua áo bên em nên em mời bác vào nhóm khách hàng: mua trong nhóm có ưu đãi riêng, miễn ship ạ.\n"
+            + "Bác từng mua áo bên em nên em mời bác vào nhóm khách hàng: mua trong nhóm được {uu_dai} ạ.\n"
             + "Bác bấm \"Chấp nhận\" lời mời kết bạn của em, em thêm bác vào nhóm liền ạ. Bác chưa cần thì cứ bỏ qua nhé.";
 
     /** Tin 1 cho chiến dịch gửi NHIỀU lần (D21): mẫu mặc định không có câu "sẽ không nhắn lại" nên dùng được cho cả hai. */
@@ -56,7 +57,7 @@ public class InviteService {
     }
 
     private static boolean isKnownKey(String k) {
-        return isNameKey(k) || k.equals("cua_hang") || k.equals("link") || k.equals("mien");
+        return isNameKey(k) || k.equals("cua_hang") || k.equals("link") || k.equals("mien") || k.equals(GroupOffer.SLOT_KEY);
     }
 
     /** Mẫu tin dùng chỗ điền lạ (ví dụ {tên_khách_hàng}) thì báo lỗi; rỗng là hợp lệ. */
@@ -65,7 +66,7 @@ public class InviteService {
         while (m.find()) {
             if (!isKnownKey(slotKey(m.group(1)))) {
                 return java.util.Optional.of("Mẫu tin có chỗ điền không dùng được: {" + m.group(1)
-                        + "}. Chỉ dùng {ten}, {cua_hang}, {mien}, {link}.");
+                        + "}. Chỉ dùng {ten}, {cua_hang}, {mien}, {uu_dai}, {link}.");
             }
         }
         return java.util.Optional.empty();
@@ -137,6 +138,7 @@ public class InviteService {
     private final ContactService contacts;
     private final GroupService groups;
     private final AppSettings settings;
+    private final GroupOffer offer;
     private final String baseUrl;
     private final String shopName;
     private final int maxBatch;
@@ -147,7 +149,7 @@ public class InviteService {
 
     private final ZaloSharedGroupGrants sharedGrants;
 
-    public InviteService(JdbcClient jdbc, ContactService contacts, GroupService groups, AppSettings settings, ZaloSharedGroupGrants sharedGrants,
+    public InviteService(JdbcClient jdbc, ContactService contacts, GroupService groups, AppSettings settings, ZaloSharedGroupGrants sharedGrants, GroupOffer offer,
                          @Value("${app.public-base-url:http://localhost:8080}") String baseUrl,
                          @Value("${app.shop-name:Cửa hàng}") String shopName,
                          @Value("${app.invitations.max-batch:20}") int maxBatch,
@@ -159,6 +161,7 @@ public class InviteService {
         this.contacts = contacts;
         this.groups = groups;
         this.settings = settings;
+        this.offer = offer;
         this.sharedGrants = sharedGrants;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.shopName = shopName;
@@ -196,6 +199,11 @@ public class InviteService {
             throw new ImportException(msg);
         });
         settings.set(SETTING_TEMPLATE, tpl, ContactService.actor());
+    }
+
+    /** Câu chữ mà {uu_dai} đang thành, để trang soạn tin hiện cho người soạn. */
+    public String offerPhrase() {
+        return offer.phrase();
     }
 
     public int maxBatch() {
@@ -605,7 +613,7 @@ public class InviteService {
         String region = province == null ? "khu vực của mình" : province.region().label();
         // Khách chưa có tên: bỏ hẳn chỗ {ten} cùng khoảng trắng đứng trước ("Dạ em chào bác {ten}," thành "Dạ em chào bác,"), không để chữ thô.
         // Chỉ chỗ điền TÊN mới nuốt khoảng trắng trước nó; {cua_hang}, {mien}, {link} giữ nguyên dấu cách ("Em là {cua_hang}" không được thành "Em làShop").
-        java.util.regex.Matcher m = SLOT_WITH_LEAD.matcher(template);
+        java.util.regex.Matcher m = SLOT_WITH_LEAD.matcher(offer.fill(template));
         StringBuilder out = new StringBuilder();
         while (m.find()) {
             String lead = m.group(1);

@@ -156,6 +156,7 @@ public class ZaloAutoController {
             model.addAttribute("groupProps", gs.props());
             model.addAttribute("welcomeOn", gs.welcomeEnabled());
             model.addAttribute("welcomeTemplate", gs.welcomeTemplate());
+            model.addAttribute("offerPhrase", gs.offerPhrase());
             model.addAttribute("welcomeLink", gs.shopLink());
             model.addAttribute("welcomeMax", ZaloGroupSettings.MAX_WELCOME);
             if ("nhom".equals(activeTab) || "cau-hinh".equals(activeTab) || "tinh-trang".equals(activeTab)) {

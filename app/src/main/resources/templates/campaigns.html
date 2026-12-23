@@ -217,8 +217,9 @@
 
         <div class="panel stack" data-sub="2. Soạn tin">
             <h2>Bước 2. Soạn tin nhắn</h2>
-            <label class="field">Nội dung tin (có thể dùng {ten}, {cua_hang} và {mien} (Miền Bắc/Trung/Nam theo tỉnh của khách); {link} chỉ cần khi gửi link mời riêng)
+            <label class="field">Nội dung tin (có thể dùng {ten}, {cua_hang}, {uu_dai} và {mien} (Miền Bắc/Trung/Nam theo tỉnh của khách); {link} chỉ cần khi gửi link mời riêng)
                 <textarea name="template" rows="5" maxlength="800" th:text="${defaultTemplate}"></textarea></label>
+            <p class="hint">{uu_dai} đang là "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>", đổi một chỗ ở <a th:href="@{/performance#uu-dai}">Mức ưu đãi dùng chung</a>.</p>
             <p class="muted">Tin tư vấn sản phẩm là tin quảng cáo (khác với chữ trên giấy in và trang quét QR, vẫn chỉ để kết nối). Cần có câu cho khách biết cách xin ngừng nhận tin.</p>
         </div>
 
@@ -253,6 +254,7 @@
             <p class="muted">Soạn một lần ở đây, các chiến dịch mới sẽ điền sẵn nội dung này (vẫn sửa được cho từng chiến dịch). Để trống rồi lưu thì dùng lại nội dung có sẵn.</p>
             <label class="field">Nội dung
                 <textarea name="template" rows="5" maxlength="800" th:text="${defaultTemplate}"></textarea></label>
+            <p class="hint">{uu_dai} đang là "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>", đổi một chỗ ở <a th:href="@{/performance#uu-dai}">Mức ưu đãi dùng chung</a>.</p>
             <div class="actions"><button type="submit" class="btn">Lưu nội dung mặc định</button></div>
         </form>
     </details>

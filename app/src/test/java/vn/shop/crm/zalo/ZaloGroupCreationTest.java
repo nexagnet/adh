@@ -212,8 +212,8 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         svc.approve(svc.recent(1).getFirst().id(), "mẹ");
         assertThat(svc.step()).isEqualTo(Step.CREATED);
         assertThat(fake.welcomes).singleElement().satisfies(w -> assertThat(w)
-                .contains("https://vt.tiktok.com/ZSsYdPXfU/?page=TikTokShop", "có ưu đãi riêng", "miễn ship")
-                .doesNotContain("{", "}", "10%"));
+                .contains("https://vt.tiktok.com/ZSsYdPXfU/?page=TikTokShop", "được giảm 10% so với TikTok, miễn ship ạ")
+                .doesNotContain("{", "}"));
         assertThat(auto.recentLog(10)).anyMatch(l -> "TIN_CHAO_OK".equals(l.result()));
     }
 
@@ -224,7 +224,7 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         cfg.setWelcome(true, "Chào cả nhà, gian hàng: {link}", "https://example.com/shop", "mẹ");
         assertThat(cfg.welcomeText()).isEqualTo("Chào cả nhà, gian hàng: https://example.com/shop");
         cfg.setWelcome(true, "", "", "mẹ");
-        assertThat(cfg.welcomeText()).isEqualTo(ZaloGroupSettings.DEFAULT_WELCOME.replace("{link}", ZaloGroupSettings.DEFAULT_SHOP_LINK));
+        assertThat(cfg.welcomeText()).isEqualTo(ZaloGroupSettings.DEFAULT_WELCOME.replace("{uu_dai}", "giảm 10% so với TikTok, miễn ship").replace("{link}", ZaloGroupSettings.DEFAULT_SHOP_LINK));
         assertThatThrownBy(() -> cfg.setWelcome(true, "Chào {ten}", "", "mẹ")).isInstanceOf(ImportException.class);
         assertThatThrownBy(() -> cfg.setWelcome(true, "", "http://khong-an-toan", "mẹ")).isInstanceOf(ImportException.class);
     }

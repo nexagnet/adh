@@ -255,7 +255,7 @@ class FriendFlowTest extends AbstractPostgresTest {
     void tinMoiMacDinhDienTenKhachVaKhongConChuTho() {
         String tin1 = invites.render(InviteService.DEFAULT_TEMPLATE, "Lan", "https://x/i/t");
         assertThat(tin1).startsWith("Dạ em chào bác Lan, em bên shop áo điều hòa Minh Hiệp ạ.")
-                .contains("có ưu đãi riêng, miễn ship").doesNotContain("10%")
+                .contains("mua trong nhóm được giảm 10% so với TikTok, miễn ship ạ")
                 .contains("bấm \"Chấp nhận\" lời mời kết bạn")
                 .doesNotContain("{");
         // khách chưa có tên: bỏ hẳn chữ {ten}, không để "bạn" thừa hay dấu ngoặc nhọn

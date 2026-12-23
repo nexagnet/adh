@@ -348,8 +348,9 @@
         <form class="stack" th:action="@{/zalo/group-welcome(account=${account})}" method="post">
             <label class="field"><input type="checkbox" name="enabled" value="true" th:checked="${welcomeOn}">
                 Gửi một tin chào giới thiệu gian hàng ngay khi tạo nhóm mới (chỉ một lần mỗi nhóm; không bị khoảng nghỉ hay hạn mức tin riêng giới hạn).</label>
-            <label class="field">Nội dung (mỗi dòng một đoạn; chỗ {link} được thay bằng link gian hàng bên dưới; để trống thì dùng mẫu có sẵn)
+            <label class="field">Nội dung (mỗi dòng một đoạn; chỗ {link} được thay bằng link gian hàng bên dưới, {uu_dai} bằng mức ưu đãi dùng chung; để trống thì dùng mẫu có sẵn)
                 <textarea name="template" rows="6" th:maxlength="${welcomeMax}" th:text="${welcomeTemplate}"></textarea></label>
+            <p class="hint">{uu_dai} đang là "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>", đổi một chỗ ở <a th:href="@{/performance#uu-dai}">Mức ưu đãi dùng chung</a>.</p>
             <label class="field">Link gian hàng TikTok Shop <input type="url" name="shopLink" th:value="${welcomeLink}" maxlength="200"></label>
             <div><button type="submit" class="btn">Lưu tin chào</button></div>
         </form>
