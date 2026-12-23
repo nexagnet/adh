@@ -114,6 +114,8 @@ export class AdhClient {
     if (missing.length) {
       throw new AdhError(`adh chưa đoán được hết cột bắt buộc. Hãy mở ${up.url} để chọn cột bằng tay.`);
     }
+    const wrong = wrongTrackingColumn(up.doc);
+    if (wrong) throw new AdhError(`adh đoán cột "Mã vận đơn" là "${wrong}", sai (đó là cột trạng thái). Dừng để không tạo đơn sai. Hãy mở ${up.url} chọn lại cột Mã vận đơn.`);
     const prev = await this.#postForm(mapForm, up.url);
     return { batchId: Number(mapping[1]), ...this.#readPreview(prev, '.cards.c5') };
   }
@@ -180,4 +182,22 @@ export class AdhClient {
     const msg = text(res.doc.querySelector('.notice.bad')) || text(res.doc.querySelector('main h1')) || '';
     return msg ? `${fallback}: ${msg}` : `${fallback} (mã ${res.status}).`;
   }
+}
+
+/**
+ * Cột adh đã chọn cho "Mã vận đơn" nếu đó là cột trạng thái (hoặc trùng cột trạng thái), ngược lại chuỗi rỗng.
+ * 18-23/12/2026 adh nhớ nhầm "Mã vận đơn" = "Trạng thái vận đơn" nên mọi đơn gộp thành vài đơn mang tên trạng thái.
+ */
+export function wrongTrackingColumn(doc) {
+  const pick = (startsWith) => {
+    const row = [...doc.querySelectorAll('.maprow')]
+      .find((r) => (r.querySelector('label')?.textContent ?? '').replace(/\s+/g, ' ').trim().normalize('NFC').startsWith(startsWith));
+    const sel = row?.querySelector('select');
+    return sel ? [...sel.querySelectorAll('option')].find((o) => o.hasAttribute('selected'))?.getAttribute('value') ?? sel.value ?? '' : '';
+  };
+  const tracking = pick('Mã vận đơn');
+  if (!tracking) return '';
+  const status = pick('Trạng thái đơn');
+  const bad = /trạng thái|status/i.test(tracking.normalize('NFC')) || (status && status === tracking);
+  return bad ? tracking : '';
 }
