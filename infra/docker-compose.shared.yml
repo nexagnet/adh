@@ -53,6 +53,9 @@ services:
       DB_MIGRATE_PASSWORD: ${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}
       APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Hãy đặt APP_ADMIN_PASSWORD trong file .env}
+      # Hộp thư chung (nexagnet/hub) đăng nhập bằng tài khoản adh: cùng giá trị với HUB_LOGIN_SECRET trong .env của hub; trống là tắt.
+      APP_HUB_LOGIN_SECRET: ${HUB_LOGIN_SECRET:-}
+      APP_HUB_URLS: ${APP_HUB_URLS:-https://hub.tim-truyen.win,https://hub.43-134-105-89.sslip.io}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-https://adh.invalid}
       APP_SHOP_NAME: ${APP_SHOP_NAME:-Cửa hàng}
       APP_SHOP_PHONE: ${APP_SHOP_PHONE:-}

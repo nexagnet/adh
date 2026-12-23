@@ -4,9 +4,11 @@ import org.springframework.stereotype.Component;
 import vn.shop.crm.bot.HandoffService;
 import vn.shop.crm.contact.PrivacyService;
 import vn.shop.crm.invite.InviteService;
+import vn.shop.crm.security.HubLogin;
 import vn.shop.crm.shipping.StatusMappingService;
 import vn.shop.crm.zalo.ZaloAutoService;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -48,11 +50,13 @@ public class NavMenu {
     private final vn.shop.crm.zalo.ZaloHealthService zaloHealth;
     private final vn.shop.crm.advisor.ProposalService proposals;
     private final vn.shop.crm.zalo.ZaloInboundStore inbound;
+    private final HubLogin hub;
 
     public NavMenu(HandoffService handoffs, PrivacyService privacy, StatusMappingService statuses, ZaloAutoService zalo,
                    InviteService invites, vn.shop.crm.inbox.RefusalReviewService refusals, vn.shop.crm.inbox.ReplyService replies,
                    vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloHealthService zaloHealth,
-                   vn.shop.crm.advisor.ProposalService proposals, vn.shop.crm.zalo.ZaloInboundStore inbound) {
+                   vn.shop.crm.advisor.ProposalService proposals, vn.shop.crm.zalo.ZaloInboundStore inbound, HubLogin hub) {
+        this.hub = hub;
         this.inbound = inbound;
         this.proposals = proposals;
         this.warranty = warranty;
@@ -103,13 +107,17 @@ public class NavMenu {
         long unmapped = statuses.unmapped().size();
         // Ba nhóm theo mức dùng (kế hoạch giao diện 24/11/2026): việc hằng ngày, chiến dịch, cài đặt; nhóm "Khác" gập.
         // "Đề xuất của AI", "Chờ vào nhóm" và "Lô nhắn hôm nay" là tab của trang chiến dịch hoặc trang nhóm (địa chỉ cũ vẫn dùng được).
-        return List.of(
-                new Group("Hằng ngày", List.of(
+        List<Item> daily = new ArrayList<>(List.of(
                         item("Tổng quan", "/", "/", 0, key),
                         // 16/12/2026 (chủ dự án): gộp "Việc cần người thật xử lý" vào "Lịch sử tin nhắn" thành một trang; /handoffs chuyển sang đây.
                         item("Tin nhắn khách", "/zalo/chat", "/zalo/chat", handoffOpen, key),
                         item("Khách hàng", "/customers", "/customers", 0, key),
-                        item("Nhập đơn", "/imports", "/imports", 0, key))),
+                        item("Nhập đơn", "/imports", "/imports", 0, key)));
+        if (hub.enabled()) {
+            daily.add(2, item("Hộp thư chung", HubLogin.OPEN_PATH, HubLogin.OPEN_PATH, 0, key));
+        }
+        return List.of(
+                new Group("Hằng ngày", List.copyOf(daily)),
                 new Group("Chiến dịch", List.of(
                         item("Chiến dịch mời", "/campaigns", "/campaigns", proposals.open().size(), key),
                         item("Nhóm Zalo", "/groups", "/groups", invites.friendStats().readyToAdd(), key),
