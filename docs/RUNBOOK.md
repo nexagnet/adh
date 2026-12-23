@@ -260,6 +260,7 @@ Khi kiểm tra Tin 1, lọc log app theo `Tin 1 event=` rồi đối chiếu `ac
 | Không vào được web | `docker compose -f docker-compose.prod.yml ps` và `logs --tail 100 app`. Kiểm tra tên miền, chứng chỉ (Caddy), đĩa còn chỗ |
 | Quên mật khẩu quản trị | Đổi `APP_ADMIN_PASSWORD` trong `.env` rồi `up -d` lại |
 | Hộp thư chung không vào được bằng tài khoản adh | Kiểm `HUB_LOGIN_SECRET` giống nhau trong `.env` của adh và hub, rồi tạo lại container app; trong lúc chờ, mở `/dang-nhap` của hộp thư và dùng mã quản trị |
+| Trợ lý Claude trên PC báo token sai (401) hoặc API đang tắt (404) | 404: đặt `APP_ASSISTANT_ENABLED=true` trong `.env` rồi tạo lại container app. 401: mở `/assistant-token`, tạo mã mới rồi dán vào tiện ích. Nghi lộ mã thì bấm "Thu hồi mã" ở trang đó |
 | Bị khóa đăng nhập | Đợi 15 phút, hoặc khởi động lại ứng dụng (bộ đếm nằm trong bộ nhớ) |
 | Hệ thống tự tạm dừng gửi | Đọc lý do ở **Gửi tin**, xử lý nguyên nhân, rồi bỏ tạm dừng |
 | Bot trả lời sai | **Bot → TẮT bot ngay**, sửa FAQ, thử lại bằng ô "Thử bot" |

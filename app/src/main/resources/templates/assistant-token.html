@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments :: head('Trợ lý Claude trên PC')}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main id="noi-dung-chinh" tabindex="-1">
+    <div th:replace="~{fragments :: testModeAlert}"></div>
+    <header class="page-head">
+        <div class="titles">
+            <h1>Trợ lý Claude trên PC</h1>
+            <p class="hint">Mã truy cập để Claude trên máy tính của bạn đọc số tổng của adh. Trợ lý chỉ đọc: không thấy tên, số điện thoại, địa chỉ hay
+                nội dung tin của khách, không gửi tin và không đổi được gì.</p>
+        </div>
+    </header>
+
+    <div class="notice warn" th:if="${!enabled}">Tính năng này đang tắt trên máy chủ. Đặt APP_ASSISTANT_ENABLED=true trong file cấu hình máy chủ để bật.</div>
+
+    <section class="panel stack" th:if="${newToken != null}">
+        <h2>Mã truy cập mới</h2>
+        <div class="notice warn">Chép mã này ngay. Rời trang là không xem lại được. Đừng gửi mã cho ai.</div>
+        <p><code th:text="${newToken}">adh_ro_...</code></p>
+    </section>
+
+    <section class="panel stack">
+        <h2>Tình trạng</h2>
+        <p th:if="${expires != null}">Đang có một mã, dùng được tới <strong th:text="${#temporals.format(expires, 'dd/MM/yyyy')}">01/01/2027</strong>.</p>
+        <p class="muted" th:if="${expires == null}">Chưa có mã nào dùng được.</p>
+        <form th:if="${enabled}" th:action="@{/assistant-token/create}" method="post">
+            <button type="submit" th:text="${expires == null ? 'Tạo mã' : 'Tạo mã mới (mã cũ ngừng ngay)'}">Tạo mã</button>
+        </form>
+        <form th:if="${expires != null}" th:action="@{/assistant-token/revoke}" method="post">
+            <button type="submit" class="secondary">Thu hồi mã</button>
+        </form>
+        <p class="sub-line">Mỗi mã dùng được <span th:text="${days}">90</span> ngày.</p>
+    </section>
+</main>
+</body>
+</html>
