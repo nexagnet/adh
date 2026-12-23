@@ -1,0 +1,47 @@
+{
+  "manifest_version": "0.3",
+  "name": "adh-tro-ly",
+  "display_name": "Số liệu adh",
+  "version": "1.0.0",
+  "description": "Cho Claude đọc số tổng của adh: khách, lời mời, tình trạng Zalo, các lần nhập đơn. Chỉ đọc, không có tên hay số điện thoại khách.",
+  "author": { "name": "adh" },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.cjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.cjs"],
+      "env": {
+        "ADH_URL": "${user_config.adh_url}",
+        "ADH_TOKEN": "${user_config.adh_token}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "adh_gioi_thieu", "description": "Mô tả adh, thuật ngữ và cách đọc số" },
+    { "name": "adh_tong_quan", "description": "Số khách, phễu lời mời và tóm tắt 7 ngày qua" },
+    { "name": "adh_suc_khoe_zalo", "description": "Tình trạng tài khoản Zalo phụ, lỗi gửi, cảnh báo" },
+    { "name": "adh_nhap_don", "description": "20 lần nhập đơn gần nhất và số đơn theo trạng thái" }
+  ],
+  "user_config": {
+    "adh_url": {
+      "type": "string",
+      "title": "Địa chỉ trang adh",
+      "description": "Địa chỉ bạn vẫn mở adh, bắt đầu bằng https://",
+      "required": true,
+      "default": "https://adh.43-134-105-89.sslip.io"
+    },
+    "adh_token": {
+      "type": "string",
+      "title": "Mã truy cập",
+      "description": "Tạo ở adh: menu Khác, mục Trợ lý Claude trên PC. Mã bắt đầu bằng adh_ro_",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=18" }
+  }
+}
