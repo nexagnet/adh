@@ -159,6 +159,27 @@ test('danh sách đường được phép là cố định', () => {
   ]);
 });
 
+test('chỉ hệ thống giữ quyền gửi được làm việc ghi: Adh không giữ quyền thì mọi đường ghi bị chặn trước khi chạm Zalo', async () => {
+  const write = ROUTES.filter((r) => r.startsWith('POST ') && !r.startsWith('POST /session/') && !['POST /messages/sent-history', 'POST /people/lookup'].includes(r));
+  assert.equal(write.length, 9);
+  for (const who of ['hub', 'gõ sai']) {
+    const s = await boot({ env: { BRIDGE_SEND_CONTROLLER: who, BRIDGE_INBOX_ENABLED: 'true' } });
+    for (const r of write) {
+      const res = await s.call('POST', r.slice(5).replace('{id}', '123'), { body: { kind: 'INVITE', uid: '501', text: 'a', seq: 1 } });
+      assert.deepEqual([res.json.outcome, res.json.code, res.json.detail], ['RESTRICTED', 'NOT_ACTIVE', 'NOT_SEND_CONTROLLER'], r);
+    }
+    const st = (await s.call('GET', '/status')).json;
+    assert.deepEqual([st.state, st.tripReason, st.sendController], ['LISTENING', null, who === 'hub' ? 'hub' : 'none']);
+    assert.equal(s.c.bridge.msgLedger.last(), null);
+    assert.equal((await s.call('GET', '/inbox')).json.enabled, true);
+    await s.close();
+  }
+  const s = await boot();
+  assert.equal((await s.call('GET', '/status')).json.sendController, 'adh');
+  assert.equal((await s.call('POST', '/messages', { body: {} })).json.detail, undefined);
+  await s.close();
+});
+
 test('scannedId chỉ xuất hiện khi sai tài khoản; các trạng thái khác và /status không lộ mã', async () => {
   const s = await boot();
   const start = await s.call('POST', '/session/login', { body: {} });

@@ -1,6 +1,7 @@
 // Bộ điều hợp THẬT dùng thư viện không chính thức zca-js (ghim đúng 2.3.0 trong package.json và package-lock.json).
 // Thư viện giả lập Zalo Web nên trái điều khoản Zalo và tài khoản phụ có thể bị khóa; xem docs/ADR-0002.
 // Cố ý KHÔNG dùng: bất kỳ hàm gửi hay dò hàng loạt nào khác ngoài những hàm liệt kê dưới đây.
+// Từ 23/12/2026 (chủ dự án yêu cầu) có thêm việc CHỈ ĐỌC đồng bộ tin riêng cũ từ điện thoại, tắt mặc định, người giữ điện thoại phải bấm đồng ý (xem phone-sync.mjs).
 // Từ 25/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm nhận lời mời kết bạn: acceptFriendRequest, chỉ cho người đã nhận Tin 1 từ chính bộ nối và vừa tự gửi lời mời tới (xem Bridge.acceptFriendRequest).
 // Từ 24/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm thả tim vào tin khách vừa nhắn: addReaction (xem Bridge.react).
 // Từ 24/11/2026 (chủ shop duyệt) có thêm đúng MỘT hàm CHỈ ĐỌC: getAllFriends, chỉ để đối chiếu người đã nhận Tin 1 (xem Bridge.checkFriends); danh sách không rời bộ nối.
@@ -11,6 +12,7 @@
 // và sendMessage (văn bản, một người). Có trần ngày, khoảng nghỉ cố định, khung giờ và cầu dao ở bridge.mjs; không che việc dùng thư viện.
 // Không đặt userAgent, không đổi dấu vân tay, không proxy: dùng mặc định của thư viện, không thêm lớp nào để che.
 
+import { openChannel } from './phone-sync.mjs';
 import { Zalo, AvatarSize, FriendEventType, LoginQRCallbackEventType, Reactions, ThreadType } from 'zca-js';
 
 const validZaloId = (id) => typeof id === 'string' && /^\d{1,32}$/.test(id);
@@ -87,12 +89,15 @@ export class ZcaAdapter {
       const uid = typeof ev.data === 'string' ? ev.data : ev.threadId;
       h.onFriendAdd(String(uid));
     });
+    // Tin do chính tài khoản này gửi (kể cả gõ trên điện thoại): chỉ nghe khi có nơi nhận là hộp thư chung (23/12/2026, chủ dự án duyệt).
+    listener.selfListen = Boolean(h.onMessage && h.onSelfMessage);
     if (h.onMessage) {
       // Chỉ tin nhắn RIÊNG (1-1) của người khác. Không đọc tin nhóm, không đọc lịch sử cũ. Tin không phải chữ chỉ báo LOẠI:
       // không đọc, không chuyển, không tải nội dung, đường dẫn hay tệp.
       listener.on('message', (m) => {
         if (m.type !== ThreadType.User || m.isSelf) {
           if (!m.isSelf) h.onSignal?.('nhom');
+          else if (m.type === ThreadType.User && typeof m.data?.content === 'string') h.onSelfMessage?.(String(m.threadId), m.data.content, m.data.msgId);
           return;
         }
         if (typeof m.data?.content !== 'string') {
@@ -315,6 +320,29 @@ export class ZcaAdapter {
         finish(reject, e);
       }
     });
+  }
+
+  /**
+   * CHỈ ĐỌC: kênh đồng bộ tin cũ trên kết nối nghe đang sống, và cách đổi mã toàn cục của điện thoại sang mã Zalo (100 mã mỗi lần, như Zalo Web).
+   * Không trả tên, số điện thoại hay ảnh.
+   */
+  openPhoneSync() {
+    const api = this.api;
+    if (typeof api.adhGlobalIds !== 'function') {
+      api.custom('adhGlobalIds', async ({ utils, props }) => {
+        const params = utils.encodeAES(JSON.stringify({ globalUids: JSON.stringify(props) }));
+        return utils.resolve(await utils.request(utils.makeURL(`${api.zpwServiceMap.profile[0]}/api/gid/decrypt`, { params }), { method: 'GET' }));
+      });
+    }
+    const toUids = async (ids) => {
+      const out = new Map();
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await api.adhGlobalIds(ids.slice(i, i + 100));
+        for (const [gid, uid] of Object.entries(r?.data ?? r ?? {})) if (validZaloId(String(uid))) out.set(gid, String(uid));
+      }
+      return out;
+    };
+    return { channel: openChannel(api.listener), toUids };
   }
 
   async friendUids() {
