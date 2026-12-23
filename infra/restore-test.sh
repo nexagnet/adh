@@ -57,9 +57,13 @@ echo "Kiểm tra dữ liệu đã khôi phục:"
 check "số migration đã chạy" "SELECT count(*) FROM flyway_schema_history WHERE success"
 check "bảng trong lược đồ public" "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'"
 # các bảng cốt lõi phải tồn tại (số dòng có thể bằng 0 nếu chưa nhập dữ liệu)
-for table in customer shipment contact_basis suppression invitation send_log; do
+tables="customer shipment contact_basis suppression invitation send_log"
+count=customer
+# Bản của hộp thư chung (hub-*.sql.gz*) có bộ bảng khác.
+case "$(basename "$latest")" in hub-*) tables="workspace channel_account identity conversation message"; count=message ;; esac
+for table in $tables; do
     run_sql -d "$SCRATCH" -At -c "SELECT count(*) FROM $table" >/dev/null \
         || { echo "LỖI: thiếu bảng $table sau khi khôi phục" >&2; exit 1; }
 done
-echo "  số khách trong bản sao lưu: $(run_sql -d "$SCRATCH" -At -c 'SELECT count(*) FROM customer')"
+echo "  số dòng bảng $count: $(run_sql -d "$SCRATCH" -At -c "SELECT count(*) FROM $count")"
 echo "THỬ KHÔI PHỤC THÀNH CÔNG"

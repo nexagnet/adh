@@ -17,3 +17,5 @@ RETENTION_DAYS = "30"
 MIN_KEEP = "5"
 MAX_AGE_HOURS = "30"
 MAX_BYTES = "52428800"
+# Các dự án phải có bản sao lưu mới; thêm dự án thì thêm cả vào NAME_RE.
+PROJECTS = "adh,hub"

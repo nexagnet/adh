@@ -1,7 +1,7 @@
-// Worker "adh-backup-gateway": nhận bản sao lưu adh đã mã hóa bằng age và giám sát hằng giờ.
+// Worker "adh-backup-gateway": nhận bản sao lưu của adh và hub (hộp thư chung) đã mã hóa bằng age và giám sát hằng giờ.
 // Quy tắc cứng: chỉ nhận tệp đúng tên và đúng dấu hiệu age (không bao giờ nhận bản chưa mã hóa),
 // không có đường đọc nội dung bản sao lưu qua mạng, bucket không công khai.
-const NAME_RE = /^adh-\d{8}-\d{6}\.sql\.gz\.age$/;
+const NAME_RE = /^(adh|hub)-\d{8}-\d{6}\.sql\.gz\.age$/;
 const AGE_MAGIC = 'age-encryption.org/v1';
 const STATUS_KEY = 'status/last.json';
 
@@ -49,11 +49,11 @@ export async function handleRequest(request, env) {
   return json({ error: 'not found' }, 404);
 }
 
-export async function listBackups(env) {
+export async function listBackups(env, project = 'adh') {
   const out = [];
   let cursor;
   do {
-    const page = await env.BACKUP.list({ prefix: 'adh-', cursor });
+    const page = await env.BACKUP.list({ prefix: `${project}-`, cursor });
     for (const o of page.objects) if (NAME_RE.test(o.key)) out.push({ key: o.key, size: o.size, uploaded: new Date(o.uploaded) });
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
@@ -64,11 +64,16 @@ export async function runChecks(env, now = new Date(), fetchFn = fetch) {
   const maxAgeMs = Number(env.MAX_AGE_HOURS || 30) * 3600e3;
   const problems = [];
 
-  const backups = await listBackups(env);
-  const latest = backups.at(-1);
-  if (!latest) problems.push('Chua co ban sao luu nao tren R2.');
-  else if (now - latest.uploaded > maxAgeMs) {
-    problems.push(`Ban sao luu moi nhat da ${Math.round((now - latest.uploaded) / 3600e3)} gio tuoi (${latest.key}).`);
+  // Mỗi dự án kiểm riêng: bản mới của adh không được che việc hub ngừng sao lưu.
+  const projects = [];
+  for (const name of (env.PROJECTS || 'adh').split(',')) {
+    const backups = await listBackups(env, name);
+    const latest = backups.at(-1);
+    if (!latest) problems.push(`Chua co ban sao luu ${name} nao tren R2.`);
+    else if (now - latest.uploaded > maxAgeMs) {
+      problems.push(`Ban sao luu ${name} moi nhat da ${Math.round((now - latest.uploaded) / 3600e3)} gio tuoi (${latest.key}).`);
+    }
+    projects.push({ name, backups, latest });
   }
 
   let health = 'khong kiem tra';
@@ -83,10 +88,10 @@ export async function runChecks(env, now = new Date(), fetchFn = fetch) {
     }
   }
 
-  // Dọn bản cũ: giữ ít nhất MIN_KEEP bản mới nhất, xóa bản quá RETENTION_DAYS ngày.
+  // Dọn bản cũ: mỗi dự án giữ ít nhất MIN_KEEP bản mới nhất, xóa bản quá RETENTION_DAYS ngày.
   const keepMin = Number(env.MIN_KEEP || 5);
   const cutoff = now - Number(env.RETENTION_DAYS || 30) * 86400e3;
-  const deletable = backups.slice(0, Math.max(0, backups.length - keepMin)).filter((b) => b.uploaded < cutoff);
+  const deletable = projects.flatMap(({ backups }) => backups.slice(0, Math.max(0, backups.length - keepMin)).filter((b) => b.uploaded < cutoff));
   for (const b of deletable) await env.BACKUP.delete(b.key);
 
   const prevObj = await env.BACKUP.get(STATUS_KEY);
@@ -94,8 +99,8 @@ export async function runChecks(env, now = new Date(), fetchFn = fetch) {
   const ok = problems.length === 0;
   const status = {
     checkedAt: now.toISOString(), ok, problems, health,
-    latestBackup: latest ? { key: latest.key, size: latest.size, uploaded: latest.uploaded.toISOString() } : null,
-    backupCount: backups.length - deletable.length, deleted: deletable.map((b) => b.key),
+    latestBackups: projects.map(({ name, latest }) => ({ project: name, key: latest?.key ?? null, size: latest?.size ?? 0, uploaded: latest?.uploaded.toISOString() ?? null })),
+    backupCount: projects.reduce((n, p) => n + p.backups.length, 0) - deletable.length, deleted: deletable.map((b) => b.key),
     lastAlertAt: prev?.lastAlertAt ?? null,
   };
 

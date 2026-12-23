@@ -52,3 +52,15 @@ test('on khi co ban moi va adh tra 302; ban cu bi don nhung giu toi thieu', asyn
   assert.deepEqual(s.deleted.sort(), ['adh-20261101-031701.sql.gz.age', 'adh-20261102-031701.sql.gz.age']);
   assert.ok(e.BACKUP.m.has('adh-20261223-031701.sql.gz.age'));
 });
+test('hub ngung sao luu van bi bao du adh co ban moi', async () => {
+  const e = { ...env(), PROJECTS: 'adh,hub' };
+  assert.equal((await handleRequest(put('hub-20261223-031701.sql.gz.age', 'age-encryption.org/v1\nabc'), e)).status, 200);
+  assert.equal((await handleRequest(put('lo-20261223-031701.sql.gz.age', 'age-encryption.org/v1\nabc'), e)).status, 400);
+  await e.BACKUP.put(NAME, 'age-encryption.org/v1');
+  const fetchFn = async () => new Response('', { status: 302 });
+  assert.equal((await runChecks(e, new Date(), fetchFn)).ok, true);
+  e.BACKUP.m.get('hub-20261223-031701.sql.gz.age').uploaded = new Date(Date.now() - 40 * 3600e3);
+  const s = await runChecks(e, new Date(), fetchFn);
+  assert.equal(s.problems.length, 1);
+  assert.match(s.problems[0], /hub/);
+});
