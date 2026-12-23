@@ -92,7 +92,7 @@ public class ZaloLabels {
             Map.entry("DOI_TUONG_THU", "Số của chiến dịch thử (không ghép khách thật)"),
             Map.entry("YEU_CAU", "Yêu cầu"),
             Map.entry("DE_XUAT", "Đề xuất tạo nhóm, chờ bạn duyệt"),
-            Map.entry("DE_XUAT_TU_DONG", "Đề xuất tạo nhóm (nấc tự động)"),
+            Map.entry("DE_XUAT_TU_DONG", "Đề xuất tạo nhóm (mức tự động)"),
             Map.entry("DUYET", "Bạn duyệt tạo nhóm"),
             Map.entry("TU_CHOI", "Bạn từ chối đề xuất"),
             Map.entry("DA_KIEM_TRA", "Người đã kiểm tra trên Zalo"),
@@ -260,8 +260,8 @@ public class ZaloLabels {
         if (code == null) {
             return "";
         }
-        String head = code.startsWith("NAC_") ? "Đổi nấc" : code.startsWith("HAN_MUC") ? "Đổi hạn mức"
-                : code.startsWith("TAO_NHOM_NAC_") ? "Đổi nấc tự tạo nhóm" : code.startsWith("TAO_NHOM_HAN_MUC") ? "Đổi hạn mức tạo nhóm"
+        String head = code.startsWith("NAC_") ? "Đổi mức" : code.startsWith("HAN_MUC") ? "Đổi hạn mức"
+                : code.startsWith("TAO_NHOM_NAC_") ? "Đổi mức tự tạo nhóm" : code.startsWith("TAO_NHOM_HAN_MUC") ? "Đổi hạn mức tạo nhóm"
                 : code.equals("TIN_BAT") ? "Bật tự gửi tin" : code.equals("TIN_TAT") ? "Tắt tự gửi tin"
                 : code.startsWith("DUYET_CHIEN_DICH") ? "Duyệt chiến dịch cho tự gửi" : code.startsWith("BO_DUYET_CHIEN_DICH") ? "Bỏ duyệt chiến dịch" : null;
         return head != null ? head : RESULT.getOrDefault(code, "Khác");

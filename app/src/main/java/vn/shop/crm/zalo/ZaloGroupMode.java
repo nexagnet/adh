@@ -1,6 +1,6 @@
 package vn.shop.crm.zalo;
 
-/** Nấc của việc tự tạo nhóm (D19). Mặc định {@link #OFF}; bật lần đầu nên chọn {@link #CONFIRM}. */
+/** Mức của việc tự tạo nhóm (D19). Mặc định {@link #OFF}; bật lần đầu nên chọn {@link #CONFIRM}. */
 public enum ZaloGroupMode {
     OFF("Tắt"),
     CONFIRM("Bạn duyệt từng nhóm"),

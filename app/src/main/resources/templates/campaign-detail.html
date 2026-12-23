@@ -52,7 +52,7 @@
             <label class="check"><input type="checkbox" name="confirm" value="on" required> Tôi đã hiểu và đồng ý gửi lại Tin 1 cho các khách này.</label>
             <div class="actions"><button type="submit" class="btn secondary">Gửi lại Tin 1 cho tất cả khách không rõ</button></div>
         </form>
-        <p class="muted" th:if="${#lists.isEmpty(attention)}">Không có khách nào cần xử lý tay.</p>
+        <p class="muted empty" th:if="${#lists.isEmpty(attention)}">Không có khách nào cần xử lý tay.</p>
         <div class="table-wrap" th:unless="${#lists.isEmpty(attention)}">
             <table>
                 <thead><tr><th scope="col">Khách</th><th scope="col">Tài khoản Zalo</th><th scope="col">Vấn đề</th><th scope="col">Xử lý</th></tr></thead>
@@ -305,11 +305,11 @@
     </div>
     <div class="panel stack" th:if="${tab == 'nhom'}" data-sub="Khách quay lại">
         <h2>Khách từng từ chối nhưng nhắn lại muốn mua</h2>
-        <p class="hint">Nấc chung của hệ thống hiện là <strong th:text="${comebackSystem.label}">Tắt</strong> (đổi ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>).
-            Ở đây bạn chỉ có thể làm <strong>chặt hơn</strong>: nấc có hiệu lực luôn là nấc thấp hơn giữa hệ thống và chiến dịch.
+        <p class="hint">Mức chung của hệ thống hiện là <strong th:text="${comebackSystem.label}">Tắt</strong> (đổi ở trang <a th:href="@{/zalo}">Zalo tài khoản phụ</a>).
+            Ở đây bạn chỉ có thể làm <strong>chặt hơn</strong>: mức có hiệu lực luôn là mức thấp hơn giữa hệ thống và chiến dịch.
             Khách từng từ chối KHÔNG bao giờ được trả lời nội dung khác.</p>
         <form th:action="@{/campaigns/{id}/comeback(id=${campaign.id})}" method="post" class="stack">
-            <label class="field">Nấc riêng của chiến dịch
+            <label class="field">Mức riêng của chiến dịch
                 <select name="mode">
                     <option value="" th:selected="${comebackOwn == null}">Theo hệ thống</option>
                     <option th:each="m : ${comebackModes}" th:value="${m.name()}" th:selected="${comebackOwn == m}" th:text="${m.label} + ' — ' + ${m.hint}">Tắt</option>

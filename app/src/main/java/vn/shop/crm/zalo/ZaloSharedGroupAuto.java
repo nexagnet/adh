@@ -285,7 +285,7 @@ public class ZaloSharedGroupAuto {
         return out;
     }
 
-    /** Tài khoản đang chạy, nấc tự gửi không tắt và cầu dao không ngắt (bất kỳ một trong hai tài khoản có vấn đề thì không đụng tới). */
+    /** Tài khoản đang chạy, mức tự gửi không tắt và cầu dao không ngắt (bất kỳ một trong hai tài khoản có vấn đề thì không đụng tới). */
     private boolean usable(long account) {
         return accounts.active().contains(account)
                 && ZaloAccountContext.call(account, () -> auto.effectiveMode() != ZaloMode.OFF);

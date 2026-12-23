@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Trợ lý AI tự soạn câu trả lời cho khách tự nhắn tới (D20, chủ dự án chốt 23/11/2026): phạm vi hẹp (mời vào nhóm, ưu đãi), mọi thứ khác chuyển người
- * thật; câu soạn chỉ từ bảng thông tin và phải qua bộ kiểm cứng; ba nấc, mặc định tắt; chỉ gửi qua đường chung; khách từng từ chối không bao giờ được trả lời.
+ * thật; câu soạn chỉ từ bảng thông tin và phải qua bộ kiểm cứng; ba mức, mặc định tắt; chỉ gửi qua đường chung; khách từng từ chối không bao giờ được trả lời.
  */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
@@ -199,7 +199,7 @@ class ReplyTest extends AbstractPostgresTest {
         messages.setEnabled(true, "mẹ");
         scope.set(aiScope("KHONG_CAN", 0.95));
         says("Cảm ơn shop nhé");
-        assertThat(fake.hearts).isEmpty(); // nấc nháp không chạm khách
+        assertThat(fake.hearts).isEmpty(); // mức nháp không chạm khách
         assertThat(one("state")).isEqualTo("DRAFT"); // vẫn soạn câu như trước
         jdbc.sql("DELETE FROM reply_draft").update();
         replies.setMode(Mode.AUTO, true, "mẹ");
@@ -295,7 +295,7 @@ class ReplyTest extends AbstractPostgresTest {
         assertThat(jdbc.sql("SELECT prior_status FROM refusal_review").query(String.class).single()).isEqualTo("FRIENDED");
     }
 
-    // ---------- tắt mặc định và các nấc ----------
+    // ---------- tắt mặc định và các mức ----------
 
     @Test
     void macDinhTatKhongGoiAiVaKhongLuuGi() {
@@ -482,7 +482,7 @@ class ReplyTest extends AbstractPostgresTest {
         says("Vào nhóm có mất phí không");
         jdbc.sql("UPDATE reply_draft SET state = 'READY'").update();
         freshInbound();
-        assertThat(sender.step()).isFalse(); // nấc nháp không gửi
+        assertThat(sender.step()).isFalse(); // mức nháp không gửi
         replies.setMode(Mode.AUTO, true, "mẹ");
         assertThat(sender.step()).isFalse(); // chưa bật tự gửi tin
         messages.setEnabled(true, "mẹ");

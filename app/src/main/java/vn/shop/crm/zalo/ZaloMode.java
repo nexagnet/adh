@@ -1,7 +1,7 @@
 package vn.shop.crm.zalo;
 
 /**
- * Nấc của bộ nối (ADR-0002 mục 3.3). Thứ tự là thứ tự bật từng nấc: mỗi nấc chạy thử trước nấc sau.
+ * Mức của bộ nối (ADR-0002 mục 3.3). Thứ tự là thứ tự bật từng mức: mỗi mức chạy thử trước mức sau.
  * {@link #OFF}: không nghe, không gọi gì. {@link #LISTEN_ONLY}: chỉ nhận sự kiện kết bạn và gợi ý, người thêm tay.
  * {@link #CONFIRM}: hiện nút duyệt, người bấm thì bộ nối thêm. {@link #AUTO}: tự thêm khi đủ điều kiện, trong hạn mức.
  */

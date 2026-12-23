@@ -290,7 +290,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="muted" th:if="${campaigns.isEmpty()}">Chưa có chiến dịch nào.</p>
+        <p class="muted empty" th:if="${campaigns.isEmpty()}"><strong>Chưa có chiến dịch nào.</strong> Bấm <a th:href="@{/campaigns(tab='moi')}">Tạo chiến dịch</a>, chọn khách, soạn tin rồi tạo chiến dịch; chiến dịch chỉ gửi sau khi bạn duyệt.</p>
     </section>
     <details class="more" th:if="${tab == 'ds'}" data-sub="Số liệu chung">
         <summary>Số liệu tất cả chiến dịch</summary>

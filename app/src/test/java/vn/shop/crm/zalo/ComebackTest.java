@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Khách từng từ chối nay TỰ nhắn lại muốn mua (D19, chủ shop chốt 23/11/2026): số điện thoại và dòng sổ từ chối KHÔNG BAO GIỜ bị xóa, chỉ
- * đánh dấu "đã gỡ"; ba nấc (tắt / chỉ tạo việc / tự động); AI chắc từ 0,85 mới tự gỡ; tối đa một lần tự gỡ trong 30 ngày; Hoàn tác;
+ * đánh dấu "đã gỡ"; ba mức (tắt / chỉ tạo việc / tự động); AI chắc từ 0,85 mới tự gỡ; tối đa một lần tự gỡ trong 30 ngày; Hoàn tác;
  * tin mẫu cố định chỉ một lần và chỉ trong khung 24 giờ.
  */
 @Import(ZaloTestConfig.class)
@@ -160,7 +160,7 @@ class ComebackTest extends AbstractPostgresTest {
         assertThat(comebacks.mode()).isEqualTo(Mode.AUTO);
     }
 
-    // ---------- nấc riêng của chiến dịch (D21 PR 7): chỉ chặt hơn hệ thống ----------
+    // ---------- mức riêng của chiến dịch (D21 PR 7): chỉ chặt hơn hệ thống ----------
 
     private long campaignId() {
         return count("SELECT id FROM invitation_campaign");

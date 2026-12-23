@@ -201,7 +201,7 @@
             </article>
         </div>
     </section>
-    <p class="muted" th:if="${groups.isEmpty()}">Chưa có nhóm nào. Nên bắt đầu với 2–3 nhóm nhỏ, không tạo sẵn hàng chục nhóm.</p>
+    <p class="muted empty" th:if="${groups.isEmpty()}">Chưa có nhóm nào. Nên bắt đầu với 2–3 nhóm nhỏ, không tạo sẵn hàng chục nhóm.</p>
     <p class="muted" data-group-empty hidden>Không có nhóm nào khớp bộ lọc. Bỏ chữ tìm kiếm hoặc chọn "Tất cả".</p>
 
     <form id="them-nhom" class="panel stack" th:action="@{/groups}" method="post">

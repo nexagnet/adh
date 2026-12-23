@@ -31,7 +31,7 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Tự tạo nhóm Zalo theo khu vực (D19, docs/THIET-KE-TU-TAO-NHOM-ZALO.md). Adh QUYẾT ĐỊNH ({@link GroupPlanner}); {@link ZaloGroupMaker}
  * chỉ là tay chân. Mỗi lần xét (mặc định 10 phút một lần, chỉ 08:00–20:00): nếu chưa có đề xuất nào đang mở thì tìm khu vực đủ khách chờ và
- * ghi MỘT đề xuất. Nấc xác nhận: mẹ duyệt thì mới tạo. Nấc tự động: tạo luôn (không có trần số nhóm mỗi ngày). Cùng luật D18: tắt mặc định,
+ * ghi MỘT đề xuất. Mức xác nhận: mẹ duyệt thì mới tạo. Mức tự động: tạo luôn (không có trần số nhóm mỗi ngày). Cùng luật D18: tắt mặc định,
  * khoảng nghỉ cố định (không ngẫu nhiên hóa), cầu dao dùng chung với gửi tin và thêm người, lỗi không rõ kết quả thì đánh dấu thất bại và
  * KHÔNG tự thử lại. Không ghi tên khách, số điện thoại hay mã Zalo vào nhật ký.
  */
@@ -350,7 +350,7 @@ public class ZaloGroupCreationService implements ZaloTickHook {
 
     // ---------- hành động của người ở trang quản trị ----------
 
-    /** Mẹ duyệt một đề xuất (nấc xác nhận). Nhóm được tạo ở nhịp kế tiếp nếu đúng giờ và đủ khoảng nghỉ. */
+    /** Mẹ duyệt một đề xuất (mức xác nhận). Nhóm được tạo ở nhịp kế tiếp nếu đúng giờ và đủ khoảng nghỉ. */
     public void approve(long id, String by) {
         if (cfg.chosenMode() == ZaloGroupMode.OFF) {
             throw new ImportException("Việc tự tạo nhóm đang tắt.");

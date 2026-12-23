@@ -15,7 +15,7 @@ import java.time.ZoneOffset;
  * Thả tim vào tin khách mà AI xác định KHÔNG cần đáp (cảm ơn, biểu tượng cảm xúc), thay vì im lặng (24/11/2026, chủ shop duyệt). Không gửi chữ,
  * không tính vào hạn mức khách được nhắn chủ động (Tin 1), không ghi sổ tin gửi.
  *
- * <p>Chốt chặn: chỉ ở nấc trả lời TỰ ĐỘNG và khi công tắc thả tim (mặc định bật) bật; cần công tắc tự gửi bật, nấc tự gửi không tắt, cầu dao đóng, không
+ * <p>Chốt chặn: chỉ ở mức trả lời TỰ ĐỘNG và khi công tắc thả tim (mặc định bật) bật; cần công tắc tự gửi bật, mức tự gửi không tắt, cầu dao đóng, không
  * "Tạm dừng tất cả", trong khung giờ gửi, cầu nối đang nghe đúng tài khoản; trần {@value #DAILY_MAX} lần mỗi ngày ở Adh (cầu nối còn trần và khoảng nghỉ cố định
  * riêng); mỗi tin chỉ một lần (con trỏ tin đến và cầu nối đều khóa); chế độ thử qua {@code SafeZaloLink}. Người từng từ chối không bao giờ tới đây
  * ({@code ReplyService} chuyển người thật trước). Lỗi không làm hỏng việc nhận tin: ghi nhật ký rồi bỏ qua, KHÔNG tự thử lại.

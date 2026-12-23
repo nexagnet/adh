@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Trang "Trợ lý AI trả lời khách" (D20): nấc (tắt / chỉ soạn nháp / tự động), bảng thông tin cửa hàng (nguồn duy nhất AI được dùng), thử một câu,
+ * Trang "Trợ lý AI trả lời khách" (D20): mức (tắt / chỉ soạn nháp / tự động), bảng thông tin cửa hàng (nguồn duy nhất AI được dùng), thử một câu,
  * nháp và các câu đã tự gửi. Chỉ chủ (cấu hình bảo mật chặn {@code /zalo/**} cho vai trò OWNER). Việc chuyển người thật nằm ở trang "Việc cần xử lý".
  */
 @Controller
@@ -113,7 +113,7 @@ public class ReplyController {
     public String mode(@RequestParam ReplyService.Mode mode, @RequestParam(defaultValue = "false") boolean confirmedTested,
                        Principal user, RedirectAttributes redirect) {
         replies.setMode(mode, confirmedTested, by(user));
-        redirect.addFlashAttribute("flash", "Đã chuyển trợ lý trả lời sang nấc: " + mode.label() + ".");
+        redirect.addFlashAttribute("flash", "Đã chuyển trợ lý trả lời sang mức: " + mode.label() + ".");
         return "redirect:/zalo/reply?tab=bat-tat";
     }
 
@@ -125,7 +125,7 @@ public class ReplyController {
         return "redirect:/zalo/reply?tab=bat-tat#bao-hanh";
     }
 
-    /** Công tắc thả tim tin khách mà AI xác định không cần đáp (mặc định bật; chỉ có tác dụng ở nấc Tự động). */
+    /** Công tắc thả tim tin khách mà AI xác định không cần đáp (mặc định bật; chỉ có tác dụng ở mức Tự động). */
     @PostMapping("/react")
     public String react(@RequestParam(defaultValue = "false") boolean enabled, Principal user, RedirectAttributes redirect) {
         replies.setReactEnabled(enabled, by(user));

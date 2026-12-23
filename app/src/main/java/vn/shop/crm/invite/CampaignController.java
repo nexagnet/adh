@@ -332,8 +332,8 @@ public class CampaignController {
     }
 
     /**
-     * Khách từng từ chối nhưng tự nhắn lại muốn mua (D21 PR 7): nấc RIÊNG của chiến dịch. Chỉ làm chặt hơn nấc chung của hệ thống
-     * (nấc có hiệu lực luôn là nấc thấp hơn); để trống là theo hệ thống.
+     * Khách từng từ chối nhưng tự nhắn lại muốn mua (D21 PR 7): mức RIÊNG của chiến dịch. Chỉ làm chặt hơn mức chung của hệ thống
+     * (mức có hiệu lực luôn là mức thấp hơn); để trống là theo hệ thống.
      */
     @PostMapping("/campaigns/{id}/comeback")
     public String saveComeback(@PathVariable long id, @RequestParam(required = false) String mode, RedirectAttributes redirect) {
@@ -341,7 +341,7 @@ public class CampaignController {
         comebacks.saveCampaignMode(id, vn.shop.crm.inbox.ComebackService.Mode.ofCampaign(mode), ContactService.actor());
         messages.audit("KHACH_QUAY_LAI_CHIEN_DICH", id, ContactService.actor());
         redirect.addFlashAttribute("tab", "nhom");
-        redirect.addFlashAttribute("flash", "Đã lưu cách xử lý khách từng từ chối nhắn lại của chiến dịch. Nấc chung của hệ thống vẫn áp dụng thêm (lấy nấc thấp hơn).");
+        redirect.addFlashAttribute("flash", "Đã lưu cách xử lý khách từng từ chối nhắn lại của chiến dịch. Mức chung của hệ thống vẫn áp dụng thêm (lấy mức thấp hơn).");
         return "redirect:/campaigns/" + id;
     }
 

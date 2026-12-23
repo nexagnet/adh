@@ -14,7 +14,7 @@
 
     <section data-sub="Cần chọn nghĩa">
         <h2>Cần chọn nghĩa (<span th:text="${unmapped.size()}">0</span>)</h2>
-        <p class="muted" th:if="${unmapped.isEmpty()}">Không có trạng thái nào cần gán.</p>
+        <p class="muted empty" th:if="${unmapped.isEmpty()}">Không có trạng thái nào cần gán.</p>
         <form th:if="${aiAvailable and !unmapped.isEmpty()}" class="inline" th:action="@{/status-mappings/suggest}" method="post">
             <button type="submit" class="btn secondary sm">Nhờ trợ lý AI gợi ý nghĩa</button>
             <span class="hint">Chỉ gửi chữ trạng thái của hãng (không có thông tin khách). AI chỉ điền sẵn lựa chọn; phải kiểm tra rồi bấm "Lưu" mới có hiệu lực.</span>
@@ -52,7 +52,7 @@
         <p class="hint">Hãng báo "đã lấy hàng" hoặc "đang giao" từ quá <span th:text="${staleDays}">30</span> ngày mà không cập nhật thêm.
             Hệ thống coi các đơn này là <strong>chưa xác định</strong>: không tính là mua thành công, cũng không tính là hủy.
             Khách có đơn kẹt mang nhãn "Cần kiểm tra". Muốn gỡ, xuất lại file mới của hãng rồi nhập vào để đơn có trạng thái cuối.</p>
-        <p class="muted" th:if="${stuck.isEmpty()}">Không có đơn nào bị kẹt.</p>
+        <p class="muted empty" th:if="${stuck.isEmpty()}">Không có đơn nào bị kẹt.</p>
         <div class="table-wrap" th:if="${!stuck.isEmpty()}">
             <table data-filter>
                 <tr><th>Hãng</th><th>Trạng thái gốc</th><th>Số đơn</th><th>Đơn cũ nhất</th><th>Đơn mới nhất</th></tr>

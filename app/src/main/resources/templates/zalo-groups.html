@@ -20,7 +20,7 @@
     <div class="notice bad" th:unless="${ok}">
         <strong>Chưa đọc được danh sách nhóm</strong>
         <span th:if="${failCode == 'LOGIN_REQUIRED'}">Tài khoản phụ chưa đăng nhập. Hãy quét mã QR ở trang Zalo tài khoản phụ.</span>
-        <span th:if="${failCode == 'NOT_ACTIVE'}">Kết nối Zalo đang dừng hoặc chưa nghe. Chọn nấc "Chỉ nghe" hoặc bấm Mở lại ở trang Zalo tài khoản phụ.</span>
+        <span th:if="${failCode == 'NOT_ACTIVE'}">Kết nối Zalo đang dừng hoặc chưa nghe. Chọn mức "Chỉ nghe" hoặc bấm Mở lại ở trang Zalo tài khoản phụ.</span>
         <span th:if="${failCode == 'BUSY'}">Kết nối Zalo đang bận, thử lại sau ít giây.</span>
         <span th:if="${failCode == 'BRIDGE_DOWN'}">Không kết nối được tới Zalo.</span>
         <span th:if="${failCode == 'DISABLED'}">Kết nối Zalo đang tắt.</span>
@@ -28,7 +28,7 @@
     </div>
 
     <section th:if="${ok}">
-        <p class="muted" th:if="${zaloGroups.isEmpty()}">Tài khoản phụ chưa ở trong nhóm Zalo nào. Hãy thêm tài khoản phụ vào các nhóm khách hàng rồi tải lại trang.</p>
+        <p class="muted empty" th:if="${zaloGroups.isEmpty()}">Tài khoản phụ chưa ở trong nhóm Zalo nào. Hãy thêm tài khoản phụ vào các nhóm khách hàng rồi tải lại trang.</p>
         <div class="table-wrap" th:if="${!zaloGroups.isEmpty()}">
             <table data-filter data-sticky>
                 <tr><th>Nhóm trên Zalo</th><th>Mã nhóm</th><th>Thành viên</th><th>Lưu ý</th><th>Gán cho nhóm của Adh</th></tr>
@@ -53,7 +53,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${adhGroups.isEmpty()}">Adh chưa có nhóm nào. Tạo nhóm ở trang Nhóm Zalo trước.</p>
+        <p class="muted empty" th:if="${adhGroups.isEmpty()}">Adh chưa có nhóm nào. Tạo nhóm ở trang Nhóm Zalo trước.</p>
     </section>
 </main>
 </body>
