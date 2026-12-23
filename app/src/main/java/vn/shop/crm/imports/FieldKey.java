@@ -68,6 +68,8 @@ public enum FieldKey {
                             .filter(h -> StatusKey.of(h).contains(syn))
                             .filter(h -> !isSenderColumn(field, h))
                             .filter(h -> !(field == RECEIVER_ADDRESS && StatusKey.of(h).contains("hanh chinh")))
+                            // "Trạng thái vận đơn" chứa "vận đơn" nhưng là cột trạng thái, không phải mã vận đơn
+                            .filter(h -> !(field == TRACKING_NO && looksLikeStatus(h)))
                             .findFirst().orElse(null);
                     if (found != null) {
                         break;
@@ -79,6 +81,12 @@ public enum FieldKey {
             }
         }
         return result;
+    }
+
+    /** Tiêu đề kiểu "Trạng thái …" / "Status …": cột trạng thái, không bao giờ là mã vận đơn hay số điện thoại. */
+    static boolean looksLikeStatus(String header) {
+        String key = StatusKey.of(header);
+        return key.contains("trang thai") || key.equals("status") || key.startsWith("status ");
     }
 
     static boolean isSenderColumn(FieldKey field, String header) {

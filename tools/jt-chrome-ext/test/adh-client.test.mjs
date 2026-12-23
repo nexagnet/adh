@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { DOMParser } from 'linkedom';
-import { AdhClient } from '../lib/adh-client.js';
+import { AdhClient, wrongTrackingColumn } from '../lib/adh-client.js';
 import { fmtVnDate } from '../lib/util.js';
 
 globalThis.DOMParser = DOMParser;
@@ -172,4 +172,11 @@ test('đối soát: đọc kỳ mới nhất, tải lên, xem trước, xác nh�
   assert.equal(p.upgraded, 1234, 'đọc số đơn sẽ được nâng lên Giao thành công');
   assert.equal(calls.filter((x) => x.path === '/imports/settlement/3/commit').length, 0);
   assert.match(await c.commitSettlement(p), /Đã nhập xong 2 kỳ/);
+});
+
+test('nhận ra adh đoán nhầm cột Mã vận đơn là cột trạng thái', () => {
+  const row = (label, sel) => `<div class="maprow"><label>${label}</label><select><option value="">(không có)</option><option value="${sel}" selected>${sel}</option></select></div>`;
+  const doc = (tracking, status) => new DOMParser().parseFromString(`<html><body>${row('Mã vận đơn <span class="badge">Bắt buộc</span>', tracking)}${row('Trạng thái đơn <span class="badge">Bắt buộc</span>', status)}</body></html>`, 'text/html');
+  assert.equal(wrongTrackingColumn(doc('Trạng thái vận đơn', 'Trạng thái vận đơn')), 'Trạng thái vận đơn');
+  assert.equal(wrongTrackingColumn(doc('Mã vận đơn', 'Trạng thái vận đơn')), '');
 });

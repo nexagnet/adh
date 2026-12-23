@@ -73,6 +73,39 @@ class JtImportTest extends AbstractPostgresTest {
                 .isEqualTo("12 Nguyen Trai, Phường 1, Quận 5, Hồ Chí Minh");
     }
 
+    /**
+     * 18-23/12/2026: ánh xạ đã lưu gán "Mã vận đơn" vào cột "Trạng thái vận đơn". Mọi đơn gộp thành vài "vận đơn" mang tên trạng thái
+     * (đã tạo đơn "GIAO THÀNH CÔNG", "HỦY"... cho khách thật) và đơn thật không được nhập. Gợi ý sai đã lưu phải bị bỏ.
+     */
+    @Test
+    void anhXaDaLuuGanMaVanDonVaoCotTrangThaiBiBoQua() {
+        jdbc.sql("INSERT INTO column_mapping (carrier, field, header) VALUES ('JT_EXPRESS', 'TRACKING_NO', 'Trạng thái vận đơn'),"
+                + " ('JT_EXPRESS', 'STATUS', 'Trạng thái vận đơn'), ('JT_EXPRESS', 'RECEIVER_PHONE', 'SĐT người nhận')").update();
+        long id = imports.createBatch(Carrier.JT_EXPRESS, List.of(file("jt.xlsx",
+                line("861234567890", "Giao thành công", "0912345678", "12 Nguyen Trai", "Phường 1, Quận 5, Hồ Chí Minh"),
+                line("861234567891", "Giao thành công", "0987654321", "2 B", "Xã X, Huyện Y, Cần Thơ"))));
+        var view = imports.open(id, null);
+
+        assertThat(view.suggested()).containsEntry(FieldKey.TRACKING_NO, "Mã vận đơn")
+                .containsEntry(FieldKey.STATUS, "Trạng thái vận đơn");
+        var report = imports.commit(id, new ImportService.Mapping(view.headerRow(), view.suggested()));
+        assertThat(report.newShipments()).isEqualTo(2);
+        assertThat(jdbc.sql("SELECT count(*) FROM shipment WHERE tracking_no !~ '^[0-9]+$'").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void khongChoMaVanDonVaTrangThaiCungMotCot() {
+        long id = imports.createBatch(Carrier.JT_EXPRESS, List.of(file("jt.xlsx",
+                line("861234567890", "Giao thành công", "0912345678", "12 Nguyen Trai", "Phường 1, Quận 5, Hồ Chí Minh"))));
+        var view = imports.open(id, null);
+        var wrong = new java.util.EnumMap<>(view.suggested());
+        wrong.put(FieldKey.TRACKING_NO, "Trạng thái vận đơn");
+
+        assertThatThrownBy(() -> imports.commit(id, new ImportService.Mapping(view.headerRow(), wrong)))
+                .isInstanceOf(ImportException.class).hasMessageContaining("cùng một cột");
+        assertThat(jdbc.sql("SELECT count(*) FROM shipment").query(Long.class).single()).isZero();
+    }
+
     @Test
     void nhieuFileGopTheoMaVanDonFileXuatSauThang() {
         var older = file("Data 20-11-2026-08-00-00 1234 ĐƠN HÀNG.xlsx",

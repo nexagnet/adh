@@ -298,6 +298,7 @@ public class ImportService {
                 suggested.put(field, guessed.get(field));
             }
         }
+        dropWrongTrackingColumn(suggested, guessed);
         // Hãng đổi mẫu file mà từ khóa không tìm đủ cột bắt buộc: nhờ AI đoán thêm từ tiêu đề cột (không gửi dòng dữ liệu nào).
         java.util.Set<FieldKey> aiGuessed = java.util.EnumSet.noneOf(FieldKey.class);
         if (columnGuesser != null) {
@@ -526,6 +527,7 @@ public class ImportService {
             }
             index.put(field, i);
         }
+        rejectSameColumn(index);
 
         Map<String, ParsedRow> byTracking = new LinkedHashMap<>();
         List<RowError> errors = new ArrayList<>();
@@ -759,6 +761,43 @@ public class ImportService {
 
     static boolean isBlankRow(List<String> row) {
         return row.stream().allMatch(c -> c == null || c.isBlank());
+    }
+
+    /**
+     * Mã vận đơn không bao giờ là cột trạng thái. Một lần ánh xạ sai (đã lưu cho lần sau) từng gán "Mã vận đơn" vào cột "Trạng thái vận đơn":
+     * mọi đơn gộp thành vài "vận đơn" tên là trạng thái. Gợi ý như vậy bị bỏ, dùng cách đoán theo từ khóa.
+     */
+    static void dropWrongTrackingColumn(Map<FieldKey, String> suggested, Map<FieldKey, String> guessed) {
+        String tracking = suggested.get(FieldKey.TRACKING_NO);
+        if (tracking == null) {
+            return;
+        }
+        String status = suggested.get(FieldKey.STATUS);
+        boolean wrong = FieldKey.looksLikeStatus(tracking)
+                || (status != null && StatusKey.of(status).equals(StatusKey.of(tracking)));
+        if (!wrong) {
+            return;
+        }
+        String better = guessed.get(FieldKey.TRACKING_NO);
+        if (better != null && !FieldKey.looksLikeStatus(better)) {
+            suggested.put(FieldKey.TRACKING_NO, better);
+        } else {
+            suggested.remove(FieldKey.TRACKING_NO);
+        }
+    }
+
+    /** Hai trường bắt buộc không được cùng một cột (đã từng làm mọi vận đơn trùng nhau và tạo đơn mang tên trạng thái). */
+    static void rejectSameColumn(Map<FieldKey, Integer> index) {
+        List<FieldKey> required = List.of(FieldKey.TRACKING_NO, FieldKey.RECEIVER_PHONE, FieldKey.STATUS);
+        for (int a = 0; a < required.size(); a++) {
+            for (int b = a + 1; b < required.size(); b++) {
+                Integer x = index.get(required.get(a));
+                if (x != null && x.equals(index.get(required.get(b)))) {
+                    throw new ImportException("Cột \"" + required.get(a).label() + "\" và cột \"" + required.get(b).label()
+                            + "\" đang là cùng một cột trong file. Hãy chọn lại cho đúng.");
+                }
+            }
+        }
     }
 
     private static int indexOfHeader(List<String> headers, String wanted) {

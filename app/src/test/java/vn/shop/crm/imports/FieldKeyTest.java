@@ -49,4 +49,12 @@ class FieldKeyTest {
         assertThat(FieldKey.guess(List.of("Mã Vận Đơn", "ĐT Nhận", "Trạng Thái", "Tên người nhận khi phát hàng"))
                 .get(FieldKey.GOODS)).isNull();
     }
+
+    @Test
+    void maVanDonKhongBaoGioLaCotTrangThai() {
+        // Cột "Mã vận đơn" bị đổi tên: từ khóa "vận đơn" không được kéo sang "Trạng thái vận đơn".
+        var guessed = FieldKey.guess(List.of("Số waybill", "Trạng thái vận đơn", "SĐT người nhận"));
+        assertThat(guessed.get(FieldKey.TRACKING_NO)).isNull();
+        assertThat(guessed.get(FieldKey.STATUS)).isEqualTo("Trạng thái vận đơn");
+    }
 }
