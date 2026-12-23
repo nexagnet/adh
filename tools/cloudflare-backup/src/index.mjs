@@ -60,7 +60,31 @@ export async function listBackups(env, project = 'adh') {
   return out.sort((a, b) => a.uploaded - b.uploaded);
 }
 
-export async function runChecks(env, now = new Date(), fetchFn = fetch) {
+/** Gửi một cảnh báo, tối đa ba lần. Trả null khi kênh đã nhận, không thì trả lý do (không bao giờ kèm địa chỉ kênh). */
+async function sendAlert(url, message, fetchFn, sleep) {
+  if (!url) return 'chua dat ALERT_WEBHOOK_URL';
+  let error;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (attempt > 1) await sleep(5000);
+    try {
+      // Không đi theo chuyển hướng: POST bị 301/302 sẽ thành GET, kênh trả 200 mà không nhận tin nào.
+      const res = await fetchFn(url, {
+        method: 'POST', headers: { 'content-type': 'text/plain; charset=utf-8' }, body: message, redirect: 'manual', signal: AbortSignal.timeout(10000),
+      });
+      await res.body?.cancel();
+      if (res.ok) return null;
+      error = `gui canh bao that bai: HTTP ${res.status}`;
+      if (res.status !== 429 && res.status < 500) break; // cấu hình sai thì thử lại ngay cũng vô ích
+    } catch {
+      error = 'gui canh bao that bai: khong ket noi duoc';
+    }
+  }
+  return error;
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function runChecks(env, now = new Date(), fetchFn = fetch, sleep = wait) {
   const maxAgeMs = Number(env.MAX_AGE_HOURS || 30) * 3600e3;
   const problems = [];
 
@@ -105,18 +129,21 @@ export async function runChecks(env, now = new Date(), fetchFn = fetch) {
   };
 
   // Báo khi chuyển từ ổn sang lỗi, nhắc lại sau 6 giờ nếu vẫn lỗi, và báo khi hồi phục.
+  // Tin chưa tới nơi (alertPending) thì giờ sau gửi lại; chỉ tính là đã báo khi kênh nhận thật.
   const sixHours = 6 * 3600e3;
   const wasOk = prev ? prev.ok : true;
+  const pending = Boolean(prev?.alertPending);
   let message = null;
-  if (!ok && (wasOk || !prev?.lastAlertAt || now - new Date(prev.lastAlertAt) > sixHours)) message = 'adh CANH BAO: ' + problems.join(' ');
-  else if (ok && !wasOk) message = 'adh da on tro lai.';
+  if (!ok && (wasOk || pending || !prev?.lastAlertAt || now - new Date(prev.lastAlertAt) > sixHours)) message = 'adh CANH BAO: ' + problems.join(' ');
+  else if (ok && (!wasOk || pending)) message = 'adh da on tro lai.';
   if (message) {
-    status.lastAlertAt = now.toISOString();
-    if (env.ALERT_WEBHOOK_URL) {
-      try { await fetchFn(env.ALERT_WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'text/plain; charset=utf-8' }, body: message }); }
-      catch (e) { status.alertError = 'gui canh bao that bai'; }
-    } else status.alertError = 'chua dat ALERT_WEBHOOK_URL';
     console.log(message);
+    const error = await sendAlert(env.ALERT_WEBHOOK_URL, message, fetchFn, sleep);
+    if (error) {
+      status.alertError = error;
+      status.alertPending = true;
+      console.log(error);
+    } else status.lastAlertAt = now.toISOString();
   }
   await env.BACKUP.put(STATUS_KEY, JSON.stringify(status));
   return status;

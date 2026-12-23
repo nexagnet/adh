@@ -64,3 +64,51 @@ test('hub ngung sao luu van bi bao du adh co ban moi', async () => {
   assert.equal(s.problems.length, 1);
   assert.match(s.problems[0], /hub/);
 });
+
+test('kenh tu choi thi khong tinh la da bao, gio sau gui lai; loi khong lo dia chi kenh', async () => {
+  const HOOK = 'https://ntfy.test/kenh-bi-mat';
+  const e = { ...env(), ALERT_WEBHOOK_URL: HOOK };
+  await e.BACKUP.put(NAME, 'age-encryption.org/v1');
+  let site = 530;
+  let hook = 429;
+  const posts = [];
+  const fetchFn = async (url, o) => {
+    if (url !== HOOK) return new Response(null, { status: site });
+    assert.equal(o.redirect, 'manual');
+    posts.push(o.body);
+    if (hook === 0) throw new TypeError(`fetch ${HOOK} failed`);
+    return new Response(null, { status: hook });
+  };
+  const t0 = Date.now();
+  const run = (h) => runChecks(e, new Date(t0 + h * 3600e3), fetchFn, async () => {});
+
+  let s = await run(0);
+  assert.equal(posts.length, 3, '429 thử lại');
+  assert.match(s.alertError, /HTTP 429/);
+  assert.equal(s.lastAlertAt, null);
+  hook = 301;
+  s = await run(1);
+  assert.equal(posts.length, 4, 'chuyển hướng là cấu hình sai, không thử lại ngay');
+  assert.match(s.alertError, /HTTP 301/);
+  hook = 0;
+  s = await run(2);
+  assert.equal(posts.length, 7);
+  assert.ok(!JSON.stringify(s).includes('ntfy.test'));
+  hook = 200;
+  s = await run(3);
+  assert.equal(posts.length, 8);
+  assert.equal(s.alertError, undefined);
+  assert.equal(s.lastAlertAt, new Date(t0 + 3 * 3600e3).toISOString());
+  await run(4);
+  assert.equal(posts.length, 8, 'đã báo thì im 6 giờ');
+
+  site = 200;
+  hook = 403;
+  await run(5);
+  hook = 200;
+  s = await run(6);
+  assert.deepEqual(posts.slice(8), ['adh da on tro lai.', 'adh da on tro lai.'], 'tin hồi phục cũng gửi bù');
+  assert.equal(s.alertPending, undefined);
+  await run(7);
+  assert.equal(posts.length, 10);
+});
