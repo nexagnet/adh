@@ -89,7 +89,7 @@ export function isSoftTrip(reason) {
 }
 
 export class Bridge {
-  constructor({ config, adapter, store, ledger, msgLedger = null, friendLedger = null, undoLedger = null, acceptLedger = null, groupLedger = null, events, inbox = null, now = () => Date.now(), log = () => {} }) {
+  constructor({ config, adapter, store, ledger, msgLedger = null, friendLedger = null, undoLedger = null, acceptLedger = null, groupLedger = null, events, inbox = null, hub = null, now = () => Date.now(), log = () => {} }) {
     this.config = config;
     this.adapter = adapter;
     this.store = store;
@@ -102,6 +102,7 @@ export class Bridge {
     this.groupLedger = groupLedger ?? new AddLedger(null);
     this.events = events;
     this.inbox = inbox ?? new InboxBuffer({ now: () => this.now() });
+    this.hub = hub; // đẩy bản sao tin chữ đến sang hộp thư chung; null là tắt
     this.lastFriend = null; // { uid, at } của lời mời kết bạn gần nhất
     this.lastInvite = null; // { uid, at } của Tin 1 gần nhất (chỉ trong bộ nối)
     this.replyable = new Map(); // mã Zalo -> giờ tin riêng gần nhất (chỉ trong bộ nhớ); căn cứ duy nhất cho phép trả lời (WELCOME, REPLY)
@@ -349,7 +350,7 @@ export class Bridge {
    * Tin nhắn riêng (1-1) tới tài khoản. Chỉ giữ tin của người mà CHÍNH bộ nối đã gửi Tin 1 hoặc Tin 2 (sổ gửi tin); của người lạ bỏ ngay,
    * không lưu, không ghi log. Nội dung chỉ nằm trong bộ nhớ tới khi Adh lấy đi.
    */
-  onMessage(lg, uid, text, ref = null) {
+  onMessage(lg, uid, text, ref = null, msgId = ref?.msgId) {
     if (!this.config.inboxEnabled) return;
     if (lg !== this.activeListen) { this.rxCounts.phien_cu += 1; return; }
     if (!ZALO_ID.test(String(uid)) || typeof text !== 'string') { this.rxCounts.sai_dang += 1; return; }
@@ -358,6 +359,8 @@ export class Bridge {
     if (!this.invited(uid)) { this.rxCounts.chua_moi += 1; return; }
     this.rxCounts.nhan += 1;
     const seq = this.inbox.push({ uid: String(uid), text: body });
+    // Bản sao cho hộp thư chung: cùng bộ lọc với Adh (chỉ người đã được mời). Mã tin của Zalo để hub chống trùng; thiếu thì dùng số thứ tự tăng dần của cầu nối.
+    this.hub?.push({ id: ZALO_ID.test(String(msgId ?? '')) ? String(msgId) : `seq-${seq}`, uid: String(uid), text: body });
     const t = this.now();
     // Mã tin để (có thể) thả tim đúng tin này sau; chỉ trong bộ nhớ, bỏ khi quá hạn, không ghi log.
     if (ref && ZALO_ID.test(String(ref.msgId ?? '')) && ZALO_ID.test(String(ref.cliMsgId ?? ''))) {
@@ -501,7 +504,7 @@ export class Bridge {
           this.log('đang nhận khi dừng gửi');
         },
         onFriendAdd: () => {},
-        onMessage: (uid, text) => this.onMessage(lg, uid, text),
+        onMessage: (uid, text, ref) => this.onMessage(lg, uid, text, null, ref?.msgId), // không có ref: đang dừng gửi thì không thả tim
         onNonText: (uid, kind) => this.onNonText(lg, uid, kind),
         onSignal: (kind) => this.countSignal(kind),
         onDisconnected: (code) => this.onDisconnected(-1, code, lg), // -1 khác generation hiện tại: nối lại chỉ để nhận

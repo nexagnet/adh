@@ -19,6 +19,31 @@ function hhmm(env, name, def) {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
+/**
+ * Đẩy bản sao tin đến sang hộp thư chung (hub). Để trống BRIDGE_HUB_URL là TẮT (mặc định). Khai báo sai thì chỉ phần này tắt kèm lý do,
+ * cầu nối vẫn chạy: đây là việc phụ, không được làm dừng việc chính. Ngoài mạng nội bộ của máy thì bắt buộc https vì có nội dung tin khách.
+ */
+function hubConfig(env) {
+  const raw = (env.BRIDGE_HUB_URL ?? '').trim();
+  if (raw === '') return { hub: null, hubProblem: null };
+  const off = (why) => ({ hub: null, hubProblem: why });
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return off('BRIDGE_HUB_URL không phải địa chỉ hợp lệ');
+  }
+  const local = u.hostname === '127.0.0.1' || !/[.:]/.test(u.hostname); // localhost hoặc tên dịch vụ trong mạng Docker
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return off('BRIDGE_HUB_URL phải là https (http chỉ dùng trong cùng máy)');
+  if (u.username || u.password || u.search || u.hash) return off('BRIDGE_HUB_URL không được kèm tài khoản hay tham số');
+  const secret = env.BRIDGE_HUB_SECRET ?? '';
+  if (secret.length < 32) return off('BRIDGE_HUB_SECRET phải có ít nhất 32 ký tự');
+  const account = (env.BRIDGE_HUB_ACCOUNT ?? '').trim();
+  if (!/^[a-z0-9-]{1,50}$/.test(account)) return off('BRIDGE_HUB_ACCOUNT phải là tên ngắn như zalo-1 (chữ thường, số, gạch ngang)');
+  if (/^\d{10,}$/.test(account)) return off('BRIDGE_HUB_ACCOUNT là tên tự đặt, không phải mã Zalo');
+  return { hub: { url: u.origin + u.pathname, secret, account }, hubProblem: null };
+}
+
 /** Đọc cấu hình. {@code env} mặc định là process.env; test truyền vào một đối tượng riêng. */
 export function loadConfig(env = process.env) {
   const mode = env.BRIDGE_MODE ?? 'zca';
@@ -39,6 +64,7 @@ export function loadConfig(env = process.env) {
 
   const maxDaily = int(env, 'APP_ZALO_AUTO_MAX_DAILY', 300, 1, 10000);
   return {
+    ...hubConfig(env),
     mode,
     host: env.BRIDGE_HOST ?? '0.0.0.0',
     port: int(env, 'BRIDGE_PORT', 3100, 1, 65535),

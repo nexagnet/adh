@@ -20,8 +20,9 @@ services:
       POSTGRES_DB: crm
       POSTGRES_USER: crm
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Hãy đặt DB_PASSWORD trong file .env}
+    # max_connections=30 (23/12/2026): đo thấy adh dùng 10 trên 20; thêm hộp thư chung (hub, tối đa 6), phân tích (3), sao lưu (1) và 3 chỗ dành cho quản trị thì 20 không đủ.
     # Cấu hình nhỏ: máy 2 GB RAM còn phải chạy dự án khác. shared_buffers=32MB là số máy chủ thật đang chạy (đã đặt tay trên máy từ trước; 20/12/2026 đưa vào đây cho khớp).
-    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20", "-c", "work_mem=4MB"]
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30", "-c", "work_mem=4MB"]
     volumes:
       - pgdata:/var/lib/postgresql
     networks: [internal]
@@ -145,6 +146,10 @@ services:
       # Đọc tin riêng của người đã nhận tin hệ thống, chỉ để nhận diện từ chối (D19). MẶC ĐỊNH TẮT; tin chỉ nằm trong bộ nhớ.
       BRIDGE_INBOX_ENABLED: ${BRIDGE_INBOX_ENABLED:-false}
       BRIDGE_FRIEND_RECONCILE_ENABLED: ${BRIDGE_FRIEND_RECONCILE_ENABLED:-false}
+      # Đẩy bản sao tin đến sang hộp thư chung (nexagnet/hub). Để trống địa chỉ là TẮT; mỗi cầu nối một tên tài khoản riêng.
+      BRIDGE_HUB_URL: ${BRIDGE_HUB_URL:-}
+      BRIDGE_HUB_SECRET: ${BRIDGE_HUB_SECRET:-}
+      BRIDGE_HUB_ACCOUNT: ${BRIDGE_HUB_ACCOUNT:-}
       # Máy dùng chung chỉ có 2 GB: giới hạn vùng nhớ của Node để bộ nối không phình ra.
       NODE_OPTIONS: --max-old-space-size=80
     volumes:
