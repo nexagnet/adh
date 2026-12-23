@@ -49,7 +49,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${r.byAccount.isEmpty()}">Chưa có lời mời nào.</p>
+        <p class="muted empty" th:if="${r.byAccount.isEmpty()}">Chưa có lời mời nào.</p>
     </section>
 
     <section data-sub="Tin gửi mỗi ngày">
@@ -81,7 +81,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${r.errors.isEmpty()}">Không có tin lỗi trong thời gian này.</p>
+        <p class="muted empty" th:if="${r.errors.isEmpty()}">Không có tin lỗi trong thời gian này.</p>
     </section>
 
     <section data-sub="Nhóm Zalo">
@@ -94,7 +94,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${r.groups.isEmpty()}">Chưa có nhóm nào.</p>
+        <p class="muted empty" th:if="${r.groups.isEmpty()}">Chưa có nhóm nào.</p>
         <h3>Phó nhóm của nhóm tự tạo (30 ngày qua)</h3>
         <div class="table-wrap" th:if="${!r.deputies.isEmpty()}">
             <table class="compact-m">
@@ -102,7 +102,7 @@
                 <tr th:each="p : ${r.deputies}"><td th:text="${p.state}">OK</td><td th:text="${p.code}">(không có)</td><td th:text="${p.count}">0</td></tr>
             </table>
         </div>
-        <p class="muted" th:if="${r.deputies.isEmpty()}">Chưa có nhóm tự tạo nào trong 30 ngày qua.</p>
+        <p class="muted empty" th:if="${r.deputies.isEmpty()}">Chưa có nhóm tự tạo nào trong 30 ngày qua.</p>
     </section>
 </main>
 </body>

@@ -214,7 +214,7 @@
                     </th:block>
                 </td>
             </tr>
-            <tr th:if="${page.items.isEmpty()}"><td th:colspan="${columns.size()}" class="muted">Không tìm thấy khách phù hợp.</td></tr>
+            <tr th:if="${page.items.isEmpty()}"><td th:colspan="${columns.size()}" class="muted empty-cell"><strong th:if="${chips.isEmpty()}">Chưa có khách nào.</strong> <span th:if="${chips.isEmpty()}">Hãy nhập file đơn J&amp;T hoặc Viettel Post ở mục <a th:href="@{/imports}">Nhập đơn</a>, khách sẽ tự có ở đây.</span><strong th:unless="${chips.isEmpty()}">Không có khách nào khớp các điều kiện đang chọn.</strong> <a th:unless="${chips.isEmpty()}" th:href="@{${links.clearAll()}}">Xóa tất cả bộ lọc</a> để xem lại toàn bộ khách.</td></tr>
             </tbody>
         </table>
     </div>

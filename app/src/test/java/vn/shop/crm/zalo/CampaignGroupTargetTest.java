@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Nhóm Zalo theo khách, không theo chiến dịch (30/11/2026): cờ riêng của chiến dịch "cho gom vào nhóm mới tự tạo" đã bỏ. Còn kiểm nấc khách quay lại
+ * Nhóm Zalo theo khách, không theo chiến dịch (30/11/2026): cờ riêng của chiến dịch "cho gom vào nhóm mới tự tạo" đã bỏ. Còn kiểm mức khách quay lại
  * riêng của chiến dịch ở cùng tab Nhóm.
  */
 @Import(ZaloTestConfig.class)

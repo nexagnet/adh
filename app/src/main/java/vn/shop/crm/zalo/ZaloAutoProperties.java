@@ -12,7 +12,7 @@ import java.time.LocalTime;
  */
 @ConfigurationProperties(prefix = "app.zalo.auto")
 public record ZaloAutoProperties(
-        /* Công tắc thứ nhất (biến môi trường APP_ZALO_AUTO_ENABLED). Công tắc thứ hai là nấc chọn trên trang quản trị. */
+        /* Công tắc thứ nhất (biến môi trường APP_ZALO_AUTO_ENABLED). Công tắc thứ hai là mức chọn trên trang quản trị. */
         @DefaultValue("false") boolean enabled,
         /* Địa chỉ dịch vụ cầu nối (mạng nội bộ Docker) và khóa chung. */
         @DefaultValue("http://zalo-bridge:3100") String bridgeUrl,

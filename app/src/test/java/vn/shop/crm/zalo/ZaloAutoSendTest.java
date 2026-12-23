@@ -111,7 +111,7 @@ class ZaloAutoSendTest extends AbstractPostgresTest {
         return phone.charAt(phone.length() - 1) - '0';
     }
 
-    /** Bật hết mức cần để tự gửi: nấc bộ nối có nghe, công tắc tự gửi, chiến dịch đã duyệt. */
+    /** Bật hết mức cần để tự gửi: mức bộ nối có nghe, công tắc tự gửi, chiến dịch đã duyệt. */
     private void ready(ZaloMode mode) {
         cfg.setMode(mode, mode == ZaloMode.AUTO, "mẹ");
         messages.setEnabled(true, "mẹ");
@@ -171,7 +171,7 @@ class ZaloAutoSendTest extends AbstractPostgresTest {
     void nacOffHoacDungTayThiKhongGui() {
         messages.setEnabled(true, "mẹ");
         sender.approveCampaign(campaign, "mẹ");
-        assertThat(sender.step()).isEqualTo(Step.BLOCKED); // nấc bộ nối là Tắt
+        assertThat(sender.step()).isEqualTo(Step.BLOCKED); // mức bộ nối là Tắt
         cfg.setMode(ZaloMode.CONFIRM, false, "mẹ");
         cfg.trip("DUNG_TAY", "mẹ");
         assertThat(sender.step()).isEqualTo(Step.BLOCKED);

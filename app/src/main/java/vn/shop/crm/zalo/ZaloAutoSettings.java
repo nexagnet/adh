@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Nấc, hạn mức, cầu dao và nhật ký của bộ nối (D16, ADR-0002 mục 3.3–3.4). Lưu ở bảng cài đặt; mọi thay đổi ghi người làm.
+ * Mức, hạn mức, cầu dao và nhật ký của bộ nối (D16, ADR-0002 mục 3.3–3.4). Lưu ở bảng cài đặt; mọi thay đổi ghi người làm.
  * Nhật ký không có số điện thoại, tên hay uid.
  */
 @Service
@@ -77,16 +77,16 @@ public class ZaloAutoSettings {
         return clock;
     }
 
-    // ---------- nấc ----------
+    // ---------- mức ----------
 
-    /** Nấc người dùng chọn (chưa kể công tắc môi trường và cầu dao). Mặc định OFF. */
+    /** Mức người dùng chọn (chưa kể công tắc môi trường và cầu dao). Mặc định OFF. */
     public ZaloMode chosenMode() {
         return ZaloMode.parse(settings.get(MODE).orElse(null));
     }
 
     /**
-     * Nấc đang có hiệu lực: OFF nếu chưa bật biến môi trường hoặc cầu dao đang nhảy. Bật cần CẢ HAI công tắc
-     * (biến môi trường {@code APP_ZALO_AUTO_ENABLED} và nấc chọn ở trang quản trị).
+     * Mức đang có hiệu lực: OFF nếu chưa bật biến môi trường hoặc cầu dao đang nhảy. Bật cần CẢ HAI công tắc
+     * (biến môi trường {@code APP_ZALO_AUTO_ENABLED} và mức chọn ở trang quản trị).
      */
     public ZaloMode effectiveMode() {
         if (!props.enabled() || tripped()) {
@@ -96,7 +96,7 @@ public class ZaloAutoSettings {
     }
 
     /**
-     * Đổi nấc. {@link ZaloMode#AUTO} chỉ được chọn khi người bấm xác nhận đã chạy thử xong các điểm chưa kiểm chứng
+     * Đổi mức. {@link ZaloMode#AUTO} chỉ được chọn khi người bấm xác nhận đã chạy thử xong các điểm chưa kiểm chứng
      * (ADR-0002 mục 3.3): mặc định vẫn là {@link ZaloMode#CONFIRM}.
      */
     public void setMode(ZaloMode mode, boolean confirmedTestedAuto, String by) {

@@ -30,7 +30,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <p>Luồng: bộ nối báo "ai đó thành bạn" ({@link #poll}) → ghép với một lời mời đã nhắn qua số điện thoại, không ghép
  * được thì vào hàng đợi xử lý tay, người lạ thì chỉ ghi nhật ký → thêm vào nhóm đúng khu vực khi đủ điều kiện, còn hạn
- * mức và (ở nấc CONFIRM) đã có người duyệt ({@link #addNext}). Lỗi lạ làm cầu dao nhảy, không tự thử lại.
+ * mức và (ở mức CONFIRM) đã có người duyệt ({@link #addNext}). Lỗi lạ làm cầu dao nhảy, không tự thử lại.
  * Số điện thoại chỉ đi qua bộ nhớ lúc ghép, không được lưu ở đâu cả.
  */
 @Service
@@ -256,7 +256,7 @@ public class ZaloAutoService {
 
     // ---------- nghe sự kiện kết bạn ----------
 
-    /** Hỏi cầu nối, ghép từng sự kiện mới. Trả số sự kiện đã xử lý. Không làm gì khi nấc OFF hoặc cầu dao đang nhảy. */
+    /** Hỏi cầu nối, ghép từng sự kiện mới. Trả số sự kiện đã xử lý. Không làm gì khi mức OFF hoặc cầu dao đang nhảy. */
     public int poll() {
         return poll(null);
     }
@@ -393,7 +393,7 @@ public class ZaloAutoService {
     }
 
     /**
-     * Gắn uid vào lời mời, đánh dấu đã kết bạn nếu chưa, và đặt việc "thêm vào nhóm" theo nấc hiện tại:
+     * Gắn uid vào lời mời, đánh dấu đã kết bạn nếu chưa, và đặt việc "thêm vào nhóm" theo mức hiện tại:
      * AUTO = hàng đợi luôn; CONFIRM và LISTEN_ONLY = chờ người duyệt (LISTEN_ONLY thì người thêm tay).
      * Trả false nếu uid này đã gắn vào lời mời khác. Khách đã được gửi link nhóm tay (group_link_sent_at) thì chỉ gắn uid,
      * không xếp vào hàng thêm: khách sẽ tự vào bằng link, bộ nối không thêm lần nữa.
@@ -493,10 +493,10 @@ public class ZaloAutoService {
 
     // ---------- duyệt và thêm vào nhóm ----------
 
-    /** Người duyệt cho thêm khách này vào nhóm (nấc CONFIRM; AUTO không cần). Việc thêm vẫn theo hạn mức. */
+    /** Người duyệt cho thêm khách này vào nhóm (mức CONFIRM; AUTO không cần). Việc thêm vẫn theo hạn mức. */
     public void approve(long invitationId, String by) {
         if (!cfg.effectiveMode().adds()) {
-            throw new ImportException("Nấc hiện tại không cho bộ nối thêm người. Hãy thêm tay trên Zalo rồi bấm \"Đã vào nhóm\".");
+            throw new ImportException("Mức hiện tại không cho bộ nối thêm người. Hãy thêm tay trên Zalo rồi bấm \"Đã vào nhóm\".");
         }
         int n = jdbc.sql("""
                         UPDATE invitation SET zalo_add_state = 'QUEUED', zalo_approved_by = :by
@@ -541,7 +541,7 @@ public class ZaloAutoService {
     }
 
     /**
-     * Thêm TỐI ĐA MỘT người nếu được phép lúc này: nấc có thêm, cầu dao không nhảy, trong khung giờ, còn hạn mức ngày
+     * Thêm TỐI ĐA MỘT người nếu được phép lúc này: mức có thêm, cầu dao không nhảy, trong khung giờ, còn hạn mức ngày
      * và giờ, đủ khoảng cách. Mọi lần gọi Zalo (kể cả lỗi) tính vào hạn mức.
      */
     public Step addNext() {

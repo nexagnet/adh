@@ -50,7 +50,7 @@
 
         <section data-sub="Lịch sử gửi Zalo">
             <h2>Lịch sử gửi Zalo</h2>
-            <p class="muted" th:if="${zaloDeliveries.isEmpty()}">Chưa ghi nhận lần gửi Zalo nào.</p>
+            <p class="muted empty" th:if="${zaloDeliveries.isEmpty()}">Chưa ghi nhận lần gửi Zalo nào.</p>
             <div class="table-wrap" th:unless="${zaloDeliveries.isEmpty()}">
                 <table>
                     <caption>Lần gửi được hệ thống xác nhận (tối đa 50 lần gần nhất)</caption>

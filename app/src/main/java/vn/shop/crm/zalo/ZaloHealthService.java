@@ -107,7 +107,7 @@ public class ZaloHealthService implements ZaloTickHook {
 
     // ---------- tính dấu hiệu ----------
 
-    /** Các dấu hiệu hiện có. Rỗng khi bộ nối tắt (công tắc môi trường hoặc nấc OFF). Không gọi cầu nối, không ghi gì. */
+    /** Các dấu hiệu hiện có. Rỗng khi bộ nối tắt (công tắc môi trường hoặc mức OFF). Không gọi cầu nối, không ghi gì. */
     public synchronized List<Signal> signals() {
         Instant now = clock.instant();
         long account = ZaloAccountContext.current();

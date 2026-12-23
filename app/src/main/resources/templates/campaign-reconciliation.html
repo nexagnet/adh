@@ -12,7 +12,7 @@
                 <a class="btn secondary" th:href="@{/campaigns/{id}(id=${campaign.id},tab='doi-chieu',reconciliationPage=${reconcileRows.number})}">Cập nhật tiến độ và kết quả</a>
             </div>
         </header>
-        <p class="muted" th:if="${#lists.isEmpty(reconcileAccounts)}">Chưa có tài khoản Zalo để đối chiếu trong chiến dịch này.</p>
+        <p class="muted empty" th:if="${#lists.isEmpty(reconcileAccounts)}">Chưa có tài khoản Zalo để đối chiếu trong chiến dịch này.</p>
         <ul class="reconciliation-accounts" th:unless="${#lists.isEmpty(reconcileAccounts)}">
             <li class="stack" th:each="account : ${reconcileAccounts}"
                 th:with="job=${account.job}, running=${job != null and job.running}"
@@ -69,7 +69,7 @@
     <section class="panel stack">
         <h2>Kết quả đối chiếu</h2>
         <p class="hint">Sổ gửi của ADH ghi lại lượt gửi. Cột bên cạnh hiển thị trạng thái Zalo trả về khi đọc.</p>
-        <p class="muted" th:if="${#lists.isEmpty(reconcileRows.items)}">Trang này chưa có kết quả để hiển thị.</p>
+        <p class="muted empty" th:if="${#lists.isEmpty(reconcileRows.items)}">Trang này chưa có kết quả để hiển thị.</p>
         <div class="table-wrap" th:unless="${#lists.isEmpty(reconcileRows.items)}">
             <table>
                 <thead><tr><th scope="col">Khách</th><th scope="col">Tài khoản Zalo</th><th scope="col">Sổ gửi ADH</th><th scope="col">Trạng thái trên Zalo</th></tr></thead>

@@ -31,7 +31,7 @@ import java.util.Optional;
  *   <li>TỪ CHỐI nhưng chưa đủ chắc, AI lỗi, hết hạn mức hay trả sai khuôn: TẠM DỪNG mọi tin cho khách đó và báo mẹ, không bao giờ tự ghi từ chối;</li>
  *   <li>nhãn khác (muốn mua, khiếu nại, hỏi...): giao cho phần trả lời của trợ lý ({@link ReplyService}, D20; tắt mặc định, mode TẮT thì không làm gì).</li>
  * </ul>
- * Phần này KHÔNG gửi gì cho khách (chỉ ghi nhận việc; tin trả lời do {@code ZaloReplySender} gửi riêng, D20). Chỉ chạy khi bật đủ ba cờ (Adh, cầu nối, AI), nấc không phải OFF, cầu dao đóng và cầu nối đang nghe đúng tài
+ * Phần này KHÔNG gửi gì cho khách (chỉ ghi nhận việc; tin trả lời do {@code ZaloReplySender} gửi riêng, D20). Chỉ chạy khi bật đủ ba cờ (Adh, cầu nối, AI), mức không phải OFF, cầu dao đóng và cầu nối đang nghe đúng tài
  * khoản. Nội dung tin, mã Zalo và số điện thoại không vào log.
  */
 @Service

@@ -16,7 +16,7 @@
 
     <section data-sub="Đang dùng">
         <h2>Đang dùng</h2>
-        <p class="muted" th:if="${current.isEmpty()}">Chưa cài từ khóa nào, nên bộ lọc "đơn đổi" chưa dùng được.</p>
+        <p class="muted empty" th:if="${current.isEmpty()}">Chưa cài từ khóa nào, nên bộ lọc "đơn đổi" chưa dùng được.</p>
         <ul th:unless="${current.isEmpty()}">
             <li th:if="${!current.orderRef().isEmpty()}">Mã đơn của shop chứa: <strong th:text="${#strings.listJoin(current.orderRef(), ', ')}">doi</strong></li>
             <li th:if="${!current.goods().isEmpty()}">Tên hàng chứa: <strong th:text="${#strings.listJoin(current.goods(), ', ')}">đổi</strong></li>

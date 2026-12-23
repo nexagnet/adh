@@ -49,7 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * CHẾ ĐỘ THỬ (mặc định): dù công tắc tự gửi và các nấc tự động đều BẬT, hệ thống chỉ được liên hệ những số trong danh sách thử. Dữ liệu giả hoàn toàn:
+ * CHẾ ĐỘ THỬ (mặc định): dù công tắc tự gửi và các mức tự động đều BẬT, hệ thống chỉ được liên hệ những số trong danh sách thử. Dữ liệu giả hoàn toàn:
  * 0900000001..3 là "khách thật" (đã duyệt sẵn, đã có lời mời READY, y như tình trạng trên máy chủ), 0900000004..5 là số thử đã khai báo.
  */
 @Import(ZaloTestConfig.class)
@@ -154,7 +154,7 @@ class TestModeTest extends AbstractPostgresTest {
         cfg.reopen("test");
     }
 
-    /** Bật mọi thứ như trên máy chủ: nấc tự động, công tắc tự gửi, chiến dịch đã duyệt. */
+    /** Bật mọi thứ như trên máy chủ: mức tự động, công tắc tự gửi, chiến dịch đã duyệt. */
     private void everythingOn() {
         cfg.setMode(ZaloMode.AUTO, true, "mẹ");
         messages.setEnabled(true, "mẹ");

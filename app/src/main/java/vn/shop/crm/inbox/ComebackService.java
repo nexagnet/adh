@@ -27,7 +27,7 @@ import java.util.Optional;
  * <p>Quy tắc dữ liệu: số điện thoại và dòng sổ từ chối (mã băm) KHÔNG bao giờ bị xóa. Gỡ "không nhắn nữa" chỉ là đánh dấu đã gỡ kèm giờ
  * ({@link ContactService#liftOptOut}); khách từ chối lần nữa thì dòng được kích hoạt lại; dòng ERASED không bao giờ gỡ được.
  *
- * <p>Ba nấc ({@link Mode}), mặc định TẮT. TẮT: không đọc gì thêm, không gọi AI cho người từng từ chối. CHỈ TẠO VIỆC: AI gắn nhãn, việc nổi
+ * <p>Ba mức ({@link Mode}), mặc định TẮT. TẮT: không đọc gì thêm, không gọi AI cho người từng từ chối. CHỈ TẠO VIỆC: AI gắn nhãn, việc nổi
  * bật cho mẹ kèm đơn đã mua, không đổi gì trong sổ. TỰ ĐỘNG: AI chắc từ ngưỡng (0,85) là MUON_MUA thì tự gỡ cờ, đưa khách vào hàng chờ vào
  * nhóm (cùng đường ống thêm nhóm, hạn mức và cầu dao như khách thường) và xếp MỘT tin mẫu cố định ({@code ZaloWelcomeSender}). Chỉ khi chính khách
  * nhắn trước; tối đa MỘT lần tự gỡ cho một khách trong 30 ngày; luôn có nút Hoàn tác. TU_CHOI thì giữ nguyên cờ, không trả lời.
@@ -77,7 +77,7 @@ public class ComebackService {
             }
         }
 
-        /** Nấc người dùng chọn cho chiến dịch; rỗng = theo hệ thống (null). Giá trị lạ là lỗi. */
+        /** Mức người dùng chọn cho chiến dịch; rỗng = theo hệ thống (null). Giá trị lạ là lỗi. */
         public static Mode ofCampaign(String v) {
             if (v == null || v.isBlank()) {
                 return null;
@@ -85,11 +85,11 @@ public class ComebackService {
             try {
                 return valueOf(v.strip());
             } catch (IllegalArgumentException e) {
-                throw new ImportException("Nấc khách quay lại không đúng.");
+                throw new ImportException("Mức khách quay lại không đúng.");
             }
         }
 
-        /** Nấc THẤP hơn trong hai nấc (OFF &lt; TASKS &lt; AUTO). */
+        /** Mức THẤP hơn trong hai mức (OFF &lt; TASKS &lt; AUTO). */
         static Mode lower(Mode a, Mode b) {
             return a.ordinal() <= b.ordinal() ? a : b;
         }
@@ -97,7 +97,7 @@ public class ComebackService {
 
     public enum Reason {
         AI_CHAC("AI chắc khách muốn mua"),
-        CHI_TAO_VIEC("Khách muốn mua (đang ở nấc chỉ tạo việc)"),
+        CHI_TAO_VIEC("Khách muốn mua (đang ở mức chỉ tạo việc)"),
         CHUA_CHAC("AI nghĩ khách muốn mua nhưng chưa đủ chắc"),
         NHAN_KHAC("Khách nhắn lại (hỏi hoặc phàn nàn)"),
         AI_LOI("Chưa nhờ được AI đọc tin này"),
@@ -162,19 +162,19 @@ public class ComebackService {
         this.tx = tx;
     }
 
-    // ---------- nấc ----------
+    // ---------- mức ----------
 
     public Mode mode() {
         return Mode.parse(settings.get(MODE_KEY).orElse(null));
     }
 
-    /** Nấc riêng của chiến dịch (null = theo hệ thống). */
+    /** Mức riêng của chiến dịch (null = theo hệ thống). */
     public Mode campaignMode(long campaignId) {
         return Mode.ofCampaign(jdbc.sql("SELECT comeback_mode FROM invitation_campaign WHERE id = :id").param("id", campaignId)
                 .query(String.class).optional().orElse(null));
     }
 
-    /** Người dùng đặt nấc riêng cho chiến dịch (null = theo hệ thống). Không nới được nấc chung: nấc có hiệu lực luôn là nấc thấp hơn. */
+    /** Người dùng đặt mức riêng cho chiến dịch (null = theo hệ thống). Không nới được mức chung: mức có hiệu lực luôn là mức thấp hơn. */
     public void saveCampaignMode(long campaignId, Mode mode, String by) {
         int n = jdbc.sql("UPDATE invitation_campaign SET comeback_mode = :m WHERE id = :id")
                 .param("m", mode == null ? null : mode.name(), java.sql.Types.VARCHAR).param("id", campaignId).update();
@@ -184,7 +184,7 @@ public class ComebackService {
     }
 
     /**
-     * Nấc có hiệu lực cho khách của một lời mời: THẤP hơn của hệ thống và của chiến dịch. Chiến dịch chỉ làm chặt hơn, không bao giờ nới.
+     * Mức có hiệu lực cho khách của một lời mời: THẤP hơn của hệ thống và của chiến dịch. Chiến dịch chỉ làm chặt hơn, không bao giờ nới.
      */
     public Mode effective(long invitationId) {
         Mode result = mode();
@@ -206,17 +206,17 @@ public class ComebackService {
         return settings.get(TASKS_TRIED_KEY).isPresent();
     }
 
-    /** Đổi nấc. TỰ ĐỘNG chỉ được chọn sau khi đã chạy nấc CHỈ TẠO VIỆC và người chọn tick xác nhận đã xem các việc. */
+    /** Đổi mức. TỰ ĐỘNG chỉ được chọn sau khi đã chạy mức CHỈ TẠO VIỆC và người chọn tick xác nhận đã xem các việc. */
     public void setMode(Mode mode, boolean confirmed, String by) {
         if (mode == Mode.TASKS) {
             settings.set(TASKS_TRIED_KEY, java.time.Instant.now().toString(), by);
         }
         if (mode == Mode.AUTO) {
             if (!tasksTried()) {
-                throw new ImportException("Hãy chạy nấc \"Chỉ tạo việc\" một thời gian và xem các việc AI tạo trước khi bật tự động.");
+                throw new ImportException("Hãy chạy mức \"Chỉ tạo việc\" một thời gian và xem các việc AI tạo trước khi bật tự động.");
             }
             if (!confirmed) {
-                throw new ImportException("Hãy tick ô xác nhận đã xem các việc ở nấc \"Chỉ tạo việc\" trước khi bật tự động.");
+                throw new ImportException("Hãy tick ô xác nhận đã xem các việc ở mức \"Chỉ tạo việc\" trước khi bật tự động.");
             }
         }
         settings.set(MODE_KEY, mode.name(), by);
@@ -244,7 +244,7 @@ public class ComebackService {
     }
 
     /**
-     * Quyết định theo kết quả AI. {@code canAdd}: bộ nối đang ở nấc cho phép thêm nhóm (nếu không thì không tự gỡ, chỉ tạo việc).
+     * Quyết định theo kết quả AI. {@code canAdd}: bộ nối đang ở mức cho phép thêm nhóm (nếu không thì không tự gỡ, chỉ tạo việc).
      * Không bao giờ ném lỗi vì "bị chặn": thành việc cho mẹ.
      */
     public Result handle(Candidate c, Verdict v, String text, boolean canAdd, double threshold) {

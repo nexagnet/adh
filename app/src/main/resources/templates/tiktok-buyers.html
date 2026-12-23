@@ -41,7 +41,7 @@
         </form>
     </section>
 
-    <p class="muted" th:if="${rows.isEmpty()}">Chưa có khách TikTok nào. Khi nhập file đơn TikTok, chọn thêm các cột người mua và bấm lưu khách TikTok.</p>
+    <p class="muted empty" th:if="${rows.isEmpty()}">Chưa có khách TikTok nào. Khi nhập file đơn TikTok, chọn thêm các cột người mua và bấm lưu khách TikTok.</p>
     <div class="table-wrap" th:if="${!rows.isEmpty()}">
         <table>
             <tr><th>Khách</th><th>Số đơn</th><th>Đơn đầu</th><th>Đơn gần nhất</th><th>Đã mua</th><th></th></tr>

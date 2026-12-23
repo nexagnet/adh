@@ -76,7 +76,7 @@
                       <li th:each="f : ${fits}"><strong th:text="${f.name}">Nhóm 1</strong> – <span th:text="${f.scopeLabel}">Chung</span>,
                           <span th:text="${f.statusLabel}">Đang nhận khách</span><span th:if="${f.openNow}">, còn khoảng <span th:text="${f.spotsLeft}">3</span> chỗ</span></li>
                   </ul>
-                  <p class="muted" th:if="${fits.isEmpty()}">Chưa có nhóm nào hợp với tỉnh này. Hãy mở nhóm mới ở mục <a th:href="@{/groups}">Nhóm Zalo</a>.</p>
+                  <p class="muted empty" th:if="${fits.isEmpty()}">Chưa có nhóm nào hợp với tỉnh này. Hãy mở nhóm mới ở mục <a th:href="@{/groups}">Nhóm Zalo</a>.</p>
               </div>
               <p class="muted" th:if="${selected == null}">Chọn một tỉnh trên bản đồ hoặc trong bảng "Số khách theo tỉnh" bên dưới để xem chi tiết.</p>
             </div>
@@ -120,7 +120,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${data.ranking.isEmpty()}">Chưa có khách nào có khu vực rõ. Hãy nhập đơn hoặc bấm "Tính lại" ở <a th:href="@{/customers}">danh sách khách</a>.</p>
+        <p class="muted empty" th:if="${data.ranking.isEmpty()}">Chưa có khách nào có khu vực rõ. Hãy nhập đơn hoặc bấm "Tính lại" ở <a th:href="@{/customers}">danh sách khách</a>.</p>
     </div>
 </main>
 <script th:src="@{/vendor/leaflet/leaflet.js}"></script>
