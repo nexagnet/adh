@@ -66,6 +66,11 @@ public class JevProductClassifier implements ProductClassifierBackend {
     }
 
     @Override
+    public String version() {
+        return "jev " + gate.model();
+    }
+
+    @Override
     public Optional<List<ProductAiClassifier.Suggestion>> classify(List<ProductAiClassifier.Item> items) {
         if (!enabled()) {
             return Optional.empty();

@@ -182,10 +182,14 @@ class ProductGroupTikTokTest extends AbstractPostgresTest {
 
     // ---------------- AI ----------------
 
+    @Autowired
+    ProductCatalog catalog;
+
     private ProductGroupService withAi(AiClient client, boolean enabled) {
         AiProperties props = new AiProperties(enabled, "khoa", "m", "https://api.deepseek.com", 100, 10, 300);
-        return new ProductGroupService(jdbc, new ProductClassifiers(Map.of("llm", ProductClassifierBackend.of(
-                new ProductAiClassifier(new AiGate(client, props, usage, Clock.systemUTC())))), "llm"));
+        ProductClassifiers ai = new ProductClassifiers(Map.of("llm", ProductClassifierBackend.of(
+                new ProductAiClassifier(new AiGate(client, props, usage, Clock.systemUTC())))), "llm");
+        return new ProductGroupService(jdbc, ai, new GoldenGoodsService(jdbc, ai, catalog));
     }
 
     @Test

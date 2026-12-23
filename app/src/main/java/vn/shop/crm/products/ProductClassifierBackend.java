@@ -15,11 +15,20 @@ public interface ProductClassifierBackend {
 
     boolean enabled();
 
+    /** Tên kèm phiên bản mô hình: đổi phiên bản thì điểm chấm theo bộ tên hàng mẫu hết hiệu lực. */
+    default String version() {
+        return name();
+    }
+
     /** Đề xuất cho một lô (tối đa {@link ProductAiClassifier#BATCH} mục). Rỗng nếu tắt, hết trần hoặc lỗi. */
     Optional<List<ProductAiClassifier.Suggestion>> classify(List<ProductAiClassifier.Item> items);
 
     /** Bọc bộ phân loại dùng mô hình ngôn ngữ chung của repo ({@code AiGate}). */
     static ProductClassifierBackend of(ProductAiClassifier llm) {
+        return of(llm, "");
+    }
+
+    static ProductClassifierBackend of(ProductAiClassifier llm, String model) {
         return new ProductClassifierBackend() {
             @Override
             public String name() {
@@ -29,6 +38,11 @@ public interface ProductClassifierBackend {
             @Override
             public boolean enabled() {
                 return llm.enabled();
+            }
+
+            @Override
+            public String version() {
+                return "llm " + model;
             }
 
             @Override

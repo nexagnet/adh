@@ -58,6 +58,7 @@ public class ProductGroupService {
 
     private final JdbcClient jdbc;
     private final ProductClassifiers ai;
+    private final GoldenGoodsService golden;
     private final java.util.concurrent.ExecutorService runner = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "nhom-hang-ai");
         t.setDaemon(true);
@@ -71,14 +72,16 @@ public class ProductGroupService {
     public record GoodsRulesChanged() {
     }
 
-    public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai) {
-        this(jdbc, ai, e -> { });
+    public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai, GoldenGoodsService golden) {
+        this(jdbc, ai, golden, e -> { });
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai, org.springframework.context.ApplicationEventPublisher events) {
+    public ProductGroupService(JdbcClient jdbc, ProductClassifiers ai, GoldenGoodsService golden,
+                               org.springframework.context.ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.ai = ai;
+        this.golden = golden;
         this.events = events;
     }
 
@@ -448,6 +451,9 @@ public class ProductGroupService {
      */
     public long startGoodsRun(String provider, String by, boolean shadow) {
         var backend = ai.enabled(provider).orElseThrow(() -> new ImportException("Nhà cung cấp AI này đang tắt hoặc chưa có khóa."));
+        if (!shadow) {
+            golden.requireGoodEnough(backend.name());
+        }
         long id;
         try {
             id = jdbc.sql("""
@@ -544,6 +550,7 @@ public class ProductGroupService {
         if (!"DONE".equals(status)) {
             throw new ImportException("Lần chạy chưa xong, hãy chờ nó xong rồi bật dùng thật.");
         }
+        golden.requireGoodEnough(jdbc.sql("SELECT provider FROM goods_ai_run WHERE id = :id").param("id", id).query(String.class).single());
         int n = jdbc.sql("UPDATE goods_ai_rule SET applied = TRUE WHERE run_id = :id AND agrees AND confidence >= :m AND NOT applied")
                 .param("id", id).param("m", RUN_MIN_CONFIDENCE).update();
         jdbc.sql("UPDATE goods_ai_run SET shadow = FALSE, applied = applied + :n, skipped = GREATEST(0, skipped - :n) WHERE id = :id")

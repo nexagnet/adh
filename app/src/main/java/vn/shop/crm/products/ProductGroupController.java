@@ -21,11 +21,36 @@ public class ProductGroupController {
     private final ProductGroupService groups;
     private final ProductCatalog catalog;
     private final GoodsAnalysisService analysis;
+    private final GoldenGoodsService golden;
 
-    public ProductGroupController(ProductGroupService groups, ProductCatalog catalog, GoodsAnalysisService analysis) {
+    public ProductGroupController(ProductGroupService groups, ProductCatalog catalog, GoodsAnalysisService analysis,
+                                  GoldenGoodsService golden) {
         this.groups = groups;
         this.catalog = catalog;
         this.analysis = analysis;
+        this.golden = golden;
+    }
+
+    @PostMapping("/golden")
+    public String saveGolden(@RequestParam String goods, @RequestParam(name = "group", required = false) List<String> names,
+                             @RequestParam(defaultValue = "false") boolean exchange, Principal user, RedirectAttributes redirect) {
+        golden.save(goods, parse(names), exchange, by(user));
+        redirect.addFlashAttribute("done", "Đã lưu vào bộ tên hàng mẫu.");
+        return "redirect:/product-groups#bo-mau";
+    }
+
+    @PostMapping("/golden/remove")
+    public String removeGolden(@RequestParam String goods, RedirectAttributes redirect) {
+        golden.remove(goods);
+        redirect.addFlashAttribute("done", "Đã bỏ tên hàng này khỏi bộ mẫu.");
+        return "redirect:/product-groups#bo-mau";
+    }
+
+    @PostMapping("/golden/score")
+    public String scoreGolden(@RequestParam(required = false) String provider, Principal user, RedirectAttributes redirect) {
+        golden.startScoring(provider, by(user));
+        redirect.addFlashAttribute("done", "Đang chấm điểm ở nền. Trang tự làm mới.");
+        return "redirect:/product-groups#bo-mau";
     }
 
     @PostMapping("/images")
@@ -106,6 +131,11 @@ public class ProductGroupController {
         model.addAttribute("otherGoods", groups.otherGoods(30));
         model.addAttribute("noGoods", groups.shipmentsWithoutGoods());
         model.addAttribute("bulkMin", (int) Math.round(ProductGroupService.BULK_AI_MIN * 100));
+        model.addAttribute("goldenRows", golden.examples());
+        model.addAttribute("goldenCandidates", golden.candidates(20));
+        model.addAttribute("goldenScores", golden.scores());
+        model.addAttribute("goldenProgress", golden.progress());
+        model.addAttribute("goldenMin", GoldenGoodsService.MIN_FOR_GATE);
         return "product-groups";
     }
 
