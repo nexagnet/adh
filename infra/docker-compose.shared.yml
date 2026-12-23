@@ -145,6 +145,10 @@ services:
       # Đọc tin riêng của người đã nhận tin hệ thống, chỉ để nhận diện từ chối (D19). MẶC ĐỊNH TẮT; tin chỉ nằm trong bộ nhớ.
       BRIDGE_INBOX_ENABLED: ${BRIDGE_INBOX_ENABLED:-false}
       BRIDGE_FRIEND_RECONCILE_ENABLED: ${BRIDGE_FRIEND_RECONCILE_ENABLED:-false}
+      # Đẩy bản sao tin đến sang hộp thư chung (nexagnet/hub). Để trống địa chỉ là TẮT; mỗi cầu nối một tên tài khoản riêng.
+      BRIDGE_HUB_URL: ${BRIDGE_HUB_URL:-}
+      BRIDGE_HUB_SECRET: ${BRIDGE_HUB_SECRET:-}
+      BRIDGE_HUB_ACCOUNT: ${BRIDGE_HUB_ACCOUNT:-}
       # Máy dùng chung chỉ có 2 GB: giới hạn vùng nhớ của Node để bộ nối không phình ra.
       NODE_OPTIONS: --max-old-space-size=80
     volumes:

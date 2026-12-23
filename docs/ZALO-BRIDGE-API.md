@@ -36,7 +36,7 @@ Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì c�
 Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự án `hub`; Adh không tham gia và vẫn đọc `GET /inbox` như cũ. Không gửi gì cho Zalo.
 
 - Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Tin tài khoản tự gửi, ảnh, nhãn dán, ghi âm không được chuyển.
-- Bật bằng ba biến: `BRIDGE_HUB_URL` (https; http chỉ dùng trong cùng máy), `BRIDGE_HUB_SECRET` (từ 32 ký tự, trùng `HUB_INGEST_SECRET` của hub), `BRIDGE_HUB_ACCOUNT` (tên tự đặt như `zalo-1`, không phải mã Zalo). Để trống địa chỉ là tắt; khai báo sai thì chỉ phần này tắt và log ghi lý do.
+- Bật bằng ba biến: `BRIDGE_HUB_URL` (https; http chỉ dùng trong cùng máy), `BRIDGE_HUB_SECRET` (từ 32 ký tự, trùng `HUB_INGEST_SECRET` của hub), `BRIDGE_HUB_ACCOUNT` (tên tự đặt như `zalo-1`, không phải mã Zalo; mỗi cầu nối một tên riêng, dùng chung thì mã tin có thể trùng). Trên máy chủ đặt trong `infra/.env`; cầu nối 2 của `docker-compose.zalo-2.yml` dùng tên biến có đuôi `_2`. Để trống địa chỉ là tắt; khai báo sai thì chỉ phần này tắt và log ghi lý do.
 - Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin cũ nhất và ghi số lượng vào log; Adh không bị ảnh hưởng.
 - Hub chống trùng theo mã tin Zalo; tin thiếu mã dùng `seq-<số>`.
 
