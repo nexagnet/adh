@@ -310,6 +310,7 @@ Dữ liệu trên máy chủ là **khách thật** (khoảng 636 khách, trong �
 Trang `/performance`. Mỗi chiến dịch một dòng phễu: **đã mời → đã kết bạn → đã vào nhóm → người mua và lần mua → doanh thu**. "Lần mua qua nhóm" là lần giao thành công **sau khi vào nhóm** (và trước khi rời nhóm). Doanh thu là tổng tiền thu hộ trong file "Lịch sử đối soát" của J&T; lần mua chưa đối soát vẫn đếm nhưng chưa có tiền.
 
 - **Hệ thống không có đơn TikTok**, nên không đo được doanh thu TikTok thật. So với TikTok bằng: **mức phí TikTok hòa vốn** = (ưu đãi + ship miễn) / giá TikTok ước tính (nếu TikTok thu nhiều hơn mức này thì bán qua nhóm có lời hơn); **lời lỗ cụ thể** khi bạn nhập "TikTok thu bao nhiêu %"; và **so sánh mua lại trong 30 ngày** giữa khách vào nhóm và khách được mời nhưng chưa vào nhóm. Bốn giá trị bạn nhập tay: % ưu đãi (mặc định 10), miễn ship, % TikTok thu, tiền tố mã đơn của đơn qua nhóm.
+- **Mức ưu đãi dùng chung (23/12/2026):** % giảm so với TikTok và miễn ship đặt MỘT chỗ ở trang này (mục "Mức ưu đãi dùng chung"). Tin mời, tin chào nhóm và bảng thông tin của trợ lý AI viết chỗ điền `{uu_dai}` thì tự thành ví dụ "giảm 10% so với TikTok, miễn ship". Đổi mức khi còn chiến dịch chưa lưu trữ dùng `{uu_dai}` thì phải tick xác nhận. Trang liệt kê nơi nào còn ghi cứng con số; câu đang lưu có số cứng **không** tự đổi, phải sửa tay.
 - Số liệu trang này **chỉ là số tổng hợp**, không tên, không số điện thoại; bản xuất CSV và bản cho AI ẩn ô dưới 5 người vào nhóm.
 - Việc chờ bạn quyết: xem mục 9.
 

@@ -18,7 +18,7 @@
     <div class="notice info" th:if="${overview.estimated()}">
         <strong>Số mua là ước tính.</strong>
         Chưa đặt tiền tố mã đơn của đơn bán qua nhóm, nên hệ thống tính mọi lần mua giao thành công của khách <em>sau khi họ vào nhóm</em>
-        (có thể gồm đơn khách tự đặt ngoài nhóm). Đặt tiền tố ở phần "Giá trị để tính" bên dưới để có số chính xác.
+        (có thể gồm đơn khách tự đặt ngoài nhóm). Đặt tiền tố ở phần "Mức ưu đãi dùng chung và giá trị để tính" bên dưới để có số chính xác.
     </div>
 
     <div class="cards c5">
@@ -94,11 +94,13 @@
         </table>
     </section>
 
-    <section class="panel stack" data-sub="Giá trị để tính">
-        <h2>Giá trị để tính</h2>
+    <section class="panel stack" id="uu-dai" data-sub="Mức ưu đãi dùng chung">
+        <h2>Mức ưu đãi dùng chung và giá trị để tính</h2>
+        <p class="hint">Mức giảm và miễn ship chỉ đặt ở đây. Chỗ nào viết <strong>{uu_dai}</strong> sẽ tự thành "<strong th:text="${offerPhrase}">giảm 10% so với TikTok, miễn ship</strong>":
+            tin mời riêng, tin chào nhóm, bảng thông tin của trợ lý AI. Trang này cũng tính lời lỗ theo mức đó.</p>
         <form th:action="@{/performance/settings}" method="post" class="stack">
             <div class="formrow">
-                <label class="field">Ưu đãi khi mua qua nhóm so với TikTok (%)
+                <label class="field">Giảm bao nhiêu % so với TikTok khi mua qua nhóm (0 là không giảm)
                     <input type="text" inputmode="decimal" name="discount" required maxlength="5" th:value="${settings.discountPercent}"></label>
                 <label class="field">TikTok thu bao nhiêu % giá bán (hoa hồng và các phí; để trống nếu chưa biết)
                     <input type="text" inputmode="decimal" name="fee" maxlength="5" th:value="${settings.tiktokFeePercent}"></label>
@@ -107,8 +109,19 @@
             </div>
             <label class="check"><input type="checkbox" name="freeShip" value="true" th:checked="${settings.freeShip}"> Đơn qua nhóm miễn ship (shop trả cước vận chuyển)</label>
             <p class="muted small">Muốn tách đơn qua nhóm khỏi đơn khác thì khi tạo đơn gửi J&amp;T hoặc Viettel Post, ghi mã đơn hàng bắt đầu bằng tiền tố này (ví dụ NHOM-0123). Sau khi nhập file, các đơn đó được tính là bán qua nhóm.</p>
+            <div class="notice warn" th:if="${!offerCampaigns.isEmpty()}">
+                <p>Đổi mức giảm hoặc miễn ship sẽ đổi luôn tin chưa gửi của các chiến dịch: <strong th:text="${#strings.listJoin(offerCampaigns, ', ')}">Đợt 1</strong>. Khách đã nhận tin thì giữ lời hứa cũ.</p>
+                <label class="check"><input type="checkbox" name="confirmCampaigns" value="true"> Tôi đồng ý đổi tin của các chiến dịch này</label>
+            </div>
             <div class="actions"><button type="submit" class="btn">Lưu</button></div>
         </form>
+        <h3>Nơi đang nhắc tới ưu đãi</h3>
+        <div class="table-wrap"><table>
+            <tr><th>Nơi</th><th>Có tự đổi không</th></tr>
+            <tr th:each="p : ${offerPlaces}"><td th:text="${p.name}">Tin mời</td>
+                <td><strong th:if="${p.warn}">Cần sửa: </strong><span th:text="${p.status}">Tự đổi theo mức chung</span></td></tr>
+        </table></div>
+        <p class="muted small">Nơi ghi cứng con số thì phải tự sửa: thay phần ưu đãi bằng {uu_dai}. Chiến dịch đã bắt đầu gửi thì không sửa được Tin 1, muốn đi theo mức chung hãy tạo chiến dịch mới.</p>
     </section>
 </main>
 </body>

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.shop.crm.common.CsvOut;
+import vn.shop.crm.common.GroupOffer;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -23,9 +24,13 @@ import java.util.List;
 public class PerformanceController {
 
     private final PerformanceService performance;
+    private final OfferUsage usage;
+    private final GroupOffer offer;
 
-    public PerformanceController(PerformanceService performance) {
+    public PerformanceController(PerformanceService performance, OfferUsage usage, GroupOffer offer) {
         this.performance = performance;
+        this.usage = usage;
+        this.offer = offer;
     }
 
     @GetMapping("/performance")
@@ -36,15 +41,20 @@ public class PerformanceController {
         model.addAttribute("settings", overview.settings());
         model.addAttribute("minCell", PerformanceService.MIN_CELL);
         model.addAttribute("cohortDays", PerformanceService.COHORT_DAYS);
+        model.addAttribute("offerPhrase", offer.phrase());
+        model.addAttribute("offerPlaces", usage.places());
+        model.addAttribute("offerCampaigns", usage.followingCampaigns());
         return "performance";
     }
 
     @PostMapping("/performance/settings")
     public String save(@RequestParam String discount, @RequestParam(defaultValue = "false") boolean freeShip,
                        @RequestParam(required = false) String fee, @RequestParam(required = false) String prefix,
+                       @RequestParam(defaultValue = "false") boolean confirmCampaigns,
                        Principal user, RedirectAttributes redirect) {
+        usage.requireConfirmed(PerformanceService.parseDiscount(discount), freeShip, confirmCampaigns);
         performance.save(discount, freeShip, fee, prefix, user == null ? "admin" : user.getName());
-        redirect.addFlashAttribute("flash", "Đã lưu các giá trị tính toán.");
+        redirect.addFlashAttribute("flash", "Đã lưu. Mức ưu đãi dùng chung: " + offer.phrase() + ".");
         return "redirect:/performance";
     }
 

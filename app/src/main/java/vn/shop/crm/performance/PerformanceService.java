@@ -2,7 +2,9 @@ package vn.shop.crm.performance;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import vn.shop.crm.common.AppSettings;
+import vn.shop.crm.common.GroupOffer;
 import vn.shop.crm.common.ImportException;
 import vn.shop.crm.geo.GeoArea;
 
@@ -38,8 +40,6 @@ public class PerformanceService {
     /** Số ngày quan sát mua lại sau khi nhận lời mời, để so khách vào nhóm với khách không vào nhóm. */
     public static final int COHORT_DAYS = 30;
 
-    static final String KEY_DISCOUNT = "performance.group_discount_percent";
-    static final String KEY_FREE_SHIP = "performance.free_ship";
     static final String KEY_FEE = "performance.tiktok_fee_percent";
     static final String KEY_PREFIX = "performance.group_order_prefix";
 
@@ -71,19 +71,20 @@ public class PerformanceService {
 
     private final JdbcClient jdbc;
     private final AppSettings settings;
+    private final GroupOffer offer;
 
-    public PerformanceService(JdbcClient jdbc, AppSettings settings) {
+    public PerformanceService(JdbcClient jdbc, AppSettings settings, GroupOffer offer) {
         this.jdbc = jdbc;
+        this.offer = offer;
         this.settings = settings;
     }
 
     // ---- giá trị chủ shop nhập ----
 
     public PerformanceSettings settings() {
-        PerformanceSettings d = PerformanceSettings.defaults();
         return new PerformanceSettings(
-                number(KEY_DISCOUNT).orElse(d.discountPercent()),
-                settings.get(KEY_FREE_SHIP).map("true"::equals).orElse(d.freeShip()),
+                offer.discountPercent(),
+                offer.freeShip(),
                 number(KEY_FEE).orElse(null),
                 settings.get(KEY_PREFIX).orElse(""));
     }
@@ -98,16 +99,22 @@ public class PerformanceService {
         });
     }
 
-    /** Lưu các giá trị tính toán. Ném {@link ImportException} (thông báo tiếng Việt) khi nhập sai. */
+    /** Đọc ô phần trăm ưu đãi người dùng gõ. Ném {@link ImportException} khi trống hoặc sai. */
+    static BigDecimal parseDiscount(String text) {
+        return parse(text, "Ưu đãi", 0, GroupOffer.MAX_DISCOUNT)
+                .orElseThrow(() -> new ImportException("Hãy nhập % ưu đãi khi mua qua nhóm (từ 0 đến 90)."));
+    }
+
+    /** Lưu mức ưu đãi dùng chung và các giá trị tính toán, trọn gói (tin gửi giữa chừng không thấy nửa mức cũ nửa mức mới). Ném {@link ImportException} (thông báo tiếng Việt) khi nhập sai. */
+    @Transactional
     public void save(String discount, boolean freeShip, String fee, String prefix, String by) {
-        BigDecimal d = parse(discount, "Ưu đãi", 0, 90).orElseThrow(() -> new ImportException("Hãy nhập % ưu đãi khi mua qua nhóm (từ 0 đến 90)."));
+        BigDecimal d = parseDiscount(discount);
         Optional<BigDecimal> f = parse(fee, "Phí TikTok", 0, 60);
         String p = prefix == null ? "" : prefix.strip().toUpperCase(Locale.ROOT);
         if (!PREFIX.matcher(p).matches()) {
             throw new ImportException("Tiền tố mã đơn chỉ gồm chữ không dấu, số, gạch ngang và gạch dưới, tối đa 20 ký tự.");
         }
-        settings.set(KEY_DISCOUNT, d.toPlainString(), by);
-        settings.set(KEY_FREE_SHIP, String.valueOf(freeShip), by);
+        offer.save(d, freeShip, by);
         settings.set(KEY_FEE, f.map(BigDecimal::toPlainString).orElse(""), by);
         settings.set(KEY_PREFIX, p, by);
     }

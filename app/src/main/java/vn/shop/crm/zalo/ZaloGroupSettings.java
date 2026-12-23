@@ -2,6 +2,7 @@ package vn.shop.crm.zalo;
 
 import org.springframework.stereotype.Service;
 import vn.shop.crm.common.AppSettings;
+import vn.shop.crm.common.GroupOffer;
 import vn.shop.crm.common.ImportException;
 
 import java.time.Instant;
@@ -25,21 +26,23 @@ public class ZaloGroupSettings {
     /** Link gian hàng TikTok Shop mặc định (chủ dự án đưa 24/11/2026); sửa ở trang /zalo, không cứng trong mã gửi. */
     public static final String DEFAULT_SHOP_LINK = "https://vt.tiktok.com/ZSsYdPXfU/?page=TikTokShop";
 
-    /** Tin chào đầu nhóm mặc định. Mỗi dòng là một đoạn ngắn; {link} được thay bằng link gian hàng. Không chê TikTok, không nhận là người. */
+    /** Tin chào đầu nhóm mặc định. Mỗi dòng là một đoạn ngắn; {link} được thay bằng link gian hàng, {uu_dai} bằng mức ưu đãi dùng chung. Không chê TikTok, không nhận là người. */
     public static final String DEFAULT_WELCOME = """
             Dạ em là trợ lý AI của shop áo điều hòa Minh Hiệp, chào mừng cả nhà vào nhóm ạ.
-            Mua áo điều hòa và phụ kiện trong nhóm có ưu đãi riêng, miễn ship ạ. Cả nhà cần hướng dẫn dùng áo thì cứ nhắn vào nhóm nhé.
+            Mua áo điều hòa và phụ kiện trong nhóm được {uu_dai} ạ. Cả nhà cần hướng dẫn dùng áo thì cứ nhắn vào nhóm nhé.
             Cả nhà xem sản phẩm ở gian hàng của shop: {link}""";
     static final int MAX_WELCOME = 1000;
 
     private final AppSettings settings;
     private final ZaloGroupProperties props;
     private final ZaloAutoSettings auto;
+    private final GroupOffer offer;
 
-    public ZaloGroupSettings(AppSettings settings, ZaloGroupProperties props, ZaloAutoSettings auto) {
+    public ZaloGroupSettings(AppSettings settings, ZaloGroupProperties props, ZaloAutoSettings auto, GroupOffer offer) {
         this.settings = settings;
         this.props = props;
         this.auto = auto;
+        this.offer = offer;
     }
 
     public ZaloGroupProperties props() {
@@ -145,11 +148,16 @@ public class ZaloGroupSettings {
         return settings.get(WELCOME_TEXT).filter(v -> !v.isBlank()).orElse(DEFAULT_WELCOME);
     }
 
+    /** Câu chữ mà {uu_dai} đang thành. */
+    public String offerPhrase() {
+        return offer.phrase();
+    }
+
     public String shopLink() {
         return settings.get(SHOP_LINK).filter(v -> !v.isBlank()).map(String::strip).orElse(DEFAULT_SHOP_LINK);
     }
 
-    /** Lưu cấu hình tin chào. Mẫu trống = dùng mặc định; chỉ cho chỗ điền {link}; link phải là https. */
+    /** Lưu cấu hình tin chào. Mẫu trống = dùng mặc định; chỉ cho chỗ điền {link} và {uu_dai}; link phải là https. */
     public void setWelcome(boolean enabled, String template, String link, String by) {
         String t = template == null ? "" : template.replace("\r\n", "\n").strip();
         String l = link == null ? "" : link.strip();
@@ -159,8 +167,8 @@ public class ZaloGroupSettings {
         if (t.chars().anyMatch(c -> c < 32 && c != '\n')) {
             throw new ImportException("Tin chào có ký tự điều khiển lạ.");
         }
-        if (!t.isEmpty() && hasUnresolved(t.replace("{link}", ""))) {
-            throw new ImportException("Tin chào chỉ được dùng chỗ điền {link}; còn dấu { } lạ.");
+        if (!t.isEmpty() && hasUnresolved(offer.fill(t).replace("{link}", ""))) {
+            throw new ImportException("Tin chào chỉ được dùng chỗ điền {link} và {uu_dai}; còn dấu { } lạ.");
         }
         if (!l.isEmpty() && (l.length() > 200 || !l.startsWith("https://") || l.chars().anyMatch(c -> c <= 32 || c == '{' || c == '}'))) {
             throw new ImportException("Link gian hàng phải bắt đầu bằng https:// và không có khoảng trắng.");
@@ -178,7 +186,7 @@ public class ZaloGroupSettings {
         if (!welcomeEnabled()) {
             return null;
         }
-        String t = welcomeTemplate().replace("{link}", shopLink()).strip();
+        String t = offer.fill(welcomeTemplate()).replace("{link}", shopLink()).strip();
         return t.isEmpty() || hasUnresolved(t) || t.length() > MAX_WELCOME + 200 ? null : t;
     }
 

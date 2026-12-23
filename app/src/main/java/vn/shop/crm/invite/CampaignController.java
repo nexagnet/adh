@@ -77,6 +77,7 @@ public class CampaignController {
         model.addAttribute("showArchived", luutru);
         model.addAttribute("archivedCount", all.stream().filter(InviteService.Campaign::archived).count());
         model.addAttribute("stats", invites.stats());
+        model.addAttribute("offerPhrase", invites.offerPhrase());
         model.addAttribute("contact", contacts.stats());
         // "Đã duyệt" gồm cả khách đã mời; số khách CÒN mời được là số chưa từng mời (báo cáo rà soát 15/12, T3).
         model.addAttribute("notInvitedTotal", contacts.countEligibleNotInvited(""));
@@ -224,6 +225,8 @@ public class CampaignController {
         model.addAttribute("maxTouches", CampaignSteps.MAX_TOUCHES);
         model.addAttribute("minGapDays", CampaignSteps.MIN_GAP_DAYS);
         model.addAttribute("stopFooter", CampaignSteps.STOP_FOOTER);
+        model.addAttribute("offerPhrase", invites.offerPhrase());
+        model.addAttribute("campaignFollowsOffer", vn.shop.crm.common.GroupOffer.usesSlot(campaign.template()));
         model.addAttribute("multiTemplate", InviteService.MULTI_TEMPLATE);
         model.addAttribute("attention", "can-xu-ly".equals(model.asMap().get("tab")) ? attention.rows(id) : java.util.List.of());
         model.addAttribute("historyPending", "can-xu-ly".equals(model.asMap().get("tab")) ? historyCheck.pendingInCampaign(id) : 0L);
