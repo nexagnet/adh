@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleRequest, runChecks } from '../src/index.mjs';
+
+function fakeBucket() {
+  const m = new Map();
+  return {
+    m,
+    async put(k, v, o) { m.set(k, { v: typeof v === 'string' ? v : new TextDecoder().decode(v), uploaded: new Date(), size: v.byteLength ?? v.length, o }); },
+    async get(k) { const e = m.get(k); return e ? { text: async () => e.v } : null; },
+    async delete(k) { m.delete(k); },
+    async list({ prefix }) {
+      return { truncated: false, objects: [...m].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, size: e.size, uploaded: e.uploaded })) };
+    },
+  };
+}
+const TOKEN = 'x'.repeat(32);
+const env = () => ({ UPLOAD_TOKEN: TOKEN, BACKUP: fakeBucket(), MAX_BYTES: '1000', MAX_AGE_HOURS: '30', RETENTION_DAYS: '30', MIN_KEEP: '2', HEALTH_URL: 'https://adh.test/login' });
+const put = (name, body, token = TOKEN) => new Request(`https://x/upload/${name}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-length': String(body.length) }, body });
+const NAME = 'adh-20261223-031701.sql.gz.age';
+
+test('khong token thi bi tu choi', async () => {
+  assert.equal((await handleRequest(put(NAME, 'age-encryption.org/v1\nabc', 'sai'), env())).status, 401);
+});
+test('chap nhan tep age hop le', async () => {
+  const e = env();
+  const r = await handleRequest(put(NAME, 'age-encryption.org/v1\nabc'), e);
+  assert.equal(r.status, 200);
+  assert.ok(e.BACKUP.m.has(NAME));
+});
+test('tu choi ban chua ma hoa va ten sai', async () => {
+  const e = env();
+  assert.equal((await handleRequest(put(NAME, '\x1f\x8bplain-gzip-data-here'), e)).status, 422);
+  assert.equal((await handleRequest(put('adh-x.sql.gz', 'age-encryption.org/v1\nabc'), e)).status, 400);
+  assert.equal(e.BACKUP.m.size, 0);
+});
+test('kiem tra bao loi khi chua co ban sao luu va khi adh hong', async () => {
+  const e = env();
+  const s = await runChecks(e, new Date(), async () => new Response('', { status: 502 }));
+  assert.equal(s.ok, false);
+  assert.equal(s.problems.length, 2);
+});
+test('on khi co ban moi va adh tra 302; ban cu bi don nhung giu toi thieu', async () => {
+  const e = env();
+  const now = new Date('2026-12-23T10:00:00Z');
+  for (const [k, d] of [['adh-20261101-031701.sql.gz.age', '2026-11-01'], ['adh-20261102-031701.sql.gz.age', '2026-11-02'], ['adh-20261103-031701.sql.gz.age', '2026-11-03'], ['adh-20261223-031701.sql.gz.age', '2026-12-23T03:17:00Z']]) {
+    await e.BACKUP.put(k, 'age-encryption.org/v1');
+    e.BACKUP.m.get(k).uploaded = new Date(d);
+  }
+  const s = await runChecks(e, now, async () => new Response('', { status: 302 }));
+  assert.equal(s.ok, true);
+  assert.deepEqual(s.deleted.sort(), ['adh-20261101-031701.sql.gz.age', 'adh-20261102-031701.sql.gz.age']);
+  assert.ok(e.BACKUP.m.has('adh-20261223-031701.sql.gz.age'));
+});

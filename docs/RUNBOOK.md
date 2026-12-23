@@ -172,7 +172,10 @@ Cơ sở dữ liệu được nâng cấp tự động (Flyway) khi ứng dụng
 - File sao lưu chứa số điện thoại và địa chỉ khách thật: không đưa lên git, không chia sẻ.
 - Bản sao lưu chỉ nằm trên cùng máy chủ thì mất máy là mất hết.
 
-#### Chép ra ngoài máy chủ (tính đến 05/12/2026: **chưa bật**)
+#### Chép ra ngoài máy chủ: ĐÃ BẬT ngày 23/12/2026 (Cloudflare R2, mã hóa age)
+Sao lưu hằng ngày được mã hóa bằng `age` rồi đẩy lên bucket R2 riêng `adh-backup` qua Worker `adh-backup-gateway`; Worker cũng giám sát hằng giờ. Cách chạy, khóa riêng, cảnh báo và cách khôi phục: `tools/cloudflare-backup/README.md`. Từ khi bật, `backup.sh` ghi `.sql.gz.age` (cả bản trước mỗi lần deploy), nên `restore-test.sh` cần `AGE_IDENTITY` là khóa riêng ở PC chủ dự án. Phần dưới là phương án rclone cũ, chỉ để tham khảo.
+
+#### (Tham khảo) Chép ra ngoài bằng rclone
 Chủ cửa hàng làm, vì cần tài khoản lưu trữ và khóa của chính mình. Chọn nơi lưu của riêng mình (ví dụ Google Drive); không dùng máy chủ chung với dự án khác. Làm bằng đúng người dùng đang chạy cron sao lưu (`crontab -l`).
 1. **Mã hóa trước, bắt buộc khi đưa ra ngoài:** trên máy tính cá nhân tạo khóa `age-keygen -o adh-khoa-rieng.txt`. Cất tệp này ở **hai nơi ngoài máy chủ** (mất là mất mọi bản sao lưu). Trên máy chủ cài `age` rồi đặt dòng khóa công khai (`age1...`) vào `BACKUP_AGE_RECIPIENT` trong `infra/.env`.
 2. **Nơi lưu:** `rclone config` trên máy chủ, tạo một kết nối, ví dụ tên `kho-adh`.
