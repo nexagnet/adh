@@ -125,6 +125,60 @@ test('cầu nối chỉ chuyển tin của người đã được mời, giữ n
   }
 });
 
+test('tin chính tài khoản gửi (điện thoại hay cầu nối): chỉ sang hub, chỉ khách đã mời, không vào bộ đệm của Adh', async () => {
+  const c = setup({ env: { BRIDGE_INBOX_ENABLED: 'true' } });
+  try {
+    c.bridge.msgLedger.markSent('INVITE', '777');
+    const h = fakeHub([200]);
+    c.bridge.hub = pusher(h.fetchFn);
+    await loginAndListen(c);
+    const self = c.adapter.handlers.onSelfMessage;
+    self('555', 'mẹ nhắn người quen', '1');
+    self('777', 'thiếu mã tin', undefined);
+    self('777', '  ', '2');
+    c.bridge.friendLedger.markSent('FRIEND_TEXT', 'Bấm Đồng ý kết bạn ạ.');
+    self('777', 'Bấm Đồng ý  kết bạn ạ. ', '9');
+    self('777', ' dạ còn ạ ', '3');
+    c.bridge.lastInvite = { uid: '888', at: 0 };
+    self('888', 'Tin 1 báo lại sớm', '4');
+    assert.equal(c.bridge.inboxMessages(0).length, 0);
+    assert.deepEqual(c.bridge.hub.items.map((e) => [e.id, e.text, e.out]), [['3', 'dạ còn ạ', true], ['4', 'Tin 1 báo lại sớm', true]]);
+    await wait(() => c.bridge.hub.items.length === 0);
+    const m = JSON.parse(h.calls[0].body).messages[0];
+    assert.deepEqual([m.direction, m.to, m.from], ['out', { externalId: '777' }, undefined]);
+    c.bridge.trip('STOP');
+    self('777', 'phiên nghe cũ', '5');
+    assert.equal(c.bridge.hub.items.length, 0);
+    c.bridge.hub.stop();
+  } finally {
+    c.cleanup();
+  }
+});
+
+test('không có hộp thư chung hoặc không đọc tin riêng thì không nghe tin tự gửi', async () => {
+  for (const [inbox, hub] of [['true', false], ['false', true]]) {
+    const c = setup({ env: { BRIDGE_INBOX_ENABLED: inbox } });
+    try {
+      if (hub) c.bridge.hub = pusher(fakeHub([200]).fetchFn);
+      await loginAndListen(c);
+      assert.equal(c.adapter.handlers.onSelfMessage, undefined);
+    } finally {
+      c.cleanup();
+    }
+  }
+});
+
+test('hàng chờ tràn thì bỏ tin gửi đi trước, giữ tin khách', () => {
+  const p = pusher(fakeHub([]).fetchFn, { max: 2 });
+  p.push({ id: '1', uid: '7', text: 'khách' });
+  p.push({ id: '2', uid: '7', text: 'shop', out: true });
+  p.push({ id: '3', uid: '7', text: 'khách' });
+  assert.deepEqual(p.items.map((e) => e.id), ['1', '3']);
+  p.push({ id: '4', uid: '7', text: 'khách' });
+  assert.deepEqual(p.items.map((e) => e.id), ['3', '4']);
+  p.stop();
+});
+
 test('mặc định tắt; khai báo sai thì chỉ phần này tắt, cầu nối vẫn chạy', () => {
   const cfg = (e) => loadConfig(makeEnv('/tmp/x', e));
   const ok = { BRIDGE_HUB_URL: 'http://hub:8082', BRIDGE_HUB_SECRET: SECRET, BRIDGE_HUB_ACCOUNT: 'zalo-1' };
@@ -140,4 +194,24 @@ test('mặc định tắt; khai báo sai thì chỉ phần này tắt, cầu n�
     assert.equal(c.hub, null, JSON.stringify(bad));
     assert.ok(c.hubProblem && !c.hubProblem.includes(SECRET));
   }
+});
+
+test('bộ điều hợp thật: tin chữ riêng tự gửi đi đường riêng; nhóm, ảnh và khi tắt thì bỏ', async () => {
+  const { EventEmitter } = await import('node:events');
+  const { ZcaAdapter } = await import('../src/zca-adapter.mjs');
+  const run = (extra) => {
+    const a = new ZcaAdapter();
+    const listener = Object.assign(new EventEmitter(), { start() {} });
+    a.api = { listener };
+    const got = [];
+    a.listen({ onConnected() {}, onFriendAdd() {}, onDisconnected() {}, onMessage: (uid, text) => got.push(['khách', uid, text]), ...extra(got) });
+    const msg = (type, isSelf, content) => listener.emit('message', { type, isSelf, threadId: '777', data: { content, msgId: '9' } });
+    msg(0, true, 'mẹ trả lời');
+    msg(0, true, { href: 'ảnh' });
+    msg(1, true, 'trong nhóm');
+    msg(0, false, 'khách hỏi');
+    return [listener.selfListen, got];
+  };
+  assert.deepEqual(run((got) => ({ onSelfMessage: (uid, text, id) => got.push(['shop', uid, text, id]) })), [true, [['shop', '777', 'mẹ trả lời', '9'], ['khách', '777', 'khách hỏi']]]);
+  assert.deepEqual(run(() => ({})), [false, [['khách', '777', 'khách hỏi']]]);
 });

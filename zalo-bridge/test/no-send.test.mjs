@@ -40,7 +40,7 @@ test('findUser và sendMessage (D18) chỉ nằm trong bộ điều hợp thật
 
 test('bộ điều hợp zca-js chỉ dùng các thành phần đã khai báo', () => {
   const used = new Set([...code('zca-adapter.mjs').matchAll(/\bapi\??\.([A-Za-z]+)/g)].map((m) => m[1]));
-  assert.deepEqual([...used].sort(), ['acceptFriendRequest', 'addGroupDeputy', 'addReaction', 'addUserToGroup', 'createGroup', 'enableGroupLink', 'findUser', 'getAllFriends', 'getAllGroups', 'getFriendRequestStatus', 'getGroupInfo', 'getGroupLinkDetail', 'getGroupLinkInfo', 'getOwnId', 'getSentFriendRequest', 'getUserInfo', 'joinGroupLink', 'listener', 'logout', 'sendFriendRequest', 'sendMessage', 'undoFriendRequest'].sort());
+  assert.deepEqual([...used].sort(), ['acceptFriendRequest', 'addGroupDeputy', 'addReaction', 'addUserToGroup', 'createGroup', 'adhGlobalIds', 'custom', 'enableGroupLink', 'findUser', 'getAllFriends', 'getAllGroups', 'getFriendRequestStatus', 'getGroupInfo', 'getGroupLinkDetail', 'getGroupLinkInfo', 'getOwnId', 'getSentFriendRequest', 'getUserInfo', 'joinGroupLink', 'listener', 'logout', 'sendFriendRequest', 'sendMessage', 'undoFriendRequest', 'zpwServiceMap'].sort());
 });
 
 test('chỉ đọc link nhóm đang tham gia ở một chỗ, không chuyển danh sách thành viên', () => {
@@ -132,8 +132,12 @@ test('D19: tin nhắn đến chỉ được nghe ở bộ điều hợp thật, 
   assert.match(adapter, /m\.type !== ThreadType\.User \|\| m\.isSelf/);
   // Tin không phải chữ: chỉ chuyển mã người gửi và LOẠI theo danh sách cố định; không đụng nội dung, đường dẫn, tệp.
   assert.match(adapter, /typeof m\.data\?\.content !== 'string'/);
-  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null\)/);
-  assert.equal((adapter.match(/data\??\.content\b/g) ?? []).length, 2);
+  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null, m\.data\?\.dName\)/);
+  // hai chỗ cho tin đến, hai chỗ cho tin do chính tài khoản gửi (chỉ chữ, chỉ tin riêng)
+  assert.equal((adapter.match(/data\??\.content\b/g) ?? []).length, 4);
+  assert.match(adapter, /m\.type === ThreadType\.User && typeof m\.data\?\.content === 'string'\) h\.onSelfMessage\?\./);
+  assert.equal((adapter.match(/\.selfListen\b/g) ?? []).length, 1);
+  assert.match(adapter, /listener\.selfListen = Boolean\(h\.onMessage && h\.onSelfMessage\)/);
   assert.ok(!/content\??\.(href|thumb|params|title)|downloadAttachment/.test(adapter));
   for (const f of files.filter((x) => x !== 'zca-adapter.mjs')) {
     assert.ok(!/listener\.on\('message'/.test(code(f)), `${f} không được nghe tin nhắn`);
@@ -203,4 +207,16 @@ test('requestOldMessages (đối chiếu tin đã gửi, chỉ đọc) chỉ có
   assert.ok(!/selfListen:\s*true/.test(code('zca-adapter.mjs')), 'không bật selfListen toàn cục');
   const adapter = code('zca-adapter.mjs');
   assert.match(adapter, /messages\.map\(\(m\) => \(\{ ts: Number\(m\?\.data\?\.ts\), msgId: String\(m\?\.data\?\.msgId \?\? ''\), self: m\?\.isSelf === true, inThread: askedUid !== null && String\(m\?\.threadId\) === askedUid \}\)\)/);
+});
+
+test('đồng bộ tin cũ từ điện thoại: chỉ ba lệnh đồng bộ qua kết nối nghe, một chỗ gửi lệnh, một hàm tự khai (chỉ đọc), không proxy', () => {
+  for (const f of files) {
+    const c = code(f);
+    assert.equal((c.match(/\bsendWs\(/g) ?? []).length, f === 'phone-sync.mjs' ? 1 : 0, `${f}: sendWs`);
+    assert.equal((c.match(/\bapi\.custom\(/g) ?? []).length, f === 'zca-adapter.mjs' ? 1 : 0, `${f}: custom`);
+    if (f.startsWith('phone-sync')) assert.ok(!/proxy|\bagent\b|userAgent|imei|sendMessage/i.test(c), f);
+  }
+  assert.match(code('phone-sync.mjs'), /const CMD = Object\.freeze\(\{ request: 590, dispose: 591, wakeUp: 592 \}\)/);
+  assert.match(code('phone-sync.mjs'), /if \(closed \|\| !REPLY_CMDS\.has\(cmd\)\)/);
+  assert.match(code('zca-adapter.mjs'), /\/api\/gid\/decrypt`, \{ params \}\), \{ method: 'GET' \}/);
 });

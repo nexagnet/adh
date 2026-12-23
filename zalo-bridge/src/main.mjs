@@ -8,6 +8,7 @@ import { AddLedger, MessageLedger } from './guard.mjs';
 import { SessionStore } from './session-store.mjs';
 import { createServer } from './server.mjs';
 import { HubPusher } from './hub-push.mjs';
+import { PhoneSyncRunner } from './phone-sync-runner.mjs';
 import { FakeAdapter } from './fake-adapter.mjs';
 
 // Nhật ký chỉ có thông điệp ngắn, KHÔNG có uid, số điện thoại hay tên.
@@ -58,7 +59,14 @@ const bridge = new Bridge({
   hub,
   log,
 });
+log(config.sendController === 'none' ? 'quyền gửi: BRIDGE_SEND_CONTROLLER sai, KHÔNG hệ thống nào được gửi' : `quyền gửi: ${config.sendController}`);
 await bridge.start();
+let phoneSync = null;
+if (config.phoneSyncEnabled && config.hub && config.mode === 'zca') {
+  phoneSync = new PhoneSyncRunner({ ...config.hub, bridge, wasmFile: path.join(config.dataDir, 'zproto.wasm'), log });
+  phoneSync.start();
+  log('đồng bộ tin cũ từ điện thoại: BẬT, chờ người bấm ở hộp thư');
+}
 setInterval(() => {
   const line = bridge.rxReport();
   if (line) log(line);
@@ -78,6 +86,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     bridge.adapter.stopListening();
     hub?.stop();
+    phoneSync?.stop();
     server.close(() => process.exit(0));
   });
 }

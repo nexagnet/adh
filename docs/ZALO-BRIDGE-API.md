@@ -27,18 +27,34 @@ Các lần "thành bạn" (loại `ADD` của zca-js, `isSelf=false`) có `seq` 
 ### `GET /inbox?after=<seq>` (D19, nhận diện từ chối; TẮT mặc định)
 Tin nhắn RIÊNG (1-1, dạng văn bản, không phải của chính tài khoản) mà người **đã nhận Tin 1 hoặc Tin 2 từ chính cầu nối** gửi lại, có `seq` > `after`, tăng dần:
 ```json
-{ "enabled": true, "messages": [ { "seq": 1763780000002, "uid": "123456789", "text": "Thôi đừng nhắn nữa nhé", "at": "2026-11-22T03:05:00Z" } ] }
+{ "enabled": true, "messages": [ { "seq": 1763780000002, "uid": "123456789", "text": "Thôi đừng nhắn nữa nhé", "at": "2026-11-22T03:05:00Z", "name": "Tên Zalo" } ] }
 ```
+`name` (23/12/2026) là tên hiển thị Zalo của người gửi, chỉ có khi Zalo kèm theo; không vào log và không đẩy sang hộp thư chung.
 Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì cầu nối **không đăng ký nghe tin nhắn** và trả `{ "enabled": false, "messages": [] }`. Cầu nối lọc bằng sổ gửi tin của chính nó (băm HMAC): tin của người chưa từng nhận tin của hệ thống bị bỏ ngay, không lưu, không ghi log. Không đọc tin nhóm, tệp, ảnh hay lịch sử cũ. Tin giữ **trong bộ nhớ** tối đa 6 giờ và 300 tin, cắt còn 500 ký tự, bỏ khi Adh xác nhận (`seq` ≤ `after`); nội dung, mã Zalo không bao giờ vào log. Adh che dữ liệu (`PiiMasker`) rồi mới nhờ AI gắn nhãn.
 
-### Đẩy bản sao tin đến sang hộp thư chung (23/12/2026, TẮT mặc định)
+### Một nơi gửi cho mỗi tài khoản
+
+`BRIDGE_SEND_CONTROLLER` là hệ thống duy nhất được ra lệnh gửi: `adh` (mặc định) hoặc `hub`. Khác `adh` thì mọi đường ghi (`/messages`, `/reactions`, `/friend-requests*`, `/groups` và việc trong nhóm) trả `RESTRICTED`/`NOT_ACTIVE` kèm `detail: "NOT_SEND_CONTROLLER"` trước khi chạm Zalo; việc nhận tin vẫn chạy. Giá trị sai thì không ai được gửi. Đổi bằng cách sửa biến rồi tạo lại container, không đổi được qua mạng. `GET /status` và log lúc khởi động cho biết ai đang giữ quyền. Hub hiện CHƯA có đường gửi nào.
+
+### Đẩy bản sao tin riêng sang hộp thư chung (23/12/2026, TẮT mặc định)
 
 Cầu nối tự gọi ra `POST {BRIDGE_HUB_URL}/api/ingest/messages` của dự án `hub`; Adh không tham gia và vẫn đọc `GET /inbox` như cũ. Không gửi gì cho Zalo.
 
-- Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Tin tài khoản tự gửi, ảnh, nhãn dán, ghi âm không được chuyển.
+- Chỉ chuyển đúng những tin chữ mà `GET /inbox` giữ (tin riêng của người đã được mời); cần `BRIDGE_INBOX_ENABLED=true`. Ảnh, nhãn dán, ghi âm không được chuyển.
+- Chuyển thêm tin chữ do **chính tài khoản gửi** cho người đã được mời: gõ trên điện thoại, hoặc cầu nối vừa gửi và Zalo báo lại (chủ dự án duyệt 23/12/2026). Câu kèm lời mời kết bạn bị loại (so dấu băm). Các tin này chỉ sang hub, không vào `GET /inbox`, không đổi việc gửi hay hạn mức của Adh. Chỉ nghe khi có cả hub lẫn `BRIDGE_INBOX_ENABLED`. CHƯA chạy với Zalo thật.
 - Bật bằng ba biến: `BRIDGE_HUB_URL` (https; http chỉ dùng trong cùng máy), `BRIDGE_HUB_SECRET` (từ 32 ký tự, trùng `HUB_INGEST_SECRET` của hub), `BRIDGE_HUB_ACCOUNT` (tên tự đặt như `zalo-1`, không phải mã Zalo; mỗi cầu nối một tên riêng, dùng chung thì mã tin có thể trùng). Trên máy chủ đặt trong `infra/.env`; cầu nối 2 của `docker-compose.zalo-2.yml` dùng tên biến có đuôi `_2`. Để trống địa chỉ là tắt; khai báo sai thì chỉ phần này tắt và log ghi lý do.
-- Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin cũ nhất và ghi số lượng vào log; Adh không bị ảnh hưởng.
+- Hàng chờ riêng tối đa 500 tin trong 7 ngày, ghi `hub-outbox.enc` đã mã hóa bằng `SESSION_KEY`. Hub lỗi thì thử lại sau 5, 15, 60 rồi 300 giây (cố định). Tràn thì bỏ tin gửi đi cũ nhất trước, rồi mới tới tin khách và ghi số lượng vào log; Adh không bị ảnh hưởng.
 - Hub chống trùng theo mã tin Zalo; tin thiếu mã dùng `seq-<số>`.
+
+### Đồng bộ tin riêng cũ từ điện thoại sang hộp thư chung (23/12/2026, TẮT mặc định, CHƯA chạy với Zalo thật)
+
+Người dùng bấm "Đồng bộ tin cũ" ở hộp thư; cầu nối hỏi hub mỗi 20 giây (`POST /api/ingest/phone-sync/next`), nhận việc rồi xin tin từ điện thoại qua đúng kết nối đang nghe. **Người giữ điện thoại phải bấm "Đồng bộ ngay" trong ứng dụng Zalo** (có thể phải bấm vài lần: một lần lấy danh sách, rồi mỗi 30 cuộc trò chuyện một lần). Chỉ đọc, không gửi gì cho khách, không đăng nhập thêm.
+
+- Lấy tối đa 90 ngày, chỉ tin **chữ**, cả tin khách gửi và tin tài khoản shop gửi (chủ dự án duyệt 23/12/2026), chỉ với người cầu nối đã mời. Không lấy tin nhóm, ảnh, nhãn dán, ghi âm. Nội dung không vào log hay đĩa của cầu nối.
+- Bật: `BRIDGE_PHONE_SYNC_ENABLED=true` (cầu nối 2 của `docker-compose.zalo-2.yml`: `BRIDGE_PHONE_SYNC_ENABLED_2`), cần cả ba biến `BRIDGE_HUB_*`, rồi chạy một lần `docker compose ... exec <cầu nối> node src/fetch-zproto.mjs` để tải thư viện mã hóa của Zalo Web về `/data/zproto.wasm` (kiểm mã băm SHA-256; tệp là của Zalo nên không đưa vào repo).
+- Theo nơi tham khảo (ChatbotX), **Zalo từ chối yêu cầu này từ địa chỉ máy chủ ở nước ngoài**. Cầu nối 1 ở Tencent vì vậy có thể không dùng được; cầu nối 2 ở máy Việt Nam thì có khả năng. KHÔNG dùng proxy hay đổi địa chỉ để vượt qua.
+- Lỗi thì dừng, báo mã lỗi lên hộp thư, không tự chạy lại, không đụng cầu dao. Đang dừng tay, cầu dao nhảy hay mất phiên thì không chạy.
+- Đây là giao thức nội bộ của Zalo Web, Zalo đổi thì hỏng. Kiểm phần mã hóa với tệp thật: `ZPROTO_WASM=<đường dẫn> node --test test/phone-sync.test.mjs`.
 
 ### `GET /friend-requests/status?uid=123456789`
 
@@ -72,7 +88,7 @@ Cầu nối có **trần cứng riêng** (gấp đôi `APP_ZALO_AUTO_MAX_DAILY` 
 { "outcome": "RATE_LIMITED", "retryAfterSec": 45 }
 { "outcome": "PERSON_ERROR", "code": "NOT_FOUND" }
 ```
-- `OK`: đã gửi (Zalo có xác nhận). `uid` kèm theo khi gửi theo số.
+- `OK`: đã gửi (Zalo có xác nhận). `uid` kèm theo khi gửi theo số. Khi tra theo số, câu trả lời (kể cả `PERSON_ERROR` sau khi đã tra ra người) có thêm `name` là tên hiển thị Zalo lấy từ chính lần tra đó (23/12/2026), không gọi Zalo thêm.
 - `RATE_LIMITED`: chưa đủ khoảng nghỉ cố định giữa hai tin (`BRIDGE_MSG_GAP_SEC`, mặc định 90 giây; riêng tin trả lời `WELCOME`/`REPLY` là `BRIDGE_REPLY_GAP_SEC`, mặc định 30 giây, tính từ tin gần nhất bất kể loại). **Chắc chắn chưa gửi**; Adh chờ `retryAfterSec`.
 - `PERSON_ERROR`: lỗi riêng người này, không làm cầu dao nhảy: `NOT_FOUND` (số không có Zalo hoặc không tìm thấy), `DUPLICATE` (đã gửi tin loại này cho người này rồi, sổ nhớ bằng mã băm HMAC, không bao giờ gửi lần hai), `BAD_INPUT`, `BAD_PHONE`, `BAD_ID`.
 - `RESTRICTED` (`WINDOW` ngoài 07:00–22:00; `MSG_LIMIT` quá `BRIDGE_MSG_DAILY` mỗi ngày (phanh khẩn cấp đếm MỌI tin, mặc định 150; Adh chỉ tính hạn mức ngày theo Tin 1); `NOT_ACTIVE`), `SESSION_LOST` (`LOGIN_REQUIRED`), `SYSTEM_ERROR` (`BUSY`, `NOT_CONNECTED`, và `NO_ACK` khi Zalo không xác nhận: **không biết đã gửi hay chưa**, cầu nối tự dừng). Các mã `BUSY`, `NOT_CONNECTED`, `NOT_ACTIVE`, `WINDOW`, `MSG_LIMIT`, `LOGIN_REQUIRED`, `BAD_*` là bị từ chối TRƯỚC khi chạm Zalo (Adh coi là "chưa gửi"); mọi kết quả lạ khác Adh coi là "không biết", đánh dấu thất bại và dừng, không tự gửi lại.

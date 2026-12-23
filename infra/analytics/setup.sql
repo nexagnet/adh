@@ -155,6 +155,8 @@ INSERT INTO analytics_cls (tbl, col, kind) VALUES
     ('customer', 'first_seen_at', 'A'),
     ('customer', 'tiktok_id', 'X'),
     ('customer', 'tiktok_seen_at', 'A'),
+    ('customer', 'zalo_name', 'X'),
+    ('customer', 'zalo_name_at', 'A'),
     ('customer_note', 'customer_id', 'X'),
     ('customer_note', 'note', 'X'),
     ('customer_note', 'updated_at', 'X'),

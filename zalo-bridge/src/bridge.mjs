@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { InboxBuffer, MEDIA_KINDS } from './events.mjs';
+import { InboxBuffer, MEDIA_KINDS, cleanZaloName } from './events.mjs';
 import { AddLedger, MessageLedger, ZALO_ID, inWindow, vnDayStart } from './guard.mjs';
 import { classifyError, classifyResult, isSessionDead } from './classify.mjs';
 
@@ -87,6 +87,8 @@ class StateFile {
 export function isSoftTrip(reason) {
   return typeof reason === 'string' && reason !== '' && !/^(STOP|SESSION_LOST|RESTRICTED|ACCOUNT_MISMATCH|DUPLICATE_CONNECTION|KICKED|RECONNECT_FAILED|LEDGER_CORRUPT|STATE_CORRUPT|CRASH_LOOP|INTERRUPTED)(:|$)/.test(reason);
 }
+
+const oneLine = (s) => s.trim().replace(/\s+/g, ' ');
 
 export class Bridge {
   constructor({ config, adapter, store, ledger, msgLedger = null, friendLedger = null, undoLedger = null, acceptLedger = null, groupLedger = null, events, inbox = null, hub = null, now = () => Date.now(), log = () => {} }) {
@@ -257,6 +259,7 @@ export class Bridge {
     this.activeListen = lg;
     this.rxAttempts = 0;
     const handlers = {
+      ...this.selfHandlers(lg),
       onConnected: () => this.onConnected(gen),
       onFriendAdd: (uid) => this.onFriendAdd(gen, uid),
       onFriendRequest: (uid) => this.onFriendRequest(gen, uid),
@@ -264,8 +267,8 @@ export class Bridge {
     };
     // Chỉ đăng ký nghe tin nhắn khi bật cờ riêng (tắt mặc định).
     if (this.config.inboxEnabled) {
-      handlers.onMessage = (uid, text, ref) => this.onMessage(lg, uid, text, ref);
-      handlers.onNonText = (uid, kind) => this.onNonText(lg, uid, kind);
+      handlers.onMessage = (uid, text, ref, name) => this.onMessage(lg, uid, text, ref, ref?.msgId, name);
+      handlers.onNonText = (uid, kind, name) => this.onNonText(lg, uid, kind, name);
     }
     handlers.onSignal = (kind) => this.countSignal(kind);
     this.adapter.listen(handlers);
@@ -333,24 +336,53 @@ export class Bridge {
     return this.msgLedger.has('INVITE', String(uid)) || this.msgLedger.has('LINK', String(uid));
   }
 
+  /** Đồng bộ tin cũ chỉ chạy khi đang nghe bình thường (không khi cầu dao nhảy, dừng tay hay mất phiên). */
+  canPhoneSync() {
+    return this.state === 'LISTENING' && this.accountOk === true && this.activeListen !== 0;
+  }
+
+  /** Kênh CHỈ ĐỌC để xin tin riêng cũ từ điện thoại (xem phone-sync.mjs); không gửi gì cho ai. */
+  openPhoneSync() {
+    return this.adapter.openPhoneSync();
+  }
+
   /**
    * Khách gửi thứ không phải chữ (ảnh, nhãn dán, ghi âm...). Chỉ giữ LOẠI, chỉ của người đã được mời, để Adh chuyển người thật.
    * Không mở đường trả lời tự động hay thả tim cho tin này.
    */
-  onNonText(lg, uid, kind) {
+  onNonText(lg, uid, kind, name = null) {
     if (!this.config.inboxEnabled) return;
     if (lg !== this.activeListen) { this.rxCounts.phien_cu += 1; return; }
     if (!ZALO_ID.test(String(uid))) { this.rxCounts.sai_dang += 1; return; }
     this.rxCounts.khong_chu += 1;
     if (!MEDIA_KINDS.includes(kind) || !this.invited(uid)) return;
-    this.inbox.push({ uid: String(uid), text: '', media: kind });
+    this.inbox.push({ uid: String(uid), text: '', media: kind, name });
+  }
+
+  /** Chỉ nghe tin do chính tài khoản gửi khi đang đọc tin riêng VÀ có hộp thư chung để chuyển tới. */
+  selfHandlers(lg) {
+    return this.config.inboxEnabled && this.hub ? { onSelfMessage: (uid, text, msgId) => this.onSelfMessage(lg, uid, text, msgId) } : {};
+  }
+
+  /**
+   * Tin chữ do CHÍNH tài khoản này gửi cho khách: người gõ trên điện thoại, hoặc cầu nối vừa gửi và Zalo báo lại. Chỉ chuyển bản sao sang hộp thư
+   * chung, chỉ với người đã được mời; không vào bộ đệm của Adh, không đổi việc trả lời hay hạn mức. Thiếu mã tin thì bỏ vì không chống trùng được.
+   */
+  onSelfMessage(lg, uid, text, msgId) {
+    const id = String(uid);
+    if (lg !== this.activeListen || !ZALO_ID.test(id) || !ZALO_ID.test(String(msgId ?? '')) || typeof text !== 'string' || text.trim() === '') return;
+    // Zalo có thể báo lại Tin 1 trước khi lệnh gửi kịp ghi sổ, nên nhận cả người đang được gửi Tin 1.
+    if (!this.invited(id) && this.lastInvite?.uid !== id) return;
+    // Câu kèm lời mời kết bạn không phải tin nhắn: Zalo có thể đưa nó vào cuộc trò chuyện, kể cả nhiều ngày sau khi khách đồng ý.
+    if (this.friendLedger.has('FRIEND_TEXT', oneLine(text))) return;
+    this.hub?.push({ id: String(msgId), uid: id, text: text.trim(), out: true });
   }
 
   /**
    * Tin nhắn riêng (1-1) tới tài khoản. Chỉ giữ tin của người mà CHÍNH bộ nối đã gửi Tin 1 hoặc Tin 2 (sổ gửi tin); của người lạ bỏ ngay,
    * không lưu, không ghi log. Nội dung chỉ nằm trong bộ nhớ tới khi Adh lấy đi.
    */
-  onMessage(lg, uid, text, ref = null, msgId = ref?.msgId) {
+  onMessage(lg, uid, text, ref = null, msgId = ref?.msgId, name = null) {
     if (!this.config.inboxEnabled) return;
     if (lg !== this.activeListen) { this.rxCounts.phien_cu += 1; return; }
     if (!ZALO_ID.test(String(uid)) || typeof text !== 'string') { this.rxCounts.sai_dang += 1; return; }
@@ -358,7 +390,7 @@ export class Bridge {
     if (body.length === 0) { this.rxCounts.khong_chu += 1; return; }
     if (!this.invited(uid)) { this.rxCounts.chua_moi += 1; return; }
     this.rxCounts.nhan += 1;
-    const seq = this.inbox.push({ uid: String(uid), text: body });
+    const seq = this.inbox.push({ uid: String(uid), text: body, name });
     // Bản sao cho hộp thư chung: cùng bộ lọc với Adh (chỉ người đã được mời). Mã tin của Zalo để hub chống trùng; thiếu thì dùng số thứ tự tăng dần của cầu nối.
     this.hub?.push({ id: ZALO_ID.test(String(msgId ?? '')) ? String(msgId) : `seq-${seq}`, uid: String(uid), text: body });
     const t = this.now();
@@ -497,6 +529,7 @@ export class Bridge {
       const lg = ++this.listenSeq;
       this.activeListen = lg;
       this.adapter.listen({
+        ...this.selfHandlers(lg),
         onConnected: () => {
           if (lg !== this.activeListen || this.state !== 'TRIPPED') return;
           this.readOnlyConnected = true;
@@ -504,8 +537,8 @@ export class Bridge {
           this.log('đang nhận khi dừng gửi');
         },
         onFriendAdd: () => {},
-        onMessage: (uid, text, ref) => this.onMessage(lg, uid, text, null, ref?.msgId), // không có ref: đang dừng gửi thì không thả tim
-        onNonText: (uid, kind) => this.onNonText(lg, uid, kind),
+        onMessage: (uid, text, ref, name) => this.onMessage(lg, uid, text, null, ref?.msgId, name), // không có ref: đang dừng gửi thì không thả tim
+        onNonText: (uid, kind, name) => this.onNonText(lg, uid, kind, name),
         onSignal: (kind) => this.countSignal(kind),
         onDisconnected: (code) => this.onDisconnected(-1, code, lg), // -1 khác generation hiện tại: nối lại chỉ để nhận
       });
@@ -707,9 +740,12 @@ export class Bridge {
       this.stateFile.write({ inflight: true });
       let c;
       let uid = uidIn;
+      let name = null; // tên Zalo có sẵn trong kết quả tra số, trả về để Adh lưu cạnh tên trên đơn; không gọi Zalo thêm
       try {
         if (uid === null) {
-          uid = await withTimeout(this.adapter.findUid(phone), this.config.addTimeoutMs);
+          const found = await withTimeout(this.adapter.findPerson(phone), this.config.addTimeoutMs);
+          uid = found?.uid ?? null;
+          name = cleanZaloName(found?.name);
           if (!uid || !ZALO_ID.test(String(uid))) {
             this.stateFile.write({});
             this.log('gửi tin: không tìm thấy người nhận');
@@ -719,7 +755,7 @@ export class Bridge {
           if (this.msgLedger.has(kind, uid)) {
             this.stateFile.write({});
             this.log('gửi tin: đã gửi loại tin này');
-            return { outcome: 'PERSON_ERROR', code: 'DUPLICATE', uid };
+            return { outcome: 'PERSON_ERROR', code: 'DUPLICATE', uid, ...(name ? { name } : {}) };
           }
         }
         // Tin 1 (INVITE) có nhiều dòng thì gửi thành vài tin ngắn liền nhau cho CÙNG khách, cách nhau khoảng CỐ ĐỊNH partGapMs; đây vẫn là MỘT
@@ -771,6 +807,7 @@ export class Bridge {
       const out = { outcome: c.outcome };
       if (c.code) out.code = c.code;
       if (uid) out.uid = uid;
+      if (name) out.name = name;
       return out;
     } finally {
       this.busy = false;
@@ -912,6 +949,7 @@ export class Bridge {
       this.msgLedger.record(t); // ghi trước khi gọi, tính vào phanh khẩn cấp và khoảng nghỉ chung
       this.lastFriend = { uid, at: t };
       this.friendLedger.record(t);
+      if (!this.friendLedger.has('FRIEND_TEXT', oneLine(text))) this.friendLedger.markSent('FRIEND_TEXT', oneLine(text)); // chỉ dấu băm: để câu này không sang hộp thư như tin nhắn
       this.stateFile.write({ inflight: true });
       let c;
       try {
@@ -1762,6 +1800,7 @@ export class Bridge {
   status() {
     return {
       state: this.state,
+      sendController: this.config.sendController,
       tripReason: this.tripReason,
       accountOk: this.accountOk,
       friendReconcileAvailable: this.friendReconcileAvailable(),

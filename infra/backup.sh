@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sao lưu cơ sở dữ liệu: nén, (tùy chọn) mã hóa bằng age, giữ KEEP_DAYS ngày, (tùy chọn) chép ra ngoài máy chủ.
 # Chạy hằng ngày bằng cron, ví dụ:  17 3 * * * /đường/dẫn/infra/backup.sh >> /var/log/adh-backup.log 2>&1
-# Biến môi trường: BACKUP_DIR, KEEP_DAYS, BACKUP_AGE_RECIPIENT, BACKUP_REMOTE_CMD, PG_DUMP_CMD (xem .env.example).
+# Biến môi trường: BACKUP_DIR, KEEP_DAYS, BACKUP_AGE_RECIPIENT, BACKUP_REMOTE_CMD, PG_DUMP_CMD, BACKUP_EXTRA_DBS (xem .env.example).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,35 +19,55 @@ PG_DUMP_CMD="${PG_DUMP_CMD:-${DOCKER_SUDO:-}docker compose$compose_f --env-file 
 umask 077
 mkdir -p "$BACKUP_DIR"
 stamp="$(date +%Y%m%d-%H%M%S)"
-out="$BACKUP_DIR/adh-$stamp.sql.gz"
-tmp="$out.partial"
-trap 'rm -f "$tmp"' EXIT
+tmp=""
+trap '[ -z "$tmp" ] || rm -f "$tmp"' EXIT
 
-# pipefail: nếu pg_dump lỗi thì cả lệnh lỗi, không để lại file giả.
-# shellcheck disable=SC2086
-$PG_DUMP_CMD | gzip -9 > "$tmp"
-gzip -t "$tmp"
-size="$(gzip -dc "$tmp" | wc -c)"
-if [ "$size" -lt 1000 ]; then
-    echo "LỖI: bản sao lưu quá nhỏ ($size byte), có thể pg_dump không chạy đúng." >&2
-    exit 1
-fi
-
-if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
-    age -r "$BACKUP_AGE_RECIPIENT" -o "$out.age" "$tmp"
-    rm -f "$tmp"
-    final="$out.age"
-else
-    mv "$tmp" "$out"
-    final="$out"
-fi
-chmod 600 "$final"
-
-# giữ lại KEEP_DAYS ngày gần nhất
-find "$BACKUP_DIR" -maxdepth 1 -name 'adh-*.sql.gz*' -mtime +"$KEEP_DAYS" -delete
-
-if [ -n "${BACKUP_REMOTE_CMD:-}" ]; then
+# backup_one <tiền tố tên tệp> <lệnh pg_dump>. Mỗi bước tự kiểm lỗi vì hàm còn được gọi sau "if", nơi set -e không có tác dụng.
+backup_one() {
+    local prefix="$1" cmd="$2" out final size
+    out="$BACKUP_DIR/$prefix-$stamp.sql.gz"
+    tmp="$out.partial"
+    # pipefail: nếu pg_dump lỗi thì cả lệnh lỗi, không để lại file giả.
     # shellcheck disable=SC2086
-    $BACKUP_REMOTE_CMD "$final"
-fi
-echo "Đã sao lưu: $final ($size byte chưa nén)"
+    $cmd | gzip -9 > "$tmp" || return 1
+    gzip -t "$tmp" || return 1
+    size="$(gzip -dc "$tmp" | wc -c)"
+    if [ "$size" -lt 1000 ]; then
+        echo "LỖI: bản sao lưu $prefix quá nhỏ ($size byte), có thể pg_dump không chạy đúng." >&2
+        return 1
+    fi
+
+    if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
+        age -r "$BACKUP_AGE_RECIPIENT" -o "$out.age" "$tmp" || return 1
+        rm -f "$tmp"
+        final="$out.age"
+    else
+        mv "$tmp" "$out" || return 1
+        final="$out"
+    fi
+    tmp=""
+    chmod 600 "$final" || return 1
+
+    # giữ lại KEEP_DAYS ngày gần nhất
+    find "$BACKUP_DIR" -maxdepth 1 -name "$prefix-*.sql.gz*" -mtime +"$KEEP_DAYS" -delete || return 1
+
+    if [ -n "${BACKUP_REMOTE_CMD:-}" ]; then
+        # shellcheck disable=SC2086
+        $BACKUP_REMOTE_CMD "$final" || return 1
+    fi
+    echo "Đã sao lưu: $final ($size byte chưa nén)"
+}
+
+backup_one adh "$PG_DUMP_CMD"
+
+# Database khác cùng Postgres (BACKUP_EXTRA_DBS=hub, nhiều cái cách nhau bằng dấu phẩy). Lỗi ở đây chỉ báo, không làm hỏng sao lưu hay lần
+# deploy của adh; Worker giám sát sẽ cảnh báo khi bản của database đó quá cũ.
+IFS=, read -ra extra <<<"${BACKUP_EXTRA_DBS:-}"
+for db in "${extra[@]}"; do
+    if ! [[ "$db" =~ ^[a-z][a-z0-9_]{0,30}$ ]] || [ "$db" = adh ] || [ "$db" = crm ] || [[ "$PG_DUMP_CMD" != *" -d crm" ]]; then
+        echo "CẢNH BÁO: bỏ qua sao lưu thêm '$db' (tên không hợp lệ hoặc PG_DUMP_CMD không kết thúc bằng '-d crm')." >&2
+    elif ! backup_one "$db" "${PG_DUMP_CMD% -d crm} -d $db"; then
+        [ -z "$tmp" ] || rm -f "$tmp"
+        echo "CẢNH BÁO: sao lưu $db hỏng, bản của adh vẫn tốt." >&2
+    fi
+done

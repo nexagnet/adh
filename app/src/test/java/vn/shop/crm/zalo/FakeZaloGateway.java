@@ -94,6 +94,10 @@ public class FakeZaloGateway implements ZaloLink {
         inboxItems.add(new Inbound(++inboxSeq, uid, text, Instant.parse("2026-11-22T03:00:00Z")));
     }
 
+    public void pushInbound(String uid, String text, String zaloName) {
+        inboxItems.add(new Inbound(++inboxSeq, uid, text, Instant.parse("2026-11-22T03:00:00Z"), zaloName));
+    }
+
     @Override
     public Pull inbound(long afterSeq) {
         inboxCalls++;

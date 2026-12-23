@@ -311,4 +311,24 @@ class ZaloInboundPipelineTest extends AbstractPostgresTest {
         assertThat(count("SELECT count(*) FROM zalo_message")).isZero();
         assertThat(count("SELECT count(*) FROM reply_draft")).isZero();
     }
+
+    @Test
+    void tinDenGhiTenZaloMoiNhatVaTinKhongKemTenThiGiuTenCu() {
+        svc.setNames(new ZaloNameBook(jdbc));
+        fake.pushInbound(uid(1), "alo", "Bố Bin");
+        fake.pushInbound(uid(1), "alo nữa", null);
+        fake.pushInbound("7999", "người lạ", "Người Lạ");
+        svc.poll();
+        assertThat(tenZalo(1)).isEqualTo("Bố Bin");
+        fake.pushInbound(uid(2), "alo", "Lan");
+        fake.pushInbound(uid(2), "đổi tên rồi", "Lan Áo Mát");
+        svc.poll();
+        assertThat(tenZalo(2)).isEqualTo("Lan Áo Mát");
+        assertThat(count("SELECT count(*) FROM customer WHERE zalo_name IS NOT NULL")).isEqualTo(2);
+        assertThat(aiPrompts).isNotEmpty().noneMatch(p -> p.contains("Bố Bin") || p.contains("Lan Áo Mát"));
+    }
+
+    private String tenZalo(int n) {
+        return jdbc.sql("SELECT zalo_name FROM customer WHERE id = :id").param("id", cust(n)).query(String.class).single();
+    }
 }

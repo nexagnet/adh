@@ -36,6 +36,12 @@ export const INBOX_TEXT_MAX = 500;
 // Loại của tin KHÔNG phải chữ. Cầu nối chỉ giữ loại, không bao giờ giữ nội dung, đường dẫn hay tệp.
 export const MEDIA_KINDS = Object.freeze(['ANH', 'NHAN_DAN', 'GHI_AM', 'VIDEO', 'TEP', 'KHAC']);
 
+/** Tên hiển thị Zalo: bỏ ký tự điều khiển, gọn khoảng trắng, tối đa 120 ký tự; không có tên thì null. Không bao giờ vào log. */
+export function cleanZaloName(v) {
+  const s = typeof v === 'string' ? [...v.replace(/[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, 120).join('').trim() : '';
+  return s || null;
+}
+
 export class InboxBuffer {
   constructor({ max = 300, ttlMs = 24 * 3600 * 1000, now = () => Date.now(), file = null, key = null } = {}) {
     this.items = [];
@@ -68,11 +74,13 @@ export class InboxBuffer {
     }
   }
 
-  push({ uid, text, media = null }) {
+  push({ uid, text, media = null, name = null }) {
     const t = this.now();
     this.last = Math.max(this.last + 1, t);
     const item = { seq: this.last, uid, text: String(text).slice(0, INBOX_TEXT_MAX), at: new Date(t).toISOString() };
     if (media) item.media = media;
+    const zaloName = cleanZaloName(name);
+    if (zaloName) item.name = zaloName;
     this.items.push(item);
     if (this.items.length > this.max) this.items.splice(0, this.items.length - this.max);
     this.save();

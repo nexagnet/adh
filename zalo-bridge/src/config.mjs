@@ -44,6 +44,15 @@ function hubConfig(env) {
   return { hub: { url: u.origin + u.pathname, secret, account }, hubProblem: null };
 }
 
+/**
+ * Hệ thống DUY NHẤT được ra lệnh gửi trên tài khoản này: adh (mặc định) hoặc hub. Đổi là việc có chủ ý của người vận hành (sửa biến rồi tạo lại
+ * container), không có đường nào đổi qua mạng. Khai báo sai thì KHÔNG ai được gửi, vẫn nhận tin.
+ */
+function sendController(env) {
+  const v = String(env.BRIDGE_SEND_CONTROLLER ?? '').trim().toLowerCase() || 'adh';
+  return v === 'adh' || v === 'hub' ? v : 'none';
+}
+
 /** Đọc cấu hình. {@code env} mặc định là process.env; test truyền vào một đối tượng riêng. */
 export function loadConfig(env = process.env) {
   const mode = env.BRIDGE_MODE ?? 'zca';
@@ -65,6 +74,7 @@ export function loadConfig(env = process.env) {
   const maxDaily = int(env, 'APP_ZALO_AUTO_MAX_DAILY', 300, 1, 10000);
   return {
     ...hubConfig(env),
+    sendController: sendController(env),
     mode,
     host: env.BRIDGE_HOST ?? '0.0.0.0',
     port: int(env, 'BRIDGE_PORT', 3100, 1, 65535),
@@ -121,6 +131,8 @@ export function loadConfig(env = process.env) {
     // Đọc tin nhắn RIÊNG gửi tới tài khoản (chỉ từ người đã nhận Tin 1 hoặc Tin 2 của hệ thống) để Adh nhận ra khách từ chối. TẮT mặc định:
     // tắt thì bộ nối không đăng ký nghe tin nhắn. Tin giữ trong bộ nhớ, không ghi đĩa, không ghi log.
     inboxEnabled: ['1', 'true'].includes(String(env.BRIDGE_INBOX_ENABLED ?? '').toLowerCase()),
+    // Đồng bộ tin riêng cũ từ điện thoại sang hộp thư chung (23/12/2026, chủ dự án yêu cầu, CHỈ ĐỌC). TẮT mặc định; cần cả BRIDGE_HUB_URL.
+    phoneSyncEnabled: ['1', 'true'].includes(String(env.BRIDGE_PHONE_SYNC_ENABLED ?? '').toLowerCase()),
     friendReconcileEnabled: ['1', 'true'].includes(String(env.BRIDGE_FRIEND_RECONCILE_ENABLED ?? '').toLowerCase()),
     // Thả tim tin khách (24/11/2026, chủ shop duyệt): trần mỗi ngày và khoảng nghỉ CỐ ĐỊNH giữa hai lần thả tim; chỉ có tác dụng khi đã bật đọc tin riêng.
     reactDaily: int(env, 'BRIDGE_REACT_DAILY', 300, 1, 2000),
