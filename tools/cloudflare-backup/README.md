@@ -1,9 +1,10 @@
 # Sao lưu adh lên Cloudflare R2 và giám sát hằng giờ
 
-Worker `adh-backup-gateway` (tài khoản Cloudflare của chủ dự án) làm hai việc:
+Worker `adh-backup-gateway` (tài khoản Cloudflare của chủ dự án) làm ba việc:
 
 1. **Nhận bản sao lưu** từ máy chủ Tencent qua `PUT /upload/<tên>` (cần token), ghi vào bucket R2 **riêng, không công khai** `adh-backup`. Chỉ nhận tên đúng dạng `adh-YYYYMMDD-HHMMSS.sql.gz.age` hoặc `hub-...` (hộp thư chung) và tệp phải bắt đầu bằng dấu hiệu của `age`: bản chưa mã hóa bị từ chối (HTTP 422). Không có đường nào đọc nội dung bản sao lưu qua mạng.
 2. **Giám sát mỗi giờ** (phút 07): kiểm riêng từng dự án trong `PROJECTS`: báo khi bản sao lưu mới nhất cũ hơn `MAX_AGE_HOURS` (30 giờ), khi chưa có bản nào, hoặc khi trang đăng nhập của adh (`HEALTH_URL`) trả lỗi 5xx hay không kết nối được. Kết quả ghi ở `status/last.json` trong bucket; xem bằng `GET /status` (cần token). Cũng dọn bản quá 30 ngày nhưng luôn giữ ít nhất 5 bản mới nhất.
+3. **Lưu trữ tin cũ của hộp thư:** hub tự xóa tin sau 90 ngày, nên Worker giữ bản sao lưu đầu tiên mỗi tháng của các dự án trong `MONTHLY_PROJECTS` thêm `MONTHLY_DAYS` ngày (365). Mỗi tin nằm trong ít nhất hai bản tháng. Muốn đọc tin cũ thì giải mã và phục hồi bản của tháng đó vào database tạm. Lệnh "Xóa dữ liệu khách" không tới được các bản đã mã hóa này; chúng tự hết hạn sau một năm.
 
 Bucket `lo-*` là của dự án khác trong cùng tài khoản: **không đụng**.
 

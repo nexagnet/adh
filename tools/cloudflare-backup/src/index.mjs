@@ -60,6 +60,17 @@ export async function listBackups(env, project = 'adh') {
   return out.sort((a, b) => a.uploaded - b.uploaded);
 }
 
+/** Bản đầu tiên của mỗi tháng, theo ngày trong tên tệp. backups đã xếp cũ trước. */
+function firstOfMonth(backups) {
+  const seen = new Set();
+  return backups.filter(({ key }) => {
+    const month = /-(\d{6})\d{2}-/.exec(key)[1];
+    if (seen.has(month)) return false;
+    seen.add(month);
+    return true;
+  });
+}
+
 /** Gửi một cảnh báo, tối đa ba lần. Trả null khi kênh đã nhận, không thì trả lý do (không bao giờ kèm địa chỉ kênh). */
 async function sendAlert(url, message, fetchFn, sleep) {
   if (!url) return 'chua dat ALERT_WEBHOOK_URL';
@@ -113,9 +124,16 @@ export async function runChecks(env, now = new Date(), fetchFn = fetch, sleep = 
   }
 
   // Dọn bản cũ: mỗi dự án giữ ít nhất MIN_KEEP bản mới nhất, xóa bản quá RETENTION_DAYS ngày.
+  // Dự án trong MONTHLY_PROJECTS còn giữ bản đầu tiên của mỗi tháng trong MONTHLY_DAYS ngày: hub tự xóa tin sau 90 ngày,
+  // nên các bản tháng này là kho lưu trữ tin cũ. Hết hạn thì cũng xóa, không giữ mãi dữ liệu khách.
   const keepMin = Number(env.MIN_KEEP || 5);
   const cutoff = now - Number(env.RETENTION_DAYS || 30) * 86400e3;
-  const deletable = projects.flatMap(({ backups }) => backups.slice(0, Math.max(0, backups.length - keepMin)).filter((b) => b.uploaded < cutoff));
+  const monthlyCutoff = now - Number(env.MONTHLY_DAYS || 365) * 86400e3;
+  const monthlyProjects = (env.MONTHLY_PROJECTS || '').split(',');
+  const deletable = projects.flatMap(({ name, backups }) => {
+    const monthly = new Set(monthlyProjects.includes(name) ? firstOfMonth(backups) : []);
+    return backups.slice(0, Math.max(0, backups.length - keepMin)).filter((b) => b.uploaded < (monthly.has(b) ? monthlyCutoff : cutoff));
+  });
   for (const b of deletable) await env.BACKUP.delete(b.key);
 
   const prevObj = await env.BACKUP.get(STATUS_KEY);
