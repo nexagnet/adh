@@ -477,3 +477,10 @@ Gửi Tin 1 và Tin 2; hàm tìm người theo số và gửi tin của bộ n�
 - **Từ 16/12/2026 (rà soát 15/12, việc 10, chủ dự án duyệt):** đơn TikTok và đơn J&T/Viettel Post là **hai kênh bán khác nhau** (mã vận đơn TikTok không bao giờ trùng mã J&T, kiểm 11/12/2026). File đơn TikTok **chỉ là danh mục sản phẩm**: chỉ đọc mã vận đơn, tên sản phẩm, SKU, phân loại hàng; **không đọc** cột người mua nào và **không tạo hay ghép khách**. Khách lại **bắt buộc có số điện thoại** (V87 đặt `customer.phone NOT NULL`; nếu máy chủ còn bản ghi chỉ có ID TikTok thì V87 giữ nguyên, không đặt ràng buộc và không tự xóa ai, chủ cửa hàng xóa tay ở trang khách). Cột `tiktok_id`, `tiktok_seen_at` giữ cho dữ liệu cũ, không còn được ghi.
 - Trang **Khách hàng** (`/customers`) là MỘT màn thể hiện tất cả khách, kèm phần danh sách mời (số khách theo tình trạng duyệt, nút duyệt hàng loạt) mà trước đây ở `/contacts` (nay tự chuyển hướng). Hai cột: **Khách từ** (J&T, Viettel Post, suy ra từ vận đơn; lọc được) và **Đã nhắn** (đã có Tin 1 gửi đi hay chưa, kèm giờ).
 - Lịch sử: từ 11/12 đến 16/12/2026 nhập đơn TikTok có thể tạo khách chỉ có ID TikTok; các bản ghi đó luôn bị cơ sở dữ liệu khóa không mời, không nhắn Zalo, không xếp nhóm (`customer_chua_co_so_khong_duoc_moi`).
+
+## Tên trên đơn và tên Zalo của khách (23/12/2026, V90)
+
+- Mỗi khách có **hai tên lưu riêng, không đè nhau**: `customer.name` là tên người nhận trên đơn J&T/Viettel Post mới nhất (bố mẹ ghi), `customer.zalo_name` là tên hiển thị trên Zalo.
+- Tên Zalo được ghi từ hai chỗ **đã có sẵn, không gọi Zalo thêm**: kết quả tra số lúc gửi Tin 1, và tin khách nhắn riêng tới. Khách đổi tên thì giữ tên mới nhất. Khách chưa được nhắn, hoặc đã nhận Tin 1 trước ngày này mà chưa nhắn lại, thì chưa có tên Zalo.
+- Xem ở trang chi tiết khách (cả hai tên) và danh sách khách (hiện thêm tên Zalo khi khác tên trên đơn). Ô tìm và ô lọc tên tìm theo cả hai tên; file CSV có thêm cột `ten_zalo`.
+- `{ten}` trong mẫu tin vẫn là tên trên đơn. Tên Zalo không đưa cho AI, không vào log, không đẩy sang hộp thư chung.

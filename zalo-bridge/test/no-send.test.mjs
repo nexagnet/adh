@@ -132,7 +132,7 @@ test('D19: tin nhắn đến chỉ được nghe ở bộ điều hợp thật, 
   assert.match(adapter, /m\.type !== ThreadType\.User \|\| m\.isSelf/);
   // Tin không phải chữ: chỉ chuyển mã người gửi và LOẠI theo danh sách cố định; không đụng nội dung, đường dẫn, tệp.
   assert.match(adapter, /typeof m\.data\?\.content !== 'string'/);
-  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null\)/);
+  assert.match(adapter, /h\.onNonText\?\.\(String\(m\.threadId\), Object\.hasOwn\(MEDIA_KIND_BY_TYPE, type\) \? MEDIA_KIND_BY_TYPE\[type\] : null, m\.data\?\.dName\)/);
   // hai chỗ cho tin đến, hai chỗ cho tin do chính tài khoản gửi (chỉ chữ, chỉ tin riêng)
   assert.equal((adapter.match(/data\??\.content\b/g) ?? []).length, 4);
   assert.match(adapter, /m\.type === ThreadType\.User && typeof m\.data\?\.content === 'string'\) h\.onSelfMessage\?\./);

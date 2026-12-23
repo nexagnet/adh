@@ -27,8 +27,9 @@ Các lần "thành bạn" (loại `ADD` của zca-js, `isSelf=false`) có `seq` 
 ### `GET /inbox?after=<seq>` (D19, nhận diện từ chối; TẮT mặc định)
 Tin nhắn RIÊNG (1-1, dạng văn bản, không phải của chính tài khoản) mà người **đã nhận Tin 1 hoặc Tin 2 từ chính cầu nối** gửi lại, có `seq` > `after`, tăng dần:
 ```json
-{ "enabled": true, "messages": [ { "seq": 1763780000002, "uid": "123456789", "text": "Thôi đừng nhắn nữa nhé", "at": "2026-11-22T03:05:00Z" } ] }
+{ "enabled": true, "messages": [ { "seq": 1763780000002, "uid": "123456789", "text": "Thôi đừng nhắn nữa nhé", "at": "2026-11-22T03:05:00Z", "name": "Tên Zalo" } ] }
 ```
+`name` (23/12/2026) là tên hiển thị Zalo của người gửi, chỉ có khi Zalo kèm theo; không vào log và không đẩy sang hộp thư chung.
 Chỉ có khi đặt `BRIDGE_INBOX_ENABLED=true` ở cầu nối; tắt thì cầu nối **không đăng ký nghe tin nhắn** và trả `{ "enabled": false, "messages": [] }`. Cầu nối lọc bằng sổ gửi tin của chính nó (băm HMAC): tin của người chưa từng nhận tin của hệ thống bị bỏ ngay, không lưu, không ghi log. Không đọc tin nhóm, tệp, ảnh hay lịch sử cũ. Tin giữ **trong bộ nhớ** tối đa 6 giờ và 300 tin, cắt còn 500 ký tự, bỏ khi Adh xác nhận (`seq` ≤ `after`); nội dung, mã Zalo không bao giờ vào log. Adh che dữ liệu (`PiiMasker`) rồi mới nhờ AI gắn nhãn.
 
 ### Một nơi gửi cho mỗi tài khoản
@@ -87,7 +88,7 @@ Cầu nối có **trần cứng riêng** (gấp đôi `APP_ZALO_AUTO_MAX_DAILY` 
 { "outcome": "RATE_LIMITED", "retryAfterSec": 45 }
 { "outcome": "PERSON_ERROR", "code": "NOT_FOUND" }
 ```
-- `OK`: đã gửi (Zalo có xác nhận). `uid` kèm theo khi gửi theo số.
+- `OK`: đã gửi (Zalo có xác nhận). `uid` kèm theo khi gửi theo số. Khi tra theo số, câu trả lời (kể cả `PERSON_ERROR` sau khi đã tra ra người) có thêm `name` là tên hiển thị Zalo lấy từ chính lần tra đó (23/12/2026), không gọi Zalo thêm.
 - `RATE_LIMITED`: chưa đủ khoảng nghỉ cố định giữa hai tin (`BRIDGE_MSG_GAP_SEC`, mặc định 90 giây; riêng tin trả lời `WELCOME`/`REPLY` là `BRIDGE_REPLY_GAP_SEC`, mặc định 30 giây, tính từ tin gần nhất bất kể loại). **Chắc chắn chưa gửi**; Adh chờ `retryAfterSec`.
 - `PERSON_ERROR`: lỗi riêng người này, không làm cầu dao nhảy: `NOT_FOUND` (số không có Zalo hoặc không tìm thấy), `DUPLICATE` (đã gửi tin loại này cho người này rồi, sổ nhớ bằng mã băm HMAC, không bao giờ gửi lần hai), `BAD_INPUT`, `BAD_PHONE`, `BAD_ID`.
 - `RESTRICTED` (`WINDOW` ngoài 07:00–22:00; `MSG_LIMIT` quá `BRIDGE_MSG_DAILY` mỗi ngày (phanh khẩn cấp đếm MỌI tin, mặc định 150; Adh chỉ tính hạn mức ngày theo Tin 1); `NOT_ACTIVE`), `SESSION_LOST` (`LOGIN_REQUIRED`), `SYSTEM_ERROR` (`BUSY`, `NOT_CONNECTED`, và `NO_ACK` khi Zalo không xác nhận: **không biết đã gửi hay chưa**, cầu nối tự dừng). Các mã `BUSY`, `NOT_CONNECTED`, `NOT_ACTIVE`, `WINDOW`, `MSG_LIMIT`, `LOGIN_REQUIRED`, `BAD_*` là bị từ chối TRƯỚC khi chạm Zalo (Adh coi là "chưa gửi"); mọi kết quả lạ khác Adh coi là "không biết", đánh dấu thất bại và dừng, không tự gửi lại.

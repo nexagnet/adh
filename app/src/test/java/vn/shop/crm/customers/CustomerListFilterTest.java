@@ -331,4 +331,22 @@ class CustomerListFilterTest extends AbstractPostgresTest {
         // chỉ còn MỘT khối lọc: không còn khối "Loại khách"/"Lọc theo tình trạng và khu vực" tách rời
         assertThat(html).doesNotContain("Lọc theo tình trạng và khu vực").doesNotContain("invite-summary");
     }
+
+    @Test
+    void timTheoTenZaloVaHienCaHaiTen() throws Exception {
+        jdbc.sql("UPDATE customer SET zalo_name = 'Bố Bin Bông' WHERE id = :id").param("id", an).update();
+        jdbc.sql("UPDATE customer SET zalo_name = 'TRAN THI BE' WHERE id = :id").param("id", be).update();
+        assertThat(names(Map.of("q", "bo bin"))).containsExactly("Nguyễn Văn An");
+        assertThat(names(Map.of("name", "bin bong"))).containsExactly("Nguyễn Văn An");
+        assertThat(names(Map.of("q", "van an"))).containsExactly("Nguyễn Văn An");
+        // chỉ khác dấu và hoa thường thì coi là cùng tên, danh sách không lặp lại
+        mvc.perform(get("/customers").with(user("me").roles("ADMIN"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tên Zalo: Bố Bin Bông")))
+                .andExpect(content().string(not(containsString("TRAN THI BE"))));
+        mvc.perform(get("/customers/" + an).with(user("me").roles("ADMIN"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tên trên đơn: Nguyễn Văn An")))
+                .andExpect(content().string(containsString("Tên Zalo: Bố Bin Bông")));
+        mvc.perform(get("/customers/" + can).with(user("me").roles("ADMIN"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tên Zalo: chưa ghi nhận")));
+    }
 }

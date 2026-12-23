@@ -65,6 +65,14 @@ public class ZaloInboxService implements ZaloTickHook {
         this.journal = journal;
     }
 
+    /** Sổ tên Zalo của khách (chỉ ghi nhận); null nghĩa là không có (các bài test dựng tay). */
+    private ZaloNameBook names;
+
+    @Autowired(required = false)
+    void setNames(ZaloNameBook names) {
+        this.names = names;
+    }
+
     /** Mốc "đã đọc được tin mới" cho chốt ở làn gửi; null nghĩa là không có (các bài test dựng tay). */
     private ZaloInboxFreshness freshness;
 
@@ -365,6 +373,9 @@ public class ZaloInboxService implements ZaloTickHook {
         if (store.keep(route.customerId(), route.invitationId(), route.kind(), m, heard)) {
             // Độ trễ từ lúc cầu nối nhận tới lúc lưu (ADR-0003 mục 7). Chỉ có số tài khoản nội bộ và mili giây; số âm là đồng hồ hai máy lệch.
             log.info("DO_TRE_LUU account={} ms={}", ZaloAccountContext.current(), Duration.between(m.at(), clock.instant()).toMillis());
+        }
+        if (names != null) {
+            names.seen(route.customerId(), m.zaloName()); // sau khi tin đã lưu xong: lỗi ghi tên không làm mất tin
         }
         if (route instanceof Route.KeepOnly) {
             notACustomer();
