@@ -1,0 +1,17 @@
+{
+  "name": "adh-tro-ly",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiện ích Claude Desktop đọc số tổng của adh",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "esbuild src/main.mjs --bundle --platform=node --target=node18 --format=cjs --outfile=server/index.cjs --log-level=warning",
+    "pack": "npm run build && node pack.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "esbuild": "^0.25.0",
+    "zod": "4.6.7"
+  }
+}
