@@ -1,0 +1,19 @@
+# Cổng nhận bản sao lưu adh (đã mã hóa bằng age) vào R2 và giám sát hằng giờ.
+# Triển khai: xem README.md. Bí mật (UPLOAD_TOKEN, ALERT_WEBHOOK_URL) đặt bằng `wrangler secret put`, KHÔNG ghi vào tệp này.
+name = "adh-backup-gateway"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "adh-backup"
+
+[triggers]
+crons = ["7 * * * *"]
+
+[vars]
+HEALTH_URL = "https://adh.43-134-105-89.sslip.io/login"
+RETENTION_DAYS = "30"
+MIN_KEEP = "5"
+MAX_AGE_HOURS = "30"
+MAX_BYTES = "52428800"
