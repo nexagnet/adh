@@ -1,6 +1,8 @@
 package vn.shop.crm.web;
 
 import org.springframework.stereotype.Component;
+import vn.shop.crm.assistant.AssistantToken;
+import vn.shop.crm.assistant.AssistantTokenController;
 import vn.shop.crm.bot.HandoffService;
 import vn.shop.crm.contact.PrivacyService;
 import vn.shop.crm.invite.InviteService;
@@ -51,11 +53,13 @@ public class NavMenu {
     private final vn.shop.crm.advisor.ProposalService proposals;
     private final vn.shop.crm.zalo.ZaloInboundStore inbound;
     private final HubLogin hub;
+    private final AssistantToken assistant;
 
     public NavMenu(HandoffService handoffs, PrivacyService privacy, StatusMappingService statuses, ZaloAutoService zalo,
                    InviteService invites, vn.shop.crm.inbox.RefusalReviewService refusals, vn.shop.crm.inbox.ReplyService replies,
                    vn.shop.crm.inbox.WarrantyService warranty, vn.shop.crm.zalo.ZaloHealthService zaloHealth,
-                   vn.shop.crm.advisor.ProposalService proposals, vn.shop.crm.zalo.ZaloInboundStore inbound, HubLogin hub) {
+                   vn.shop.crm.advisor.ProposalService proposals, vn.shop.crm.zalo.ZaloInboundStore inbound, HubLogin hub, AssistantToken assistant) {
+        this.assistant = assistant;
         this.hub = hub;
         this.inbound = inbound;
         this.proposals = proposals;
@@ -116,6 +120,18 @@ public class NavMenu {
         if (hub.enabled()) {
             daily.add(2, item("Hộp thư chung", HubLogin.OPEN_PATH, HubLogin.OPEN_PATH, 0, key));
         }
+        List<Item> other = new ArrayList<>(List.of(
+                        item("Yêu cầu của khách", "/privacy", "/privacy", privacyOpen, key),
+                        item("Trạng thái đơn", "/status-mappings", "/status-mappings", unmapped, key),
+                        item("In giấy giới thiệu", "/print", "/print", 0, key),
+                        // Trợ lý trong nhóm (/bot) đóng băng, ngoài phạm vi: bỏ khỏi menu (rà soát 15/12/2026, việc 14). Trang vẫn mở được bằng địa chỉ.
+                        item("Bản đồ khách", "/map", "/map", 0, key),
+                        // 18/12/2026 (chủ dự án): khách và sản phẩm gian hàng TikTok, tách riêng khỏi khách mời Zalo.
+                        item("Sản phẩm TikTok", "/tiktok/products", "/tiktok/products", 0, key),
+                        item("Khách TikTok", "/tiktok/buyers", "/tiktok/buyers", 0, key)));
+        if (assistant.enabled()) {
+            other.add(item("Trợ lý Claude trên PC", AssistantTokenController.PATH, AssistantTokenController.PATH, 0, key));
+        }
         return List.of(
                 new Group("Hằng ngày", List.copyOf(daily)),
                 new Group("Chiến dịch", List.of(
@@ -127,15 +143,7 @@ public class NavMenu {
                         item("Zalo tài khoản phụ", "/zalo", "/zalo", zalo.attentionCount() + zaloHealth.openCriticalCount(), key),
                         item("Trợ lý AI trả lời khách", "/zalo/reply", "/zalo/reply", 0, key),
                         item("Báo cáo sức khỏe", "/health-report", "/health-report", 0, key))),
-                new Group("Khác", List.of(
-                        item("Yêu cầu của khách", "/privacy", "/privacy", privacyOpen, key),
-                        item("Trạng thái đơn", "/status-mappings", "/status-mappings", unmapped, key),
-                        item("In giấy giới thiệu", "/print", "/print", 0, key),
-                        // Trợ lý trong nhóm (/bot) đóng băng, ngoài phạm vi: bỏ khỏi menu (rà soát 15/12/2026, việc 14). Trang vẫn mở được bằng địa chỉ.
-                        item("Bản đồ khách", "/map", "/map", 0, key),
-                        // 18/12/2026 (chủ dự án): khách và sản phẩm gian hàng TikTok, tách riêng khỏi khách mời Zalo.
-                        item("Sản phẩm TikTok", "/tiktok/products", "/tiktok/products", 0, key),
-                        item("Khách TikTok", "/tiktok/buyers", "/tiktok/buyers", 0, key)), true));
+                new Group("Khác", List.copyOf(other), true));
     }
 
     private static Item item(String label, String url, String itemKey, long badge, String current) {

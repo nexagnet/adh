@@ -16,6 +16,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import vn.shop.crm.assistant.AssistantTokenController;
 import vn.shop.crm.map.MapSettings;
 
 import java.io.IOException;
@@ -43,7 +44,8 @@ public class SecurityConfig {
                         .requestMatchers("/login", "/app.css", "/error", "/i/**", "/n", "/moi", "/moi/**").permitAll()
                         // Trang Zalo tài khoản phụ (D16): có mã QR đăng nhập tài khoản, chỉ admin (vai trò OWNER).
                         .requestMatchers("/zalo", "/zalo/**", "/campaigns/*/reconcile/*", "/campaigns/*/reconcile/*/cancel",
-                                HubLogin.TICKET_PATH, HubLogin.OPEN_PATH).hasRole("OWNER")
+                                HubLogin.TICKET_PATH, HubLogin.OPEN_PATH,
+                                AssistantTokenController.PATH, AssistantTokenController.PATH + "/**").hasRole("OWNER")
                         .anyRequest().authenticated())
                 .formLogin(form -> form.loginPage("/login").successHandler(SecurityConfig::afterLogin).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))

@@ -34,6 +34,9 @@ app:
     # Hộp thư chung dùng tài khoản adh: khóa chung với hub (từ 32 ký tự; trống là tắt) và các địa chỉ hub, cách nhau dấu phẩy, không có / ở cuối.
     login-secret: ${APP_HUB_LOGIN_SECRET:}
     urls: ${APP_HUB_URLS:}
+  assistant:
+    # API chỉ đọc số tổng cho trợ lý Claude trên PC (docs/PHAM-VI.md, ghi chú 23/12/2026). MẶC ĐỊNH TẮT; bật rồi tạo mã ở trang /assistant-token.
+    enabled: ${APP_ASSISTANT_ENABLED:false}
   imports:
     max-rows: 50000
     max-uncompressed-bytes: 104857600
