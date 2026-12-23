@@ -27,7 +27,7 @@
 
     <section class="panel stack" data-sub="Chiến dịch">
         <h2>Từng chiến dịch (7 ngày qua)</h2>
-        <p class="muted" th:if="${s.campaigns.isEmpty()}">Tuần này chưa có chiến dịch nào gửi mời hay có khách kết bạn, vào nhóm.</p>
+        <p class="muted empty" th:if="${s.campaigns.isEmpty()}">Tuần này chưa có chiến dịch nào gửi mời hay có khách kết bạn, vào nhóm.</p>
         <div class="table-wrap" th:if="${!s.campaigns.isEmpty()}">
             <table class="compact-m">
                 <tr><th>Chiến dịch</th><th>Đã mời</th><th>Đồng ý kết bạn</th><th>Vào nhóm</th></tr>

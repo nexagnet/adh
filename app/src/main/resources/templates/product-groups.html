@@ -52,7 +52,7 @@
         </div>
         <p class="hint" th:unless="${aiEnabled}">AI đang tắt. Bật ở máy chủ (khóa Jev, hoặc APP_AI_ENABLED cho DeepSeek) nếu muốn AI đề xuất nhóm (chỉ gửi tên sản phẩm, không gửi thông tin khách).</p>
         <p class="hint">Gợi ý từ khóa và đề xuất của AI chỉ là gợi ý: chỉ khi bạn bấm «Lưu» hoặc «Duyệt» thì nhóm mới có tác dụng.</p>
-        <p class="muted" th:if="${rows.isEmpty()}">Không có sản phẩm nào cần xem. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a>.</p>
+        <p class="muted empty" th:if="${rows.isEmpty()}">Không có sản phẩm nào cần xem. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a>.</p>
         <div class="table-wrap" th:if="${!rows.isEmpty()}">
             <table data-filter>
                 <tr><th>Sản phẩm</th><th>SKU</th><th>Số đơn (nối được)</th><th>Gợi ý</th><th>Nhóm hàng</th></tr>
@@ -265,7 +265,7 @@
         <p class="hint">Đây là chữ bố mẹ tự gõ ở đơn J&amp;T/Viettel Post mà từ khóa không nhận ra là áo điều hòa hay pin, và chưa có nhóm từ TikTok.
             Nếu thấy chữ viết tắt của áo hay pin ở đây thì nhập file đơn TikTok để các đơn đó có nhóm đúng.
             Còn <strong th:text="${noGoods}">0</strong> đơn chưa có tên hàng nào (nhóm «Chưa rõ»).</p>
-        <p class="muted" th:if="${otherGoods.isEmpty()}">Không có tên hàng nào ở nhóm này.</p>
+        <p class="muted empty" th:if="${otherGoods.isEmpty()}">Không có tên hàng nào ở nhóm này.</p>
         <div class="table-wrap" th:if="${!otherGoods.isEmpty()}">
             <table data-filter>
                 <tr><th>Tên hàng</th><th>Số đơn</th></tr>

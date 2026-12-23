@@ -71,7 +71,7 @@
             </tr>
         </table>
     </div>
-    <p class="muted" th:if="${groups.isEmpty()}">Chưa có nhóm nào. Hãy thêm nhóm ở mục Nhóm Zalo.</p>
+    <p class="muted empty" th:if="${groups.isEmpty()}">Chưa có nhóm nào. Hãy thêm nhóm ở mục Nhóm Zalo.</p>
 
     <h2>Thử trợ lý AI với một câu</h2>
     <form th:action="@{/bot/simulate}" method="post">
@@ -124,7 +124,7 @@
             </tr>
         </table>
     </div>
-    <p class="muted" th:if="${faqs.isEmpty()}">Chưa có câu nào. Khi chưa có câu hỏi thường gặp, trợ lý AI chỉ báo mẹ chứ không trả lời nội dung.</p>
+    <p class="muted empty" th:if="${faqs.isEmpty()}">Chưa có câu nào. Khi chưa có câu hỏi thường gặp, trợ lý AI chỉ báo mẹ chứ không trả lời nội dung.</p>
 
     <h2>Trợ lý AI xử lý gần đây</h2>
     <div class="table-wrap">

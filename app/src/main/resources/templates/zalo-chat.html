@@ -252,7 +252,7 @@
                     </form>
                 </div>
             </div>
-            <p class="muted" th:if="${rows.isEmpty()}" th:text="${done ? 'Chưa có việc nào đã xử lý.' : 'Không có việc từ nhóm đang chờ xử lý.'}">Không có việc từ nhóm đang chờ xử lý.</p>
+            <p class="muted empty" th:if="${rows.isEmpty()}" th:text="${done ? 'Chưa có việc nào đã xử lý.' : 'Không có việc từ nhóm đang chờ xử lý.'}">Không có việc từ nhóm đang chờ xử lý.</p>
         </section>
 
         <section class="stack" th:if="${!done and (!comebackLifted.isEmpty() or !autoRefusals.isEmpty())}" aria-labelledby="auto-title">

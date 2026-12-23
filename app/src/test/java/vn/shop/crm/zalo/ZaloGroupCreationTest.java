@@ -172,7 +172,7 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         assertThat(auto.recentLog(5)).anyMatch(l -> "CAU_HINH".equals(l.action()) && "mẹ".equals(l.actor()));
     }
 
-    // ---------- nấc xác nhận ----------
+    // ---------- mức xác nhận ----------
 
     @Test
     void duKhachThiDeXuatChoMeDuyetKhongTaoNgay() {
@@ -313,7 +313,7 @@ class ZaloGroupCreationTest extends AbstractPostgresTest {
         assertThat(svc.step()).isEqualTo(Step.PROPOSED);
     }
 
-    // ---------- nấc tự động, trần, khoảng nghỉ, khung giờ ----------
+    // ---------- mức tự động, trần, khoảng nghỉ, khung giờ ----------
 
     @Test
     void tuDongKhongCoTranNhomMoiNgayChiCoKhungGioVaKhoangNghi() {

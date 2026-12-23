@@ -161,6 +161,14 @@ class PagesSmokeTest extends AbstractPostgresTest {
     }
 
     @Test
+    void trangDangNhapChiNapCssVaKhongNapTepJsCanDangNhap() throws Exception {
+        // Trang đăng nhập mở khi chưa có phiên: các tệp .js dùng chung bị chuyển hướng về /login nên trình duyệt báo lỗi script.
+        mvc.perform(get("/login")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/app.css")))
+                .andExpect(content().string(not(containsString(".js"))));
+    }
+
+    @Test
     void cacBuocNhapFileCoThanhBuocVaCanhBaoThieuMaDon() throws Exception {
         var owner = user("admin").roles("OWNER");
         long fresh = imports.createBatch(Carrier.JT_EXPRESS, "j.csv", ("Mã vận đơn,Trạng thái vận đơn,SĐT người nhận\n"

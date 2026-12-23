@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Việc thứ năm của bộ nối (D19): tạo MỘT nhóm Zalo với vài khách đã đồng ý vào nhóm, bật link mời và thêm mẹ làm phó nhóm. Tách khỏi
- * {@link ZaloGateway} (vẫn đúng ba việc). Chỉ {@link ZaloGroupCreationService} được gọi giao diện này: chốt chặn (nấc, trần mỗi ngày,
+ * {@link ZaloGateway} (vẫn đúng ba việc). Chỉ {@link ZaloGroupCreationService} được gọi giao diện này: chốt chặn (mức, trần mỗi ngày,
  * khoảng nghỉ, khung giờ, cầu dao, duyệt) nằm ở đó. Không có đổi chủ nhóm, đổi tên, xóa nhóm hay đuổi người.
  */
 public interface ZaloGroupMaker {

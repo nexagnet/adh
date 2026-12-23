@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Nhịp định kỳ của bộ nối, tức làn GỬI (ADR-0003): nơi duy nhất cho việc tự động ghi lên Zalo. Đọc và hiểu tin khách chạy riêng ở
- * {@link ZaloInboxLanes}. Chỉ tồn tại khi bật {@code app.zalo.auto.enabled}; nấc OFF thì mỗi nhịp không làm gì.
+ * {@link ZaloInboxLanes}. Chỉ tồn tại khi bật {@code app.zalo.auto.enabled}; mức OFF thì mỗi nhịp không làm gì.
  */
 @Component
 @ConditionalOnProperty(prefix = "app.zalo.auto", name = "enabled", havingValue = "true")

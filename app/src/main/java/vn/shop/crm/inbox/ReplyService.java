@@ -32,8 +32,8 @@ import java.util.Optional;
  * tin mơ hồ) chuyển người thật. Đường đi mỗi tin: AI phân loại phạm vi (nghi ngờ = ngoài phạm vi, cần chắc từ {@value #SCOPE_MIN}) → AI soạn câu chỉ từ
  * bảng thông tin cửa hàng → {@link ReplyValidator} kiểm cứng → mới thành nháp hoặc hàng chờ gửi. Không qua bước nào thì thành việc cho người thật.
  *
- * <p>Ba nấc ({@link Mode}), mặc định TẮT. NHÁP: chỉ lưu câu AI soạn cho người thật xem, KHÔNG gửi. TỰ ĐỘNG: gửi qua {@code ZaloReplySender}, mỗi tin
- * đến trả lời một lần; chỉ mở sau khi đã chạy nấc NHÁP và có tick xác nhận. Câu trả lời luôn kèm chữ ký "Trợ lý AI của cửa hàng" và cách gặp người thật.
+ * <p>Ba mức ({@link Mode}), mặc định TẮT. NHÁP: chỉ lưu câu AI soạn cho người thật xem, KHÔNG gửi. TỰ ĐỘNG: gửi qua {@code ZaloReplySender}, mỗi tin
+ * đến trả lời một lần; chỉ mở sau khi đã chạy mức NHÁP và có tick xác nhận. Câu trả lời luôn kèm chữ ký "Trợ lý AI của cửa hàng" và cách gặp người thật.
  *
  * <p>Việc cho "người thật" là HÀNG ĐỢI CHUNG (cột phân công để dành cho giai đoạn 2, đội bán hàng nhiều người), không gắn cứng một người. Văn bản khách và
  * câu AI soạn là văn bản ĐÃ CHE, tự xóa sau {@value #KEEP_DAYS} ngày; không có số điện thoại, tên hay mã Zalo trong log.
@@ -52,7 +52,7 @@ public class ReplyService {
      * (chưa thử với Zalo thật; bật rồi mà không đọc được lịch sử thì mọi câu thành việc cho người thật).
      */
     public static final String HUMAN_CHECK_KEY = "reply.human_check";
-    /** Công tắc thả tim tin khách mà AI xác định không cần đáp (cảm ơn, biểu tượng cảm xúc). Mặc định BẬT; chỉ có tác dụng ở nấc TỰ ĐỘNG. */
+    /** Công tắc thả tim tin khách mà AI xác định không cần đáp (cảm ơn, biểu tượng cảm xúc). Mặc định BẬT; chỉ có tác dụng ở mức TỰ ĐỘNG. */
     public static final String REACT_KEY = "reply.react.enabled";
     /** AI phải chắc chừng này là tin không cần đáp mới thả tim; dưới mức đó vẫn trả lời ngắn như trước. */
     public static final double REACT_MIN = 0.85;
@@ -146,9 +146,9 @@ public class ReplyService {
     public enum Result {
         /** Mode TẮT hoặc đang gửi dở: không làm gì. */
         NONE,
-        /** Đã lưu nháp (nấc chỉ soạn nháp). */
+        /** Đã lưu nháp (mức chỉ soạn nháp). */
         DRAFTED,
-        /** Đã xếp vào hàng chờ gửi (nấc tự động). */
+        /** Đã xếp vào hàng chờ gửi (mức tự động). */
         QUEUED,
         /** Tin không cần đáp: bên gọi thả tim vào đúng tin đó (không lưu việc, không gửi chữ). */
         REACT,
@@ -170,7 +170,7 @@ public class ReplyService {
     private final InviteService invites;
     private final ContactService contacts;
     private final ReplyContext context;
-    /** Thư viện câu đã duyệt do Jev chọn (D24, ý 2); không có bean (hoặc nấc TẮT) thì chạy y như cũ. */
+    /** Thư viện câu đã duyệt do Jev chọn (D24, ý 2); không có bean (hoặc mức TẮT) thì chạy y như cũ. */
     private ApprovedReplies approved;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -197,7 +197,7 @@ public class ReplyService {
         return context;
     }
 
-    // ---------- nấc ----------
+    // ---------- mức ----------
 
     public Mode mode() {
         return Mode.parse(settings.get(MODE_KEY).orElse(null));
@@ -212,7 +212,7 @@ public class ReplyService {
         settings.set(REACT_KEY, Boolean.toString(on), by);
     }
 
-    /** Chỉ thả tim ở nấc TỰ ĐỘNG (các nấc khác không nhắn gì tới khách). */
+    /** Chỉ thả tim ở mức TỰ ĐỘNG (các mức khác không nhắn gì tới khách). */
     private boolean reactActive() {
         return reactEnabled() && mode() == Mode.AUTO;
     }
@@ -229,17 +229,17 @@ public class ReplyService {
         return settings.get(DRAFT_TRIED_KEY).isPresent();
     }
 
-    /** Đổi nấc. TỰ ĐỘNG chỉ được chọn sau khi đã chạy nấc NHÁP và người chọn tick xác nhận đã xem nháp. */
+    /** Đổi mức. TỰ ĐỘNG chỉ được chọn sau khi đã chạy mức NHÁP và người chọn tick xác nhận đã xem nháp. */
     public void setMode(Mode mode, boolean confirmed, String by) {
         if (mode == Mode.DRAFT) {
             settings.set(DRAFT_TRIED_KEY, Instant.now().toString(), by);
         }
         if (mode == Mode.AUTO) {
             if (!draftTried()) {
-                throw new ImportException("Hãy chạy nấc \"Chỉ soạn nháp\" một thời gian và xem các nháp AI soạn trước khi bật tự động.");
+                throw new ImportException("Hãy chạy mức \"Chỉ soạn nháp\" một thời gian và xem các nháp AI soạn trước khi bật tự động.");
             }
             if (!confirmed) {
-                throw new ImportException("Hãy tick ô xác nhận đã xem các nháp ở nấc \"Chỉ soạn nháp\" trước khi bật tự động.");
+                throw new ImportException("Hãy tick ô xác nhận đã xem các nháp ở mức \"Chỉ soạn nháp\" trước khi bật tự động.");
             }
         }
         settings.set(MODE_KEY, mode.name(), by);
@@ -324,7 +324,7 @@ public class ReplyService {
 
     /**
      * Chuyển người thật mà không nhờ AI soạn câu (Jev làm chặt hơn, D24). Nháp hay câu đang chờ gửi cho tin trước được gộp vào cùng việc.
-     * Tôn trọng nấc TẮT như mọi đường khác.
+     * Tôn trọng mức TẮT như mọi đường khác.
      *
      * @param line văn bản khách ĐÃ CHE (hoặc dòng cố định mô tả loại tin)
      */
@@ -452,7 +452,7 @@ public class ReplyService {
             return new Plan(reply, reason, detail, confidence, f, react, pick, fromApproved);
         }
 
-        /** Ghi lại lựa chọn của Jev (chạy bóng hoặc nấc BẬT) để lưu cùng việc. */
+        /** Ghi lại lựa chọn của Jev (chạy bóng hoặc mức BẬT) để lưu cùng việc. */
         Plan withPick(ApprovedReplies.Pick p, boolean approvedSource) {
             return new Plan(reply, reason, detail, confidence, fields, react, p, approvedSource);
         }
@@ -508,7 +508,7 @@ public class ReplyService {
     }
 
     /**
-     * Nấc BẬT: câu trả lời là câu ĐÃ DUYỆT do Jev chọn, không để AI viết và không gửi hồ sơ khách cho ai. Jev không chọn được câu nào chắc
+     * Mức BẬT: câu trả lời là câu ĐÃ DUYỆT do Jev chọn, không để AI viết và không gửi hồ sơ khách cho ai. Jev không chọn được câu nào chắc
      * (không khớp, phân vân, lỗi) thì chuyển người thật. Câu vẫn qua bộ kiểm cứng một lần nữa vì bảng thông tin cửa hàng có thể đã đổi.
      */
     private Plan fromApproved(double scopeConfidence, ApprovedReplies.Pick pick) {
@@ -543,13 +543,13 @@ public class ReplyService {
         // Thử bằng hồ sơ mẫu GIẢ: không bao giờ đọc hay gửi dữ liệu khách thật ở ô thử.
         Plan p = plan(text, text, context::sample, () -> "");
         if (p.fromApproved) {
-            return new Preview(true, p.reply + signature(), "Jev chọn câu đã duyệt này (nấc BẬT của thư viện câu đã duyệt, không để AI viết).");
+            return new Preview(true, p.reply + signature(), "Jev chọn câu đã duyệt này (mức BẬT của thư viện câu đã duyệt, không để AI viết).");
         }
         if (p.react) {
-            return new Preview(false, null, "Tin này không cần đáp: hệ thống sẽ thả tim vào tin (nấc tự động), không trả lời bằng chữ.");
+            return new Preview(false, null, "Tin này không cần đáp: hệ thống sẽ thả tim vào tin (mức tự động), không trả lời bằng chữ.");
         }
         if (p.reply != null) {
-            return new Preview(true, p.reply + signature(), "Hệ thống sẽ trả lời câu này (nấc tự động) hoặc lưu nháp (nấc nháp).");
+            return new Preview(true, p.reply + signature(), "Hệ thống sẽ trả lời câu này (mức tự động) hoặc lưu nháp (mức nháp).");
         }
         return new Preview(false, null, "Sẽ chuyển người thật: " + p.reason.label() + (p.detail == null ? "" : " (" + p.detail + ")") + ".");
     }
@@ -771,7 +771,7 @@ public class ReplyService {
         return out;
     }
 
-    /** Nháp AI soạn (nấc chỉ soạn nháp) chờ người thật xem, chỉ của tài khoản đang xem. */
+    /** Nháp AI soạn (mức chỉ soạn nháp) chờ người thật xem, chỉ của tài khoản đang xem. */
     public List<Row> drafts() {
         return jdbc.sql(SELECT + "WHERE d.state = 'DRAFT' AND d.account_id = :acct ORDER BY d.created_at DESC LIMIT 100")
                 .param("acct", ZaloAccountContext.current()).query((rs, n) -> row(rs)).list();

@@ -24,7 +24,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * CHẾ ĐỘ THỬ (mặc định) và tin nhắc (D21 PR 5b): dù công tắc tự gửi, nấc tự động và chiến dịch nhiều lần gửi đều BẬT, tin nhắc chỉ đến số thử.
+ * CHẾ ĐỘ THỬ (mặc định) và tin nhắc (D21 PR 5b): dù công tắc tự gửi, mức tự động và chiến dịch nhiều lần gửi đều BẬT, tin nhắc chỉ đến số thử.
  * Khách "thật" (0900000001..3) đã nhận Tin 1 từ trước (y như trên máy chủ nếu từng chạy thật) vẫn không bao giờ được nhắc.
  */
 @Import(ZaloTestConfig.class)

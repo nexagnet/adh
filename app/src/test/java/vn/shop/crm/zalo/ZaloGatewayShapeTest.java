@@ -173,11 +173,11 @@ class ZaloGatewayShapeTest {
                 assertThat(Files.readString(f)).as(f.toString()).doesNotContain("ZaloMessageService", "ZaloMessenger", "sendByUid");
             }
         }
-        // WELCOME chỉ chạy ở nấc tự động và không có vòng thử lại tự động
+        // WELCOME chỉ chạy ở mức tự động và không có vòng thử lại tự động
         assertThat(sender).contains("Mode.AUTO").doesNotContain("while", "for (");
     }
 
-    /** D20: tin trả lời của trợ lý AI (REPLY) chỉ có MỘT nơi gửi, chỉ theo mã Zalo, chỉ ở nấc tự động; phần soạn câu không có đường gửi nào. */
+    /** D20: tin trả lời của trợ lý AI (REPLY) chỉ có MỘT nơi gửi, chỉ theo mã Zalo, chỉ ở mức tự động; phần soạn câu không có đường gửi nào. */
     @Test
     void tinTraLoiChiGuiTuMotNoiVaChiTheoMaZalo() throws IOException {
         var replyPath = java.util.Set.of("ZaloReplySender.java", "ZaloMessageService.java",

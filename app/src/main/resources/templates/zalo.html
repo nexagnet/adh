@@ -86,7 +86,7 @@
             <strong>Đang ở chế độ thử (an toàn)</strong>
             Hệ thống chỉ được nhắn tin, thêm vào nhóm, tạo nhóm, tự nhận khách mới và để trợ lý AI trả lời với <strong>những số trong danh sách dưới đây</strong>.
             <span th:text="${@testMode.protectedCustomers()}">0</span> khách khác trong hệ thống được bảo vệ: không vào danh sách mời, không vào chiến dịch,
-            không bị nhắn, không bị thêm nhóm, tin riêng của họ không được đọc, <strong>kể cả khi công tắc tự gửi và các nấc tự động đang bật</strong>.
+            không bị nhắn, không bị thêm nhóm, tin riêng của họ không được đọc, <strong>kể cả khi công tắc tự gửi và các mức tự động đang bật</strong>.
             Đã chặn <span th:text="${@testMode.blockedCount()}">0</span> lần gọi tới số không có trong danh sách kể từ lần khởi động gần nhất.
         </div>
         <div class="notice bad" th:if="${@testMode.live()}">
@@ -115,7 +115,7 @@
                 </tr>
             </table>
         </div>
-        <p class="muted" th:if="${nums.isEmpty()}">Chưa có số thử nào: ở chế độ thử, hệ thống chưa được nhắn cho ai.</p>
+        <p class="muted empty" th:if="${nums.isEmpty()}">Chưa có số thử nào: ở chế độ thử, hệ thống chưa được nhắn cho ai.</p>
         </th:block>
         <form class="formrow" th:action="@{/zalo/test-numbers(account=${account})}" method="post">
             <label class="field">Số điện thoại thử <input type="text" name="phone" inputmode="tel" maxlength="20" required placeholder="09xx xxx xxx"></label>
@@ -182,7 +182,7 @@
 
     <section th:if="${tab == 'tinh-trang'}" class="panel stack" id="suc-khoe" data-sub="Sức khỏe">
         <h2>Sức khỏe tài khoản phụ</h2>
-        <p class="muted" th:if="${healthOpen.isEmpty()}">Chưa thấy dấu hiệu bất thường: không bị đăng xuất, không có lỗi lạ, tỷ lệ tin lỗi thấp.</p>
+        <p class="muted empty" th:if="${healthOpen.isEmpty()}">Chưa thấy dấu hiệu bất thường: không bị đăng xuất, không có lỗi lạ, tỷ lệ tin lỗi thấp.</p>
         <div class="notice" th:each="h : ${healthOpen}" th:classappend="${h.critical} ? 'bad' : 'warn'">
             <strong th:text="${@zaloLabels.healthTitle(h.kind)}">Zalo có dấu hiệu hạn chế tài khoản phụ</strong>
             <span th:if="${h.detail != null}" th:text="'(' + ${@zaloLabels.healthDetail(h.detail)} + ')'">(lý do)</span>
@@ -246,7 +246,7 @@
             ADH chỉ đọc Zalo để biết, không tự gửi lại gì. Với lời mời không còn chờ, bấm <em>Gửi lại lời mời</em> sẽ xếp lại hàng chờ đúng một lần cho mỗi khách;
             việc gửi vẫn theo giờ, hạn mức, khoảng nghỉ và cầu dao như thường. Nếu cầu nối đã ghi nhớ lời mời đó thì nó sẽ từ chối gửi lại,
             nên nút bị ẩn và dòng ghi rõ cách xử lý (kết bạn tay trên Zalo). Rời nhóm chưa phát hiện được.</p>
-        <p class="muted" th:if="${driftRows == null or driftRows.isEmpty()}">Hiện không có khách nào lệch trạng thái.</p>
+        <p class="muted empty" th:if="${driftRows == null or driftRows.isEmpty()}">Hiện không có khách nào lệch trạng thái.</p>
         <div class="table-wrap" th:if="${driftRows != null and !driftRows.isEmpty()}">
             <table data-filter data-sticky>
                 <tr><th>Khách</th><th>Chiến dịch</th><th>Vấn đề</th><th>Từ lúc</th><th>Đọc gần nhất</th><th>Thao tác</th></tr>
@@ -359,7 +359,7 @@
         <p class="hint">Khách đã kết bạn, đang chờ được thêm vào nhóm Zalo.</p>
         <p><a th:href="@{/zalo/group-add-preview(account=${account})}">Mô phỏng xếp nhóm</a>
             · <a th:href="@{/zalo/group-add-review}">Đối chiếu thêm nhóm</a></p>
-        <p class="muted" th:if="${waiting.isEmpty()}">Chưa có khách nào chờ.</p>
+        <p class="muted empty" th:if="${waiting.isEmpty()}">Chưa có khách nào chờ.</p>
         <div class="table-wrap" th:if="${!waiting.isEmpty()}">
             <table data-filter data-sticky>
                 <tr><th>Khách</th><th>Khu vực</th><th>Nhóm dự kiến</th><th>Trạng thái</th><th>Thao tác</th></tr>
@@ -389,7 +389,7 @@
         <h2>Kết bạn nhưng không biết là khách nào</h2>
         <p class="hint">Người này đã kết bạn nhưng Zalo không cho biết số điện thoại. Hệ thống không lưu tên hay số. Bạn nhìn tên trên Zalo rồi chọn đúng khách
             trong danh sách đã nhắn mời.</p>
-        <p class="muted" th:if="${manual.isEmpty()}">Không có dòng nào cần xử lý.</p>
+        <p class="muted empty" th:if="${manual.isEmpty()}">Không có dòng nào cần xử lý.</p>
         <div class="table-wrap" th:if="${!manual.isEmpty()}">
             <table data-filter>
                 <tr><th>Lúc kết bạn</th><th>Mã cuối</th><th>Là khách nào?</th></tr>

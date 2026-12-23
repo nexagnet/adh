@@ -41,7 +41,7 @@
 
     <section data-sub="Đang chờ quyết định" th:attr="data-sub-badge=${open.isEmpty()} ? null : ${open.size()}">
         <h2>Đang chờ bạn quyết định</h2>
-        <p class="muted" th:if="${open.isEmpty()}">Chưa có đề xuất nào đang chờ.</p>
+        <p class="muted empty" th:if="${open.isEmpty()}">Chưa có đề xuất nào đang chờ.</p>
         <article class="panel stack" th:each="p, pStat : ${open}">
           <details class="card-fold" th:open="${pStat.first}">
             <summary class="card-sum">
@@ -207,7 +207,7 @@
         <p class="muted small">Viết những điều AI nên biết mà số liệu không có (ví dụ: "ưu tiên miền Bắc trước Tết", "tháng này hết hàng áo cỡ lớn", "đừng nhắn khu X vì đang có đợt khác").
             Mỗi ghi chú có ngày hết hạn, hết hạn là tự bỏ nên không bao giờ bị cũ. AI chỉ cân nhắc ghi chú, không vượt được giới hạn an toàn của hệ thống.
             Đừng ghi số điện thoại, email hay đường dẫn. Ghi chú được gửi cho AI khi bạn bấm "Nhờ AI đề xuất" (xem đúng nội dung đã gửi ở từng lượt).</p>
-        <p class="muted" th:if="${notes.isEmpty()}">Chưa có ghi chú nào còn hiệu lực.</p>
+        <p class="muted empty" th:if="${notes.isEmpty()}">Chưa có ghi chú nào còn hiệu lực.</p>
         <ul th:if="${!notes.isEmpty()}">
             <li th:each="n : ${notes}">
                 <span th:text="${n.body}">Ưu tiên miền Bắc trước Tết</span>

@@ -42,7 +42,7 @@
         </div>
     </section>
 
-    <p class="muted" th:if="${rows.isEmpty()}">Chưa có sản phẩm nào khớp. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a> từ Seller Center.</p>
+    <p class="muted empty" th:if="${rows.isEmpty()}">Chưa có sản phẩm nào khớp. Hãy <a th:href="@{/imports/tiktok}">nhập file đơn TikTok</a> từ Seller Center.</p>
     <div class="table-wrap" th:if="${!rows.isEmpty()}">
         <table>
             <tr><th>Sản phẩm</th><th>SKU</th><th>Nhóm hàng</th><th>Số đơn</th><th>Số khách</th><th>Đơn gần nhất</th></tr>

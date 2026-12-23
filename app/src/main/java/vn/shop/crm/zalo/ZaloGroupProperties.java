@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import java.time.LocalTime;
 
 /**
- * Cấu hình tự tạo nhóm Zalo theo khu vực (D19). Cùng luật D18: tắt mặc định (cần cả {@code app.zalo.auto.enabled} và nấc chọn ở trang
+ * Cấu hình tự tạo nhóm Zalo theo khu vực (D19). Cùng luật D18: tắt mặc định (cần cả {@code app.zalo.auto.enabled} và mức chọn ở trang
  * Zalo), khoảng nghỉ cố định (không ngẫu nhiên), không né phát hiện. KHÔNG có trần số nhóm mới mỗi ngày (chủ dự án chốt 24/11/2026: chỉ
  * giới hạn số KHÁCH được nhắn mỗi ngày); số nhóm mỗi ngày tự bị chặn bởi khung giờ và khoảng nghỉ cố định. Mã Zalo của mẹ chỉ đặt bằng biến môi trường, không vào repo.
  */

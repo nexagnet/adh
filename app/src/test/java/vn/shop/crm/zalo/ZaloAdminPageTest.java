@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Trang quản trị "Zalo tài khoản phụ" (D16, bộ nối GIẢ): chỉ admin, QR không lọt ra ngoài, nấc/hạn mức/dừng/mở lại. */
+/** Trang quản trị "Zalo tài khoản phụ" (D16, bộ nối GIẢ): chỉ admin, QR không lọt ra ngoài, mức/hạn mức/dừng/mở lại. */
 @Import(ZaloTestConfig.class)
 @TestPropertySource(properties = {
         "app.zalo.auto.enabled=true",
