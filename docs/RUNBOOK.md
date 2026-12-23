@@ -202,7 +202,7 @@ Script nạp bản sao lưu mới nhất vào một cơ sở dữ liệu tạm `
 - Máy: RAM 1,9 GB (trống khoảng 1 GB lúc đo), đĩa 40 GB dùng 38%. Bộ nhớ tráo đổi: zram 512 MB (zstd, ưu tiên 100) và tệp 2 GB; `vm.swappiness=10`.
 - Giới hạn container: app 512 MB, postgres 256 MB, cầu nối 160 MB; đều `restart=unless-stopped`.
 - Java: `-Xms64m -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -XX:MaxMetaspaceSize=160m -XX:MaxDirectMemorySize=64m -Xss512k -XX:-UsePerfData -XX:+ExitOnOutOfMemoryError`.
-- Postgres: `shared_buffers=32MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=20`.
+- Postgres: `shared_buffers=32MB`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `max_connections=30`.
 - Cron của người dùng triển khai: sao lưu 03:17 (`COMPOSE_FILE=docker-compose.shared.yml DOCKER_SUDO="sudo "`), `auto-deploy.sh` mỗi 10 phút, hai việc của phần phân tích.
 - Sao lưu: có bản hằng ngày ở `/var/backups/adh/`; **chưa mã hóa, chưa chép ra ngoài**. `rclone` đã cài nhưng chưa có kết nối nào; `age` chưa cài. `APP_ALERT_WEBHOOK_URL` đang trống.
 - Thư mục `~/adh` đứng ở commit cũ (PR #41) và tệp compose khác `main`: **thay đổi ở `infra/` không tự lên máy chủ**. `backup.sh` và `restore-test.sh` trùng với `main` lúc đo.
@@ -238,7 +238,7 @@ Theo quy tắc dùng chung VPS (repo `nexagnet/hub`, `docs/QUY-TAC-DUNG-VPS.md` 
 
 **Tài khoản cơ sở dữ liệu.** Trước đây ứng dụng chạy bằng `crm`, là siêu người dùng của container Postgres. Nay có `adh_app`: chỉ đọc ghi (SELECT, INSERT, UPDATE, DELETE) mọi bảng và dãy số, không tạo, sửa, xóa bảng, không TRUNCATE, không đọc lịch sử migration, tối đa 14 kết nối (kho kết nối 10 cộng 4 dự phòng), truy vấn quá 5 phút và giao dịch treo quá 10 phút bị hủy. Flyway vẫn chạy migration bằng `crm` (biến `DB_MIGRATE_USER`, chỉ lúc khởi động). Bảng mới của migration sau này tự được cấp quyền cho `adh_app`. Chưa làm: biến `crm` thành tài khoản không phải siêu người dùng (cần đổi chủ mọi bảng) và đổi `analytics_ro` (đã tách sẵn).
 
-Ngân sách kết nối (ƯỚC, chưa đo): tối đa 10 (ứng dụng) + 3 (`analytics_ro`) + 1 (sao lưu) + 1 (Flyway lúc khởi động) = 15 trên `max_connections=20`. Đo thật bằng `./db-roles-setup.sh --check` lúc đang chạy.
+Ngân sách kết nối (ƯỚC, chưa đo): tối đa 10 (ứng dụng) + 3 (`analytics_ro`) + 1 (sao lưu) + 1 (Flyway lúc khởi động) = 15 trên `max_connections=20` (nâng lên 30 ngày 23/12/2026: adh đo thật dùng 10; hộp thư chung `hub` thêm tối đa 6). Đo thật bằng `./db-roles-setup.sh --check` lúc đang chạy.
 
 Các bước bật (người có SSH vào máy chủ làm, lần lượt; lệnh nào cũng không in mật khẩu):
 1. Chờ ảnh ứng dụng mới (có `DB_MIGRATE_USER` trong `application-prod.yml`) đã chạy trên máy chủ. Ảnh cũ chưa biết tách tài khoản.
