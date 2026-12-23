@@ -81,7 +81,8 @@ class AssistantApiTest extends AbstractPostgresTest {
             assertThat(body).as(path).doesNotContain("BiMat", "KinDao", "913777", "TinMatRieng", token).doesNotContain(tokensOfCustomers);
         }
         assertThat(call("/overview", token).getContentAsString(StandardCharsets.UTF_8))
-                .contains("\"tongKhach\":12", "\"invited\":12", "Chiến dịch Hè");
+                .contains("\"tongKhach\":12", "\"invited\":12", "\"thuTu\":1,\"daGuiTin1\":12")
+                .doesNotContain("Chiến dịch Hè");
         assertThat(call("/imports", token).getContentAsString(StandardCharsets.UTF_8)).contains("\"hang\":\"JT_EXPRESS\"");
     }
 

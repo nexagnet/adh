@@ -32,9 +32,13 @@ public class AssistantStats {
     public record Breakdown(List<Count> nhom, int nhomBiAn) {
     }
 
+    /** Không có tên chiến dịch: tên do chủ shop tự gõ nên không đưa cho AI. {@code thuTu} là thứ tự trong bảng chiến dịch ở /weekly-summary. */
+    public record Campaign(int thuTu, long daGuiTin1, long daKetBan, long daVaoNhom) {
+    }
+
     public record Overview(OffsetDateTime layLuc, boolean dangTamDungTatCa, long tongKhach, long khachCanKiemTra, Breakdown theoPhanLoai,
                            Breakdown theoMien, HealthReportService.Funnel pheuLoiMoi, List<String> tuanNayCoGiLa, List<String> soLieuTuanNay,
-                           List<WeeklySummary.CampaignLine> chienDichTuanNay, int chienDichBiAn) {
+                           List<Campaign> chienDichTuanNay, int chienDichBiAn) {
     }
 
     public record Health(OffsetDateTime layLuc, HealthReportService.Report baoCao) {
@@ -70,8 +74,13 @@ public class AssistantStats {
         long review = jdbc.sql("SELECT count(*) FROM customer c WHERE c.needs_review AND " + RealCustomers.NOT_TEST_C).query(Long.class).single();
         WeeklySummary.Summary week = weekly.summary();
         // Cỡ của chiến dịch là số lớn nhất trong ba số: tuần không gửi tin nào vẫn có thể có khách kết bạn.
-        List<WeeklySummary.CampaignLine> shown = week.campaigns().stream()
-                .filter(c -> Math.max(c.sent(), Math.max(c.friended(), c.joined())) >= MIN_CELL).toList();
+        List<Campaign> shown = new ArrayList<>();
+        for (int i = 0; i < week.campaigns().size(); i++) {
+            WeeklySummary.CampaignLine c = week.campaigns().get(i);
+            if (Math.max(c.sent(), Math.max(c.friended(), c.joined())) >= MIN_CELL) {
+                shown.add(new Campaign(i + 1, c.sent(), c.friended(), c.joined()));
+            }
+        }
         return new Overview(OffsetDateTime.now(), settings.paused(), bySegment.values().stream().mapToLong(Long::longValue).sum(), review,
                 hideSmall(bySegment), hideSmall(byRegion), health.report().total(),
                 week.unusual().stream().map(WeeklySummary.Note::text).toList(), week.numbers().stream().map(WeeklySummary.Note::text).toList(),

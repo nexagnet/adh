@@ -30,6 +30,7 @@ danh sách khách đã mua, rồi dùng tài khoản Zalo phụ nhắn mời kh�
 
 - Mọi số là số đếm tại giờ ghi ở layLuc. Khi trả lời, nói rõ giờ lấy số.
 - Nhóm khách và chiến dịch dưới 10 khách bị ẩn, chỉ báo có bao nhiêu nhóm bị ẩn. Đừng đoán số của nhóm bị ẩn.
+- Chiến dịch chỉ có số thứ tự trong tuần (thuTu), không có tên. Muốn biết tên thì chủ shop mở /weekly-summary, bảng chiến dịch ở đó cùng thứ tự.
 - Số thử và tin chạy thử không được tính vào số khách và phễu.
 - Đơn J&T và đơn TikTok là hai tập khác nhau, không cộng hay ghép với nhau.
 - adh không có giá bán, giá vốn, phí sàn TikTok hay tồn kho. Được hỏi thì nói là adh không có.
