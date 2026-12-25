@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * (chủ dự án 16/12/2026 gộp trang "Việc cần người thật xử lý" vào "Lịch sử tin nhắn"). Ba thẻ:
  * <ul>
  *   <li>{@code viec}: các khách đang có việc, gấp trước. Mở một khách thì thấy các việc và nút xử lý ngay trên cuộc trò chuyện.</li>
- *   <li>{@code tat-ca}: mọi cuộc trò chuyện của một tài khoản, như trang Lịch sử tin nhắn cũ.</li>
+ *   <li>{@code tat-ca}: mọi cuộc trò chuyện của một tài khoản, mặc định chỉ khách đã nhắn tới, {@code moi=true} là mọi cuộc (như Hộp thư).</li>
  *   <li>{@code nhom}: việc từ nhóm Zalo và các việc máy đã tự làm 14 ngày qua (có nút Hoàn tác).</li>
  * </ul>
  * Trang này vẫn KHÔNG gửi tin, không gọi Zalo (chủ dự án 01/12/2026: "chỉ cần xem lịch sử nhắn tin thôi"). Nút xử lý việc gửi về đúng các đường POST cũ
@@ -60,7 +60,7 @@ public class ZaloChatController {
 
     @GetMapping
     public String page(@RequestParam(required = false) Long customer, @RequestParam(required = false) String tab,
-                       @RequestParam(defaultValue = "false") boolean done, Model model) {
+                       @RequestParam(defaultValue = "false") boolean done, @RequestParam(defaultValue = "false") boolean moi, Model model) {
         long account = ZaloAccountContext.current();
         InboxBoard.Board board = inbox.load();
         List<InboxBoard.Waiting> waiting = inbox.waiting(board);
@@ -81,6 +81,7 @@ public class ZaloChatController {
 
         model.addAttribute("tab", current);
         model.addAttribute("account", account); // tab chọn tài khoản và mọi link giữ đúng ?account=
+        model.addAttribute("moi", moi ? true : null); // null thì link không mang ?moi=
         model.addAttribute("accounts", accountViews);
         model.addAttribute("accountLabels", accountLabels);
         model.addAttribute("keepDays", ZaloMessageJournal.KEEP_DAYS);
@@ -106,7 +107,7 @@ public class ZaloChatController {
         }
 
         if (TAB_ALL.equals(current)) {
-            model.addAttribute("threads", view.threads(account));
+            model.addAttribute("threads", view.threads(account, !moi));
         }
         if (customer != null) {
             InboxBoard.Board tasks = board.forCustomer(customer);
@@ -118,7 +119,8 @@ public class ZaloChatController {
                 model.addAttribute("tasks", tasks);
                 model.addAttribute("days", history.isPresent() ? view.days(account, customer) : List.of());
                 model.addAttribute("back", UriComponentsBuilder.fromPath("/zalo/chat").queryParam("tab", current)
-                        .queryParam("customer", customer).queryParam("account", account).build().toUriString());
+                        .queryParam("customer", customer).queryParam("account", account)
+                        .queryParamIfPresent("moi", moi ? java.util.Optional.of(true) : java.util.Optional.empty()).build().toUriString());
             });
         }
         return "zalo-chat";

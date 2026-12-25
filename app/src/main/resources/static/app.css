@@ -1029,39 +1029,6 @@ dialog.err-dialog::backdrop { background: rgba(23, 42, 38, .35); }
     }
 }
 
-/* Lịch sử tin nhắn (chỉ xem): danh sách khách bên trái, khung chat bên phải; trên điện thoại hiện lần lượt từng phần. */
-.chat { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
-.chat-list, .chat-thread { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.chat-list { max-height: 72vh; overflow-y: auto; }
-.chat-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
-.chat-item:hover, .chat-item.active { background: var(--head); }
-.chat-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-time { color: var(--faint); font-size: 13px; }
-.chat-last { grid-column: 1 / -1; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-head { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; background: var(--head); }
-.chat-back { display: none; font-weight: 400; }
-.chat-empty { padding: 20px; margin: 0; }
-.chat-scroll { display: flex; flex-direction: column; gap: 6px; padding: 16px; max-height: 66vh; overflow-y: auto; background: var(--neutral-bg); }
-.chat-list > .hint { padding: 20px; margin: 0; }
-.chat-day { text-align: center; margin: 8px 0; color: var(--faint); font-size: 13px; }
-.chat-day span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
-.bubble { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
-.bubble.out { align-self: flex-end; background: var(--info-bg); border-color: var(--primary); }
-/* Lời mời kết bạn: không phải tin nhắn, nên là dòng sự kiện ở giữa, viền đứt, chữ nhạt (16/12/2026). */
-.chat-event { align-self: center; max-width: 86%; text-align: center; padding: 6px 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; }
-.chat-event .what { font-weight: 600; color: var(--text); }
-.chat-event q { font-style: italic; }
-.bubble .who { font-size: 12px; color: var(--primary-dark); font-weight: 600; }
-.bubble .body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.bubble .at { font-size: 12px; color: var(--faint); text-align: right; }
-@media (max-width: 760px) {
-    .chat { grid-template-columns: 1fr; }
-    .chat.has-thread .chat-list { display: none; }
-    .chat:not(.has-thread) .chat-thread { display: none; }
-    .chat-back { display: inline; }
-    .bubble { max-width: 90%; }
-}
-
 /* Danh sách khách (làm lại 09/12/2026): dòng gọn một hàng, phân loại thành nhãn, thẻ điện thoại có tên nổi lên đầu. Chỉ đổi giao diện. */
 table.grid tbody tr { transition: background-color .12s; }
 table.grid tbody tr:hover > td { background: var(--head); }
@@ -1195,31 +1162,111 @@ tr.filter-row .multi .check input { width: auto; min-width: 0; }
     .gcard { padding: 14px; }
 }
 
-/* Trang "Tin nhắn khách" (16/12/2026, chủ dự án gộp "Việc cần người thật xử lý" vào "Lịch sử tin nhắn"): việc cần làm nằm ngay trên cuộc trò chuyện. */
 .tabs.sub { margin-top: 0; border-bottom: 0; }
 .tabs.sub a { min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 999px; margin: 0; font-size: 14px; }
 .tabs.sub a.active { background: var(--info-bg); border-color: var(--primary); }
-.chat-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
-.chat-tags .badge { font-size: 12px; padding: 1px 7px; }
-.chat-item .chat-acc { grid-column: 1 / -1; color: var(--faint); font-size: 12px; }
-.chat-head .chat-acc { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 14px; }
-.chat-tasks { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--warn-bg); }
-.chat-tasks > h2 { font-size: 15px; margin: 0; }
-.chat-tasks .job { padding: 12px 14px; }
-.chat-tasks .job .what { font-size: 16px; font-weight: 600; margin: 8px 0 6px; }
-.chat-tasks .job .sub-line { display: block; color: var(--muted); font-size: 14px; margin: 4px 0; }
-.chat-tasks .job .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.chat-tasks .job .notice { font-size: 14px; padding: 8px 12px; margin: 8px 0; }
-.chat-tasks .draft { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--primary); background: var(--neutral-bg); border-radius: 6px; white-space: pre-wrap; }
-.chat-tasks .draft-label { display: block; font-size: 12px; font-weight: 700; color: var(--primary-dark); }
-.chat-done { margin: 12px 16px; }
-@media (max-width: 760px) {
-    .chat-tasks .job .actions form, .chat-tasks .job .actions .btn { width: 100%; }
-    .chat-head { flex-wrap: wrap; }
-    .chat-head .chat-acc { margin-left: 0; width: 100%; }
-}
 /* Màn trống (làm lại 23/12/2026): khung nét đứt, chữ đầu câu đậm, có đường dẫn việc kế tiếp. */
 .empty { margin: 12px 0; padding: 18px 20px; border: 1px dashed var(--field); border-radius: 12px; background: var(--head); color: var(--muted); }
 .empty strong { color: var(--text); }
 td.empty-cell { padding: 28px 20px; text-align: center; color: var(--muted); }
 td.empty-cell strong { color: var(--text); }
+
+/* Trang "Tin nhắn khách" (làm lại 25/12/2026, chủ dự án: "giao diện cho giống hộp thư"): cùng cách trình bày với Hộp thư (repo hub, hub.css).
+   Màn rộng: danh sách và cuộc trò chuyện chiếm hết màn hình, mỗi bên tự cuộn. Điện thoại: hiện lần lượt từng phần. */
+.mail { max-width: none; width: 100%; padding: 0; gap: 0; }
+.mail-top { display: flex; align-items: center; gap: 4px 28px; min-height: 60px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+.mail-top h1 { margin: 0; font-size: 20px; line-height: 1.3; white-space: nowrap; }
+.mail-top form { flex: none; margin: 0 0 0 auto; }
+.mail-tabs, .chat-filter { display: flex; gap: 22px; overflow-x: auto; }
+.mail-tabs { align-self: stretch; }
+.mail-tabs a, .chat-filter a { flex: none; align-content: center; min-height: 44px; padding-top: 2px; border-bottom: 2px solid transparent;
+    color: var(--muted); font-size: 15px; font-weight: 600; text-decoration: none; }
+.mail-tabs a:hover, .chat-filter a:hover { color: var(--text); }
+.mail-tabs a[aria-current], .chat-filter a[aria-current] { border-color: var(--primary); color: var(--primary); }
+.mail-tabs a:focus-visible, .chat-filter a:focus-visible, .chat-pills a:focus-visible, .chat-item:focus-visible, .chat-scroll:focus-visible { outline-offset: -2px; }
+.mail > .notice, .mail > .status-stack > .notice { margin: 0; padding: 8px 20px; border-width: 0 0 1px; border-radius: 0; font-size: 14px; }
+.mail svg { width: 1.4em; height: 1.4em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.chat-list { position: relative; background: var(--card); }
+.chat-pills { display: flex; gap: 8px; overflow-x: auto; }
+.chat-list > .chat-pills { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.chat-pills a { flex: none; display: flex; align-items: center; min-height: 40px; padding: 6px 16px; border-radius: 999px; background: var(--neutral-bg); color: var(--muted);
+    font-size: 15px; font-weight: 600; text-decoration: none; }
+.chat-pills a:hover { background: var(--info-bg); }
+.chat-pills a[aria-current] { background: var(--primary); color: #fff; }
+.chat-filter { padding: 0 16px; border-bottom: 1px solid var(--line); }
+.chat-item { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 1px 12px; padding: 11px 16px; color: var(--text); text-decoration: none; }
+.chat-item + .chat-item { box-shadow: inset 0 1px var(--line); }
+.chat-item:hover { background: var(--head); }
+.chat-item[aria-current] { background: var(--info-bg); }
+.face { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; color: #fff; font-size: 18px; font-weight: 700; }
+.face.c0 { background: #11654e; } .face.c1 { background: #845211; } .face.c2 { background: #2f5d8a; } .face.c3 { background: #7a4069; } .face.c4 { background: #4b6130; }
+.chat-item .face { grid-row: 1 / span 3; }
+.chat-name { align-self: end; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-time { align-self: end; color: var(--faint); font-size: 13px; white-space: nowrap; }
+.chat-last { grid-column: 2 / -1; align-self: start; color: var(--muted); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-last.fresh { color: var(--text); font-weight: 600; }
+.chat-tags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.chat-tags .badge { white-space: normal; padding: 1px 8px; font-size: 12px; }
+.chat-none { margin: 0; padding: 40px 20px; color: var(--faint); text-align: center; text-wrap: balance; }
+.chat-none.middle { margin: auto; }
+.chat-none svg { display: block; width: 40px; height: 40px; margin: 0 auto 10px; stroke-width: 1.4; }
+.chat-note { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--card); color: var(--faint); font-size: 13px; text-align: center; }
+
+.chat-thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--neutral-bg); }
+.chat-head { display: flex; align-items: center; gap: 12px; padding: 9px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.chat-head .face { width: 42px; height: 42px; }
+.chat-head div { flex: 1; min-width: 0; }
+.chat-head h2 { margin: 0; font-size: 17px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head .btn { flex: none; }
+.chat-acc { display: block; color: var(--faint); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-back { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: 0 -8px 0 -12px; border-radius: 50%; color: var(--text); }
+.chat-scroll { flex: 1 1 0; min-height: 140px; overflow-y: auto; }
+.chat-lines { display: flex; flex-direction: column; align-items: flex-start; max-width: 860px; margin: 0 auto; padding: 8px 16px 18px; }
+.chat-day { align-self: center; margin: 16px 0 10px; }
+.chat-day span { padding: 2px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); font-size: 13px; }
+.bubble { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin-top: 4px; }
+.bubble.out { align-items: flex-end; }
+.bubble.in + .bubble.out, .bubble.out + .bubble.in { margin-top: 14px; }
+.bubble .body { max-width: min(82%, 540px); padding: 8px 13px; border: 1px solid var(--line); border-radius: 16px 16px 16px 5px; background: var(--card);
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.out .body { background: #d5ebe0; border-color: #bcdccb; border-radius: 16px 16px 5px 16px; }
+.bubble .at { margin: 2px 5px 6px; color: var(--faint); font-size: 12px; }
+.chat-event { align-self: center; max-width: min(86%, 520px); margin: 12px 0; color: var(--faint); font-size: 13px; text-align: center; }
+.chat-event .what { color: var(--muted); font-weight: 600; }
+
+/* Việc cần làm nằm ngay trên cuộc trò chuyện, gập lại được để đọc tin. */
+.chat-tasks { flex: 0 1 auto; max-height: 55%; overflow-y: auto; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: inset 4px 0 var(--gold); }
+.chat-tasks > summary { display: list-item; padding: 11px 0; font-size: 15px; font-weight: 700; cursor: pointer; }
+.mail .job { padding: 14px 16px; }
+.mail .job .meta { font-size: 14px; }
+.mail .job .what { margin: 8px 0 6px; font-size: 16px; font-weight: 600; }
+.mail .job .sub-line { display: block; margin: 4px 0; color: var(--muted); font-size: 14px; }
+.mail .job .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chat-tasks .job { margin: 0; padding: 12px 0 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.chat-tasks .job .notice { margin: 8px 0; padding: 8px 12px; font-size: 14px; }
+.chat-tasks .draft { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--neutral-bg); white-space: pre-wrap; }
+.chat-tasks .draft-label { display: block; color: var(--primary-dark); font-size: 12px; font-weight: 700; }
+.chat-done { margin: 0; border-width: 0 0 1px; border-radius: 0; font-size: 14px; }
+.mail-body { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+
+@media (min-width: 901px) {
+    .mail:has(> .chat) { height: 100vh; height: 100dvh; }
+    .mail > .chat { flex: 1; min-height: 420px; display: grid; grid-template: minmax(0, 1fr) / minmax(300px, 380px) minmax(0, 1fr); }
+    .chat-list { overflow-y: auto; border-right: 1px solid var(--line); }
+    .chat-back { display: none; }
+}
+@media (max-width: 900px) {
+    .mail-top { flex-wrap: wrap; padding: 10px 16px 0; }
+    .mail-tabs { width: 100%; order: 1; gap: 16px; }
+    .mail-tabs a { font-size: 14px; }
+    .mail-tabs .wide { display: none; }
+    .mail > .notice, .mail > .status-stack > .notice { padding: 8px 16px; }
+    .mail-page:not(.mail-open) .chat-thread, .mail-open .mail-top, .mail-open .mail > .status-stack, .mail-open .chat-list { display: none; }
+    .mail-page:has(.chat) { background: var(--card); }
+    .mail-open { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    .mail-open > .nav { flex: none; }
+    .mail-open .mail, .mail-open .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .mail-open .chat-thread { flex: 1; }
+    .mail .job .actions form, .mail .job .actions .btn { width: 100%; }
+}
