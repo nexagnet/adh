@@ -1,92 +1,95 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
 <head th:replace="~{fragments :: head('Tin nhắn khách')}"></head>
-<body>
+<body class="mail-page" th:classappend="${selectedId != null} ? 'mail-open'">
 <nav th:replace="~{fragments :: nav}"></nav>
-<main id="noi-dung-chinh" tabindex="-1">
-    <div th:replace="~{fragments :: testModeAlert}"></div>
-    <header class="page-head">
-        <div class="titles">
-            <h1>Tin nhắn khách</h1>
-            <p class="hint">Tin nhắn riêng giữa tài khoản Zalo phụ và khách, kèm các việc cần người thật xử lý của từng khách. Trang này <strong>không gửi tin</strong>:
-                muốn trả lời khách, mở Zalo của tài khoản phụ ghi trên cuộc trò chuyện. Tin được giữ <span th:text="${keepDays}">90</span> ngày rồi tự xóa.</p>
-        </div>
-        <div class="actions" th:if="${botEnabled}">
-            <form th:action="@{/bot/enable}" method="post">
-                <input type="hidden" name="on" value="false">
-                <button type="submit" class="btn danger secondary">Tắt trợ lý trong nhóm</button>
-            </form>
-        </div>
+<main id="noi-dung-chinh" class="mail" tabindex="-1">
+    <header class="mail-top">
+        <h1>Tin nhắn khách</h1>
+        <nav class="mail-tabs" aria-label="Chọn phần xem">
+            <a th:href="@{/zalo/chat(tab='viec')}" th:attr="aria-current=${tab == 'viec'} ? 'page'">
+                Cần xử lý (<span th:text="${waiting.size()}">0</span> khách)</a>
+            <a th:href="@{/zalo/chat(tab='tat-ca',account=${account})}" th:attr="aria-current=${tab == 'tat-ca'} ? 'page'">
+                Tất cả<span class="wide"> tin nhắn</span></a>
+            <a th:href="@{/zalo/chat(tab='nhom')}" th:attr="aria-current=${tab == 'nhom'} ? 'page'">
+                Việc từ nhóm<span class="wide"> Zalo</span> (<span th:text="${groupOpen}">0</span>)</a>
+        </nav>
+        <form th:if="${botEnabled}" th:action="@{/bot/enable}" method="post">
+            <input type="hidden" name="on" value="false">
+            <button type="submit" class="btn sm danger secondary">Tắt trợ lý trong nhóm</button>
+        </form>
     </header>
-
+    <div th:replace="~{fragments :: testModeAlert}"></div>
     <div class="notice ok" th:if="${flash}" th:text="${flash}">Đã nhận.</div>
     <div class="notice bad" role="alert" th:if="${safetyCount > 0 and tab != 'viec'}">
         <strong>Có <span th:text="${safetyCount}">1</span> tin khách có thể nhắc nguy cơ an toàn pin.</strong>
         <a th:href="@{/zalo/chat(tab='viec')}">Xem ngay ở thẻ Cần xử lý</a>.
     </div>
 
-    <nav class="tabs" aria-label="Chọn phần xem">
-        <a th:href="@{/zalo/chat(tab='viec')}" th:classappend="${tab == 'viec'} ? 'active'" th:attr="aria-current=${tab == 'viec'} ? 'page'">
-            Cần xử lý (<span th:text="${waiting.size()}">0</span> khách)</a>
-        <a th:href="@{/zalo/chat(tab='tat-ca',account=${account})}" th:classappend="${tab == 'tat-ca'} ? 'active'" th:attr="aria-current=${tab == 'tat-ca'} ? 'page'">
-            Tất cả tin nhắn</a>
-        <a th:href="@{/zalo/chat(tab='nhom')}" th:classappend="${tab == 'nhom'} ? 'active'" th:attr="aria-current=${tab == 'nhom'} ? 'page'">
-            Việc từ nhóm Zalo (<span th:text="${groupOpen}">0</span>)</a>
-    </nav>
-
-    <!-- Thẻ Cần xử lý và Tất cả tin nhắn: danh sách bên trái, việc và cuộc trò chuyện bên phải -->
+    <!-- Thẻ Cần xử lý và Tất cả tin nhắn, trình bày như Hộp thư: danh sách bên trái, việc và cuộc trò chuyện bên phải -->
     <th:block th:if="${tab != 'nhom'}">
-        <nav class="tabs sub" aria-label="Chọn tài khoản Zalo phụ" th:if="${tab == 'tat-ca' and accounts.size() > 1}">
-            <a th:each="a : ${accounts}" th:href="@{/zalo/chat(tab='tat-ca',account=${a.id})}" th:text="${a.label}"
-               th:classappend="${a.id == account} ? 'active'" th:attr="aria-current=${a.id == account} ? 'page'">Tài khoản phụ 1</a>
-        </nav>
-        <p class="hint" th:if="${tab == 'viec'}">
-            <span th:unless="${handoffAlertOn}">Hệ thống chưa gửi thông báo khi có việc mới; việc chỉ hiện ở đây và trên Tổng quan.</span>
-            <span th:if="${handoffAlertOn}">Có việc mới từ tin nhắn riêng thì hệ thống báo ra ứng dụng thông báo, từ 07:00 đến 22:00, chỉ ghi số việc.</span>
-        </p>
-
-        <div class="chat" th:classappend="${selectedId != null} ? 'has-thread'">
+        <div class="chat">
             <aside class="chat-list" th:attr="aria-label=${tab == 'viec'} ? 'Khách đang có việc cần xử lý' : 'Các cuộc trò chuyện'">
                 <th:block th:if="${tab == 'viec'}">
-                    <p class="hint" th:if="${waiting.isEmpty()}">Không có việc nào đang chờ. Khi trợ lý AI cần người thật, khách nghi từ chối, báo bảo hành hay có tin
+                    <p class="chat-none" th:if="${waiting.isEmpty()}">Không có việc nào đang chờ. Khi trợ lý AI cần người thật, khách nghi từ chối, báo bảo hành hay có tin
                         chưa xử lý được, khách đó sẽ hiện ở đây.</p>
                     <a class="chat-item" th:each="w : ${waiting}"
                        th:href="@{/zalo/chat(tab='viec',customer=${w.customerId},account=${accountOf[w.customerId]})}"
-                       th:classappend="${w.customerId == selectedId} ? 'active'" th:attr="aria-current=${w.customerId == selectedId} ? 'page'">
+                       th:attr="aria-current=${w.customerId == selectedId} ? 'page'">
+                        <span th:replace="~{:: avatar(${w.customerId}, ${w.name})}"></span>
                         <span class="chat-name" th:text="${w.name}">Nguyễn Văn A</span>
-                        <span class="chat-time" th:text="${w.at != null} ? ${#temporals.format(w.at, 'dd/MM HH:mm')} : ''"
-                              th:title="${w.overdue} ? 'Việc cũ nhất mở từ ' + ${#temporals.format(w.since, 'dd/MM HH:mm')} : null">01/12 09:15</span>
-                        <span class="chat-tags"><span class="badge" th:each="g : ${w.tags}" th:classappend="${g.tone}" th:text="${g.text}">Nghi từ chối</span></span>
-                        <span class="chat-last" th:if="${w.excerpt != null}" th:text="${w.excerpt}">Thôi đừng nhắn nữa</span>
-                        <span class="chat-acc" th:if="${accounts.size() > 1}" th:text="${accountLabels[accountOf[w.customerId]]}">Tài khoản phụ 1</span>
+                        <span class="chat-time" th:text="${@zaloChatView.shortTime(w.at)}"
+                              th:title="${w.overdue} ? 'Việc cũ nhất mở từ ' + ${#temporals.format(w.since, 'dd/MM HH:mm')} : null">09:15</span>
+                        <span class="chat-last fresh" th:if="${w.excerpt != null}" th:text="${w.excerpt}">Thôi đừng nhắn nữa</span>
+                        <span class="chat-tags"><span class="badge" th:each="g : ${w.tags}" th:classappend="${g.tone}" th:text="${g.text}">Nghi từ chối</span>
+                            <span class="badge" th:if="${accounts.size() > 1}" th:text="${accountLabels[accountOf[w.customerId]]}">Tài khoản phụ 1</span></span>
                     </a>
+                    <p class="chat-note">
+                        <span th:unless="${handoffAlertOn}">Hệ thống chưa gửi thông báo khi có việc mới; việc chỉ hiện ở đây và trên Tổng quan.</span>
+                        <span th:if="${handoffAlertOn}">Có việc mới từ tin nhắn riêng thì hệ thống báo ra ứng dụng thông báo, từ 07:00 đến 22:00, chỉ ghi số việc.</span>
+                    </p>
                 </th:block>
                 <th:block th:if="${tab == 'tat-ca'}">
-                    <p class="hint" th:if="${threads.isEmpty()}">Chưa có tin nhắn nào được ghi lại cho tài khoản này. Tin chỉ được ghi từ khi tính năng này bật; khách nhắn tới
-                        hoặc hệ thống gửi đi là sẽ hiện ở đây.</p>
-                    <a class="chat-item" th:each="t : ${threads}" th:href="@{/zalo/chat(tab='tat-ca',customer=${t.customerId},account=${account})}"
-                       th:classappend="${t.customerId == selectedId} ? 'active'" th:attr="aria-current=${t.customerId == selectedId} ? 'page'">
+                    <nav class="chat-pills" aria-label="Chọn tài khoản Zalo phụ" th:if="${accounts.size() > 1}">
+                        <a th:each="a : ${accounts}" th:href="@{/zalo/chat(tab='tat-ca',account=${a.id},moi=${moi})}" th:text="${a.label}"
+                           th:attr="aria-current=${a.id == account} ? 'page'">Tài khoản phụ 1</a>
+                    </nav>
+                    <nav class="chat-filter" aria-label="Lọc cuộc trò chuyện">
+                        <a th:href="@{/zalo/chat(tab='tat-ca',account=${account})}" th:attr="aria-current=${moi == null} ? 'page'">Khách có nhắn</a>
+                        <a th:href="@{/zalo/chat(tab='tat-ca',account=${account},moi=true)}" th:attr="aria-current=${moi != null} ? 'page'">Mọi cuộc trò chuyện</a>
+                    </nav>
+                    <p class="chat-none" th:if="${threads.isEmpty()}" th:text="${moi == null} ? 'Chưa có khách nào nhắn tới tài khoản này.'
+                        : 'Chưa có tin nhắn nào được ghi lại cho tài khoản này.'">Chưa có khách nào nhắn tới tài khoản này.</p>
+                    <a class="chat-item" th:each="t : ${threads}" th:href="@{/zalo/chat(tab='tat-ca',customer=${t.customerId},account=${account},moi=${moi})}"
+                       th:attr="aria-current=${t.customerId == selectedId} ? 'page'">
+                        <span th:replace="~{:: avatar(${t.customerId}, ${t.name})}"></span>
                         <span class="chat-name" th:text="${t.name}">Nguyễn Văn A</span>
-                        <span class="chat-time" th:text="${#temporals.format(t.lastAt, 'dd/MM HH:mm')}">01/12 09:15</span>
-                        <span class="chat-tags" th:if="${waitingIds.contains(t.customerId)}"><span class="badge warn">Có việc cần xử lý</span></span>
-                        <span class="chat-last" th:text="${t.lastFriendNote} ? 'Đã gửi lời mời kết bạn' : ${(t.lastIncoming ? '' : 'Shop: ') + t.lastBody}">Dạ em chào bác</span>
+                        <span class="chat-time" th:text="${@zaloChatView.shortTime(t.lastAt)}">09:15</span>
+                        <span class="chat-last" th:classappend="${t.lastIncoming} ? 'fresh'"
+                              th:text="${t.lastFriendNote} ? 'Đã gửi lời mời kết bạn' : ${(t.lastIncoming ? '' : 'Shop: ') + t.lastBody}">Dạ em chào bác</span>
+                        <span class="chat-tags" th:if="${waitingIds.contains(t.customerId)}"><span class="badge bad">Có việc cần xử lý</span></span>
                     </a>
                 </th:block>
             </aside>
 
             <section class="chat-thread" aria-label="Cuộc trò chuyện">
-                <p class="hint chat-empty" th:if="${selectedId == null}"
-                   th:text="${tab == 'viec'} ? 'Chọn một khách ở danh sách để xem việc cần làm và cuộc trò chuyện.' : 'Chọn một khách ở danh sách để xem cuộc trò chuyện.'">
-                    Chọn một khách ở danh sách để xem cuộc trò chuyện.</p>
+                <p class="chat-none middle" th:if="${selectedId == null}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-4.5 3.5v-3.5H4z"/></svg>
+                    <span th:text="${tab == 'viec'} ? 'Chọn một khách để xem việc cần làm và cuộc trò chuyện.' : 'Chọn một khách để xem cuộc trò chuyện.'">Chọn một khách để xem cuộc trò chuyện.</span></p>
                 <th:block th:if="${selectedId != null}">
                     <header class="chat-head">
-                        <a class="chat-back" th:href="@{/zalo/chat(tab=${tab},account=${account})}">&larr; Danh sách</a>
-                        <a th:href="@{/customers/{id}(id=${selectedId})}" th:text="${selectedName}">Nguyễn Văn A</a>
-                        <span class="chat-acc" th:text="'Zalo: ' + (${accountLabels[account]} ?: 'Tài khoản phụ ' + ${account})">Zalo: Tài khoản phụ 1</span>
+                        <a class="chat-back" th:href="@{/zalo/chat(tab=${tab},account=${account},moi=${moi})}" aria-label="Về danh sách">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+                        <span th:replace="~{:: avatar(${selectedId}, ${selectedName})}"></span>
+                        <div>
+                            <h2 th:text="${selectedName}">Nguyễn Văn A</h2>
+                            <span class="chat-acc" th:text="'Zalo: ' + (${accountLabels.get(account)} ?: 'Tài khoản phụ ' + ${account})">Zalo: Tài khoản phụ 1</span>
+                        </div>
+                        <a class="btn sm secondary" th:href="@{/customers/{id}(id=${selectedId})}">Hồ sơ khách</a>
                     </header>
 
-                    <div class="chat-tasks" th:if="${!tasks.isEmpty()}" aria-label="Việc cần làm với khách này">
-                        <h2>Việc cần làm với khách này (<span th:text="${tasks.size()}">1</span>)</h2>
+                    <details class="chat-tasks" open th:if="${!tasks.isEmpty()}">
+                        <summary>Việc cần làm với khách này (<span th:text="${tasks.size()}">1</span>)</summary>
 
                         <div class="job" th:each="a : ${tasks.safety()}">
                             <div class="meta"><span class="badge bad">An toàn pin: xem ngay</span>
@@ -197,39 +200,43 @@
                                 </form>
                             </div>
                         </div>
-                    </div>
+                    </details>
                     <p class="notice ok chat-done" th:if="${tasks.isEmpty() and tab == 'viec'}">Không còn việc nào với khách này.</p>
 
-                    <div class="chat-scroll" id="chat-scroll" th:if="${!days.isEmpty()}">
-                        <th:block th:each="d : ${days}">
-                            <div class="chat-day"><span th:text="${#temporals.format(d.date, 'dd/MM/yyyy')}">01/12/2026</span></div>
-                            <th:block th:each="l : ${d.lines}">
-                                <!-- Lời mời kết bạn không phải tin nhắn: hiện thành dòng sự kiện ở giữa, lời nhắn kèm ghi rõ khách thấy ở đâu. -->
-                                <div class="chat-event" th:if="${l.friendNote}">
-                                    <div class="what" th:text="'Đã gửi lời mời kết bạn · ' + ${#temporals.format(l.at, 'HH:mm')}">Đã gửi lời mời kết bạn · 09:15</div>
-                                    <div class="note">Lời nhắn kèm lời mời (khách thấy ở mục Lời mời kết bạn trên Zalo, không phải tin nhắn):
-                                        <q th:text="${l.body}">Dạ em là shop...</q></div>
-                                </div>
-                                <div class="bubble" th:unless="${l.friendNote}" th:classappend="${l.incoming} ? 'in' : 'out'">
-                                    <div class="who" th:unless="${l.incoming}" th:text="${l.sourceLabel}">Trợ lý AI</div>
-                                    <div class="body" th:text="${l.body}">Dạ em chào bác</div>
-                                    <div class="at" th:text="${#temporals.format(l.at, 'HH:mm')}">09:15</div>
-                                </div>
+                    <div class="chat-scroll" id="chat-scroll" tabindex="0" role="region" aria-label="Tin nhắn">
+                        <div class="chat-lines">
+                            <p class="chat-none" th:if="${days.isEmpty()}">Chưa có tin nhắn nào được ghi lại với khách này ở tài khoản Zalo này.</p>
+                            <th:block th:each="d : ${days}">
+                                <div class="chat-day"><span th:text="${@zaloChatView.dayName(d.date)}">Hôm nay</span></div>
+                                <th:block th:each="l : ${d.lines}">
+                                    <!-- Lời mời kết bạn không phải tin nhắn: hiện thành dòng sự kiện ở giữa, lời nhắn kèm ghi rõ khách thấy ở đâu. -->
+                                    <div class="chat-event" th:if="${l.friendNote}">
+                                        <div class="what" th:text="'Đã gửi lời mời kết bạn · ' + ${#temporals.format(l.at, 'HH:mm')}">Đã gửi lời mời kết bạn · 09:15</div>
+                                        <div class="note">Lời nhắn kèm (khách thấy ở mục Lời mời kết bạn, không phải tin nhắn):
+                                            <q th:text="${l.body}">Dạ em là shop...</q></div>
+                                    </div>
+                                    <div class="bubble" th:unless="${l.friendNote}" th:classappend="${l.incoming} ? 'in' : 'out'">
+                                        <div class="body" th:text="${l.body}">Dạ em chào bác</div>
+                                        <div class="at" th:if="${l.groupEnd}"
+                                             th:text="(${l.incoming} ? '' : ${l.sourceLabel} + ' · ') + ${#temporals.format(l.at, 'HH:mm')}">Trợ lý AI · 09:15</div>
+                                    </div>
+                                </th:block>
                             </th:block>
-                        </th:block>
+                        </div>
                     </div>
-                    <p class="hint chat-empty" th:if="${days.isEmpty()}">Chưa có tin nhắn nào được ghi lại với khách này ở tài khoản Zalo này.</p>
+                    <p class="chat-note">Trang này chỉ để xem. Muốn trả lời, mở Zalo của <span th:text="${accountLabels.get(account)} ?: 'tài khoản phụ'">Tài khoản phụ 1</span>.
+                        Tin giữ <span th:text="${keepDays}">90</span> ngày rồi tự xóa.</p>
                 </th:block>
             </section>
         </div>
     </th:block>
 
     <!-- Thẻ Việc từ nhóm Zalo -->
-    <th:block th:if="${tab == 'nhom'}">
+    <div class="mail-body" th:if="${tab == 'nhom'}">
         <section class="stack" aria-label="Việc từ nhóm Zalo">
-            <nav class="tabs sub" aria-label="Lọc việc từ nhóm Zalo">
-                <a th:classappend="${!done} ? 'active'" th:attr="aria-current=${!done} ? 'page'" th:href="@{/zalo/chat(tab='nhom')}">Cần xử lý (<span th:text="${groupOpen}">0</span>)</a>
-                <a th:classappend="${done} ? 'active'" th:attr="aria-current=${done} ? 'page'" th:href="@{/zalo/chat(tab='nhom',done=true)}">Đã xong (<span th:text="${doneCount}">0</span>)</a>
+            <nav class="chat-pills" aria-label="Lọc việc từ nhóm Zalo">
+                <a th:attr="aria-current=${!done} ? 'page'" th:href="@{/zalo/chat(tab='nhom')}">Cần xử lý (<span th:text="${groupOpen}">0</span>)</a>
+                <a th:attr="aria-current=${done} ? 'page'" th:href="@{/zalo/chat(tab='nhom',done=true)}">Đã xong (<span th:text="${doneCount}">0</span>)</a>
             </nav>
             <p class="hint">Trợ lý trong nhóm chuyển những câu nó không trả lời được. Việc từ nhóm không được báo ra ứng dụng thông báo.</p>
             <div class="job" th:each="r : ${rows}">
@@ -289,8 +296,12 @@
                 </div>
             </div>
         </section>
-    </th:block>
+    </div>
 </main>
 <script defer th:src="@{/chat.js}"></script>
+<th:block th:if="${false}">
+    <span th:fragment="avatar(id, name)" class="face" th:classappend="'c' + ${id % 5}" th:with="mark=${@zaloChatView.initial(name)}" aria-hidden="true"><th:block
+            th:if="${mark != null}" th:text="${mark}">A</th:block><svg th:if="${mark == null}" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></span>
+</th:block>
 </body>
 </html>

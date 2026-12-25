@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,10 @@ import java.util.Optional;
 public class ZaloChatView {
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter DAY_YEAR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final String NO_NAME = "Khách #";
     static final int THREADS_MAX = 200;
     static final int LINES_MAX = 300;
 
@@ -46,9 +52,19 @@ public class ZaloChatView {
 
     /**
      * Một tin trong khung chat. {@code incoming} = khách nhắn tới; ngược lại là tài khoản phụ gửi đi. {@code friendNote}: đây là lời mời kết bạn kèm lời nhắn,
-     * hiện thành một dòng sự kiện riêng chứ không phải bong bóng tin nhắn.
+     * hiện thành một dòng sự kiện riêng chứ không phải bong bóng tin nhắn. {@code groupEnd}: tin cuối của một nhóm cùng nguồn gửi trong cùng một phút;
+     * chỉ tin này hiện nguồn và giờ, như Hộp thư.
      */
-    public record Line(long id, boolean incoming, String sourceLabel, String body, LocalDateTime at, boolean friendNote) {
+    public record Line(long id, boolean incoming, String sourceLabel, String body, LocalDateTime at, boolean friendNote, boolean groupEnd) {
+
+        private boolean sameGroup(Line next) {
+            return incoming == next.incoming && friendNote == next.friendNote && sourceLabel.equals(next.sourceLabel)
+                    && at.truncatedTo(ChronoUnit.MINUTES).equals(next.at.truncatedTo(ChronoUnit.MINUTES));
+        }
+
+        private Line insideGroup() {
+            return new Line(id, incoming, sourceLabel, body, at, friendNote, false);
+        }
     }
 
     /** Các tin trong cùng một ngày (để chèn vạch ngày như Zalo). */
@@ -61,17 +77,19 @@ public class ZaloChatView {
         this.jdbc = jdbc;
     }
 
-    /** Các cuộc trò chuyện của một tài khoản, tin mới nhất lên đầu. */
-    public List<Thread> threads(long account) {
+    /** Các cuộc trò chuyện của một tài khoản, tin mới nhất lên đầu. {@code customerWrote}: chỉ những khách đã nhắn tới ít nhất một tin. */
+    public List<Thread> threads(long account, boolean customerWrote) {
         return jdbc.sql("""
                         SELECT * FROM (
                             SELECT DISTINCT ON (m.customer_id) m.customer_id, c.name, m.direction, m.source, m.body, m.at,
                                    (SELECT count(*) FROM zalo_message x WHERE x.account_id = m.account_id AND x.customer_id = m.customer_id) AS total
                             FROM zalo_message m JOIN customer c ON c.id = m.customer_id
                             WHERE m.account_id = :a
+                              AND (NOT :wrote OR EXISTS (SELECT 1 FROM zalo_message w
+                                    WHERE w.account_id = m.account_id AND w.customer_id = m.customer_id AND w.direction = 'IN'))
                             ORDER BY m.customer_id, m.at DESC, m.id DESC) t
                         ORDER BY at DESC LIMIT :n""")
-                .param("a", account).param("n", THREADS_MAX)
+                .param("a", account).param("wrote", customerWrote).param("n", THREADS_MAX)
                 .query((rs, i) -> new Thread(rs.getLong("customer_id"), nameOf(rs.getLong("customer_id"), rs.getString("name")),
                         "IN".equals(rs.getString("direction")), rs.getString("body"), local(rs.getTimestamp("at")), rs.getLong("total"),
                         FRIEND_NOTE.equals(rs.getString("source"))))
@@ -94,9 +112,14 @@ public class ZaloChatView {
                 .param("a", account).param("c", customerId).param("n", LINES_MAX)
                 .query((rs, i) -> new Line(rs.getLong("id"), "IN".equals(rs.getString("direction")),
                         SOURCE_LABELS.getOrDefault(rs.getString("source"), rs.getString("source")), rs.getString("body"), local(rs.getTimestamp("at")),
-                        FRIEND_NOTE.equals(rs.getString("source"))))
+                        FRIEND_NOTE.equals(rs.getString("source")), true))
                 .list());
         java.util.Collections.reverse(lines);
+        for (int i = 0; i + 1 < lines.size(); i++) {
+            if (lines.get(i).sameGroup(lines.get(i + 1))) {
+                lines.set(i, lines.get(i).insideGroup());
+            }
+        }
         List<Day> days = new ArrayList<>();
         for (Line l : lines) {
             LocalDate d = l.at().toLocalDate();
@@ -127,8 +150,40 @@ public class ZaloChatView {
                 .query((rs, i) -> nameOf(customerId, rs.getString(1))).optional();
     }
 
+    /** Chữ cái trong ô tròn cạnh tên: chữ đầu của tên gọi (từ cuối). Null khi khách chưa có tên, để trang hiện hình người. */
+    public String initial(String name) {
+        if (name == null || name.isBlank() || name.startsWith(NO_NAME) || name.equals("Khách chưa có tên")) {
+            return null;
+        }
+        String[] words = name.strip().split("\\s+");
+        int first = words[words.length - 1].codePointAt(0);
+        return Character.isLetter(first) ? Character.toString(Character.toUpperCase(first)) : null;
+    }
+
+    /** Giờ gọn cho danh sách: hôm nay thì giờ, hôm qua, trước đó thì ngày. */
+    public String shortTime(LocalDateTime at) {
+        return at == null ? "" : shortTime(at, LocalDate.now(VN));
+    }
+
+    static String shortTime(LocalDateTime at, LocalDate today) {
+        LocalDate d = at.toLocalDate();
+        if (d.equals(today)) {
+            return HOUR.format(at);
+        }
+        if (d.equals(today.minusDays(1))) {
+            return "Hôm qua";
+        }
+        return (d.getYear() == today.getYear() ? DAY : DAY_YEAR).format(d);
+    }
+
+    /** Chữ trên vạch ngày trong cuộc trò chuyện. */
+    public String dayName(LocalDate d) {
+        LocalDate today = LocalDate.now(VN);
+        return d.equals(today) ? "Hôm nay" : d.equals(today.minusDays(1)) ? "Hôm qua" : DAY_YEAR.format(d);
+    }
+
     private static String nameOf(long id, String name) {
-        return name == null || name.isBlank() ? "Khách #" + id : name;
+        return name == null || name.isBlank() ? NO_NAME + id : name;
     }
 
     private static LocalDateTime local(java.sql.Timestamp t) {

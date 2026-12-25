@@ -58,7 +58,7 @@ class ZaloChatPageTest extends AbstractPostgresTest {
         mvc.perform(get("/zalo/chat").with(user("admin").roles("OWNER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Tin nhắn khách")))
-                .andExpect(content().string(containsString("Tất cả tin nhắn")))
+                .andExpect(content().string(containsString("Mọi cuộc trò chuyện")))
                 .andExpect(content().string(containsString("Chi Mai")))
                 .andExpect(content().string(not(containsString("Co Lan"))));
     }
@@ -141,6 +141,31 @@ class ZaloChatPageTest extends AbstractPostgresTest {
                 .andExpect(content().string(containsString("Đã gửi lời mời kết bạn · 09:10")))
                 .andExpect(content().string(containsString("không phải tin nhắn")))
                 .andExpect(content().string(containsString("Dạ em là shop, bác bấm Đồng ý kết bạn ạ.")));
+    }
+
+    /** Như Hộp thư: mặc định chỉ khách đã nhắn tới; "Mọi cuộc trò chuyện" thêm cả khách mới chỉ nhận tin, và mọi link giữ nguyên lựa chọn đó. */
+    @Test
+    void macDinhChiHienKhachCoNhan() throws Exception {
+        line(1, lan, "OUT", "TIN_1", "Dạ em chào bác Lan.", "2026-12-01 09:00:00+07", null);
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chi Mai")))
+                .andExpect(content().string(not(containsString("Co Lan"))));
+        mvc.perform(get("/zalo/chat").param("tab", "tat-ca").param("moi", "true").with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chi Mai")))
+                .andExpect(content().string(containsString("Shop: Dạ em chào bác Lan.")))
+                .andExpect(content().string(containsString("customer=" + lan + "&amp;account=1&amp;moi=true")));
+    }
+
+    /** Tin liền nhau cùng nguồn, cùng phút chỉ hiện nguồn và giờ một lần, ở tin cuối. */
+    @Test
+    void tinCungNguonCungPhutChiHienGioMotLan() throws Exception {
+        line(1, mai, "OUT", "TIN_NHAC", "Tin nhắc một", "2026-12-01 09:20:00+07", null);
+        line(1, mai, "OUT", "TIN_NHAC", "Tin nhắc hai", "2026-12-01 09:20:30+07", null);
+        String html = mvc.perform(get("/zalo/chat").param("customer", String.valueOf(mai)).with(user("admin").roles("OWNER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(html).contains("Tin nhắc một", "Tin nhắc hai").containsOnlyOnce("Tin nhắc · 09:20");
     }
 
     @Test
