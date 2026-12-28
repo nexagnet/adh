@@ -45,6 +45,8 @@ Extension dừng và báo lỗi (không nhập thiếu) khi: J&T đưa về tran
 3. Khi chạy (tay hoặc theo lịch) mà tab J&T chưa đăng nhập: extension chụp danh sách thư Gmail hiện có, điền đăng nhập J&T, chờ thư OTP **mới** (tối đa 2 phút, tự tải lại Gmail), lấy dãy 4 đến 8 chữ số, điền vào J&T. Trong lúc đọc, tab Gmail được đưa lên trước vài giây rồi trả lại (Gmail ở tab nền tải chậm, mã chỉ sống 90 giây); mã đã điền không bị điền lại. Điền xong, extension chờ J&T xử lý (tối đa 30 giây, J&T hay chuyển trang chậm) trước khi tính là bị từ chối; trong lúc chờ mã mới, nó nhìn tab J&T giữa các lần tải lại Gmail (khoảng 10 giây một lần) và dừng ngay khi J&T đã qua bước OTP. Nhật ký ghi lý do từng bước (số lần tải lại Gmail, J&T nhận hay chưa phản hồi). Nó chỉ đọc tiêu đề và đoạn trích của vài thư đầu danh sách tìm kiếm, không mở, gửi, xóa hay đánh dấu thư.
 4. **Gặp captcha trượt ghép hình thì dừng**, đưa tab J&T lên trước và gửi thông báo. Bạn trượt tay rồi bấm chạy lại.
 
+Trình duyệt báo "Tabs cannot be edited right now" (đang có người kéo hoặc giữ tab) thì extension tự chờ và thử lại khoảng 15 giây; đừng kéo tab trong lúc chạy.
+
 Extension cũng dừng và báo (không thử mãi) khi: sai mật khẩu sau 2 lần, OTP không được chấp nhận sau 2 lần, không thấy thư OTP sau 2 phút, hoặc không nhận ra trang J&T (khi đó nhật ký in cấu trúc ô nhập, không có giá trị, để dễ chỉnh).
 
 ## Đồng bộ hằng ngày

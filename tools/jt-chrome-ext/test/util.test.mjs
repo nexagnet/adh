@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   parseVnDate, fmtVnDate, splitRange, halveRange, datesIn, parseShownCount, parseExportCount,
-  parseSettlementLatestEnd, SETTLEMENT_FILE, splitRangeOverlap, periodsMissing, isPeriodCode, chunk, retryDelayMs, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay,
+  parseSettlementLatestEnd, SETTLEMENT_FILE, splitRangeOverlap, periodsMissing, isPeriodCode, chunk, retryDelayMs, bytesToBase64, base64ToBytes, basename, toIsoDay, fromIsoDay, retryTabsBusy, TabsBusy,
 } from '../lib/util.js';
 
 test('ngày dd/MM/yyyy đi và về', () => {
@@ -85,4 +86,29 @@ test('thời gian nghỉ trước lần thử lại J&T tăng dần rồi giữ 
   assert.equal(retryDelayMs(3), 30000);
   assert.equal(retryDelayMs(9), 30000);
   assert.equal(retryDelayMs(0), 5000);
+});
+
+const BUSY = 'Tabs cannot be edited right now (user may be dragging a tab).';
+
+test('trình duyệt bận sửa tab: chờ rồi thử lại tới khi được', async () => {
+  let n = 0; let waits = 0;
+  const r = await retryTabsBusy(async () => { if (++n < 4) throw new Error(BUSY); return 'ok'; }, { pause: async () => { waits++; } });
+  assert.equal(r, 'ok');
+  assert.equal(waits, 3);
+});
+
+test('trình duyệt bận mãi: dừng với lời báo tiếng Việt; lỗi khác thì ném ngay', async () => {
+  let n = 0;
+  await assert.rejects(retryTabsBusy(async () => { n++; throw new Error(BUSY); }, { tries: 3, pause: async () => {} }),
+    (e) => e instanceof TabsBusy && /Trình duyệt đang bận/.test(e.message));
+  assert.equal(n, 3);
+  n = 0;
+  await assert.rejects(retryTabsBusy(async () => { n++; throw new Error('No tab with id: 5'); }), /No tab with id/);
+  assert.equal(n, 1);
+});
+
+test('panel.js và background.js không gọi thẳng thao tác đổi tab (phải qua chỗ thử lại)', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('panel.js'), /chrome\.tabs\.(create|update|reload|remove)\(/);
+  assert.doesNotMatch(read('background.js'), /(?<!\(\) => )chrome\.tabs\.(create|update|reload|remove)\(/);
 });
