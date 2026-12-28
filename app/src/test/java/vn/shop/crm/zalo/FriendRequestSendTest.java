@@ -803,7 +803,10 @@ class FriendRequestSendTest extends AbstractPostgresTest {
         gap();
         sender.step();
         assertThat(fake.undone).isEmpty();
-        jdbc.sql("UPDATE invitation SET friend_request_at = now() - interval '40 days', friended_at = now() WHERE id = :i").param("i", recent).update();
+        // Theo giờ giả của test: dùng now() thật thì từ 27/12/2026 "40 ngày trước" không còn quá hạn so với giờ giả 22/11.
+        jdbc.sql("UPDATE invitation SET friend_request_at = :at, friended_at = now() WHERE id = :i")
+                .param("at", java.time.OffsetDateTime.ofInstant(clock.instant().minus(Duration.ofDays(40)), java.time.ZoneOffset.UTC))
+                .param("i", recent).update();
         gap();
         sender.step();
         assertThat(fake.undone).isEmpty();
