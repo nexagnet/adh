@@ -7,7 +7,7 @@ import { awaitJtOutcome, waitForNewOtp } from './lib/otp-flow.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_CASHFLOW_URL, JT_MAX_ROWS, SETTLE_DEFAULT_FROM, SETTLE_BATCH_FILES, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
   fmtVnDate, fromIsoDay, toIsoDay, splitRange, splitRangeOverlap, periodsMissing, halveRange, basename, base64ToBytes, sleep, retryDelayMs, pickNewOtp, autoCommitVerdict, nextRunAt,
-  JtLoggedOut, retryAfterLogout,
+  JtLoggedOut, retryAfterLogout, retryTabsBusy, TabsBusy,
 } from './lib/util.js';
 
 const AUTO = new URLSearchParams(location.search).get('auto') === '1';
@@ -119,6 +119,18 @@ async function run(tabId, func, args = []) {
   }
 }
 
+/** Mọi thao tác ĐỔI tab đi qua đây: trình duyệt đang bận (người dùng kéo tab) thì chờ rồi thử lại, không làm hỏng cả lần chạy. */
+const tabs = Object.fromEntries(['create', 'update', 'reload', 'remove']
+  .map((name) => [name, (...args) => retryTabsBusy(() => chrome.tabs[name](...args))]));
+
+/** Đưa tab lên trước cho người xem. Trình duyệt bận mãi thì thôi (đã có thông báo và nhật ký), không dừng việc đang làm. */
+async function showTab(tabId) {
+  try { return await tabs.update(tabId, { active: true }); } catch (e) {
+    if (e instanceof TabsBusy) return null;
+    throw e;
+  }
+}
+
 async function waitTabComplete(tabId) {
   for (let i = 0; i < 60; i++) {
     const t = await chrome.tabs.get(tabId);
@@ -129,14 +141,14 @@ async function waitTabComplete(tabId) {
 
 /** Tìm tab J&T đang mở (ưu tiên trang đơn hàng); nếu chưa có thì mở trang đơn hàng. */
 async function jtTab({ needOrders }) {
-  const tabs = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
-  let tab = tabs.find((t) => t.url.includes('/orderTable')) ?? tabs[0];
+  const open = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
+  let tab = open.find((t) => t.url.includes('/orderTable')) ?? open[0];
   if (!tab) {
     log('Chưa có tab J&T, mở trang đơn hàng. Nếu thấy trang đăng nhập, hãy tự đăng nhập rồi bấm lại.');
-    tab = await chrome.tabs.create({ url: JT_ORDERS_URL, active: true });
+    tab = await tabs.create({ url: JT_ORDERS_URL, active: true });
     await waitTabComplete(tab.id);
   } else if (needOrders && !tab.url.includes('/orderTable')) {
-    await chrome.tabs.update(tab.id, { url: JT_ORDERS_URL });
+    await tabs.update(tab.id, { url: JT_ORDERS_URL });
     await waitTabComplete(tab.id);
   }
   return tab.id;
@@ -173,7 +185,7 @@ async function readStable(tabId, from, to) {
     if (!warned && Date.now() > soft) {
       warned = true;
       log(`Chưa tự đặt được ngày hoặc số đơn. Hãy chọn tay "Thời gian tạo" ${f} đến ${t} rồi bấm Tra cứu trong tab J&T. Đang chờ tối đa 3 phút.`);
-      await chrome.tabs.update(tabId, { active: true });
+      await showTab(tabId);
     }
     if (Date.now() > hard) throw new Error('Hết thời gian chờ J&T hiện kết quả tìm kiếm.');
   }
@@ -327,8 +339,8 @@ $('orders-check').addEventListener('click', async () => {
   setBusy(true);
   try {
     await loadAdvice();
-    const tabs = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
-    log(tabs.length ? `Thấy ${tabs.length} tab J&T đang mở.` : 'Chưa thấy tab J&T nào; lúc chạy extension sẽ mở trang đơn hàng.');
+    const open = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
+    log(open.length ? `Thấy ${open.length} tab J&T đang mở.` : 'Chưa thấy tab J&T nào; lúc chạy extension sẽ mở trang đơn hàng.');
   } catch (e) { fail(e); } finally { setBusy(false); }
 });
 
@@ -439,7 +451,7 @@ $('settle-start').addEventListener('click', async () => {
     settle.seen = new Set();
     settle.timer = setInterval(pollSettle, 1500);
     log('Đang nhận file đối soát. Hãy vào J&T: Dòng tiền > Lịch sử đối soát và bấm "Tải về" ở từng kỳ.');
-    await chrome.tabs.update(settle.tabId, { active: true });
+    await showTab(settle.tabId);
   } catch (e) { fail(e); }
   updateSettleButtons();
 });
@@ -485,7 +497,7 @@ const ymd = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()];
 
 /** J&T đòi đăng nhập, OTP hay captcha: đưa tab lên trước, báo người, DỪNG. Extension không đăng nhập hộ, không né, không giải. */
 async function stopForHuman(tabId, why) {
-  const tab = await chrome.tabs.update(tabId, { active: true }).catch(() => null);
+  const tab = await tabs.update(tabId, { active: true }).catch(() => null);
   if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
   notify('ADH: cần bạn xử lý J&T', why);
   throw new NeedsHuman(why);
@@ -495,7 +507,7 @@ async function stopForHuman(tabId, why) {
 async function cashflowReady(tabId) {
   const tab = await chrome.tabs.get(tabId);
   if (!(tab.url || '').startsWith(JT_CASHFLOW_URL)) {
-    await chrome.tabs.update(tabId, { url: JT_CASHFLOW_URL });
+    await tabs.update(tabId, { url: JT_CASHFLOW_URL });
     await waitTabComplete(tabId);
   }
   for (let i = 0; i < 40; i++) {
@@ -537,7 +549,7 @@ async function periodTableStable(tabId) {
 
 /** Tải lại trang Dòng tiền của J&T (vẫn là phiên đã đăng nhập) và cài lại bộ bắt file. */
 async function reloadCashflow(tabId) {
-  await chrome.tabs.update(tabId, { url: JT_CASHFLOW_URL });
+  await tabs.update(tabId, { url: JT_CASHFLOW_URL });
   await waitTabComplete(tabId);
   await cashflowReady(tabId);
   await run(tabId, jt.jtInstall, [true]);
@@ -767,7 +779,7 @@ $('auto-clear').addEventListener('click', async () => {
 async function gmailOpen(account, query) {
   const url = gmailSearchUrl(account, query);
   // Luôn mở tab Gmail riêng (không chiếm tab Gmail bạn đang dùng) và đóng lại khi xong.
-  const t = await chrome.tabs.create({ url, active: false });
+  const t = await tabs.create({ url, active: false });
   await waitTabComplete(t.id);
   return { tabId: t.id, created: true };
 }
@@ -779,11 +791,11 @@ async function gmailOpen(account, query) {
 async function whileVisible(tabId, work) {
   const { windowId } = await chrome.tabs.get(tabId);
   const [before] = await chrome.tabs.query({ active: true, windowId });
-  await chrome.tabs.update(tabId, { active: true });
+  await showTab(tabId); // không đưa lên trước được thì vẫn đọc ở tab nền (chậm hơn), còn hơn bỏ Gmail
   try {
     return await work();
   } finally {
-    if (before && before.id !== tabId) await chrome.tabs.update(before.id, { active: true }).catch(() => {});
+    if (before && before.id !== tabId) await tabs.update(before.id, { active: true }).catch(() => {});
   }
 }
 
@@ -819,7 +831,7 @@ async function gmailBegin(account, query) {
     if (state !== 'match') throw new NeedsHuman(gmailWrongAccount(account));
     return { ...g, account, query, snapshot };
   } catch (e) {
-    await chrome.tabs.remove(g.tabId).catch(() => {});
+    await tabs.remove(g.tabId).catch(() => {});
     if (e instanceof NeedsHuman) throw e;
     if (/Cannot access|permission/i.test(e.message)) throw new NeedsHuman(GMAIL_NOT_SIGNED_IN);
     throw e;
@@ -841,7 +853,7 @@ async function jtDetectSafe(tabId) {
 async function gmailWaitOtp(g, tried, jtTabId) {
   return whileVisible(g.tabId, () => waitForNewOtp({
     jtState: async () => (await jtDetectSafe(jtTabId)).state,
-    reload: async () => { await chrome.tabs.reload(g.tabId); await waitTabComplete(g.tabId); },
+    reload: async () => { await tabs.reload(g.tabId); await waitTabComplete(g.tabId); },
     readNewCode: async () => {
       if (await gmailCheckSignedIn(g.tabId, g.account) !== 'match') return { ready: false };
       const r = await run(g.tabId, gm.gmailNewRows, [g.snapshot]);
@@ -854,7 +866,7 @@ async function gmailWaitOtp(g, tried, jtTabId) {
 
 /** J&T hiện captcha: báo người, đưa tab lên trước và CHỜ người tự trượt (tối đa 5 phút). Extension không giải captcha. */
 async function waitHumanCaptcha(tabId) {
-  const tab = await chrome.tabs.update(tabId, { active: true });
+  const tab = await showTab(tabId);
   if (tab?.windowId) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
   log('J&T hiện captcha trượt ghép hình. Hãy tự trượt trong tab J&T; extension đang chờ tối đa 5 phút rồi tự chạy tiếp.');
   notify('ADH: cần bạn trượt captcha J&T', 'Hãy trượt ghép hình trong tab J&T; extension sẽ tự chạy tiếp.');
@@ -924,7 +936,9 @@ async function ensureJtLogin(tabId) {
       if (s.state === 'otp') {
         if (otpTried >= 2) throw new NeedsHuman('Mã OTP chưa được J&T chấp nhận sau 2 lần. Hãy xem tab J&T.');
         if (!gmail) {
-          if (gmailFailed) throw gmailFailed;
+          // Lần trước chỉ vì trình duyệt bận thì mở lại; lỗi thật (sai hộp thư, chưa đăng nhập) thì báo luôn.
+          if (gmailFailed && !(gmailFailed instanceof TabsBusy)) throw gmailFailed;
+          if (gmailFailed) log('J&T hỏi OTP, mở lại Gmail (lần trước trình duyệt đang bận).');
           gmail = await gmailBegin(cfg.gmailAccount, cfg.gmailQuery);
         }
         log(triedOtp.size
@@ -960,7 +974,7 @@ async function ensureJtLogin(tabId) {
       if (++loading >= (navTried ? 6 : 3) && navTried < 2 && !/login|otp|captcha/i.test(s.path)) {
         navTried++; loading = 0;
         log(`Đã đăng nhập J&T (đang ở ${s.path}), chuyển sang trang đơn hàng...`);
-        await chrome.tabs.update(tabId, { url: JT_ORDERS_URL });
+        await tabs.update(tabId, { url: JT_ORDERS_URL });
         await sleep(3000);
         continue;
       }
@@ -969,7 +983,7 @@ async function ensureJtLogin(tabId) {
     }
     throw new NeedsHuman('Không đăng nhập J&T xong trong thời gian chờ; hãy xem tab J&T.');
   } finally {
-    if (gmail?.created) await chrome.tabs.remove(gmail.tabId).catch(() => {});
+    if (gmail?.created) await tabs.remove(gmail.tabId).catch(() => {});
   }
 }
 
@@ -987,7 +1001,7 @@ async function finishAuto(status, message, { closeOnOk }) {
   if (status === 'ok' && closeOnOk) {
     await sleep(8000);
     const me = await chrome.tabs.getCurrent();
-    if (me) await chrome.tabs.remove(me.id);
+    if (me) await tabs.remove(me.id);
   }
 }
 
@@ -1012,7 +1026,7 @@ async function runAuto({ closeOnOk }) {
     const verdict = autoCommitVerdict(preview);
     if (!verdict.ok) {
       showPreview('orders', preview);
-      await chrome.tabs.update((await chrome.tabs.getCurrent()).id, { active: true });
+      await showTab((await chrome.tabs.getCurrent()).id);
       await finishAuto('attention', `Bản xem trước chưa sạch nên chưa nhập: ${verdict.reason} Hãy xem và xác nhận tay.`, { closeOnOk });
       return;
     }

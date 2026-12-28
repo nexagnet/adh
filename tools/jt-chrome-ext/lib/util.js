@@ -243,6 +243,25 @@ export function nextRunAt(hhmm, now = Date.now()) {
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Trình duyệt vẫn từ chối sửa tab sau khi đã chờ và thử lại. */
+export class TabsBusy extends Error {}
+
+/** Trình duyệt từ chối sửa tab trong lúc người dùng đang kéo hoặc giữ tab: lỗi tạm thời. */
+export const isTabsBusy = (e) => /cannot be edited right now|user may be dragging/i.test(String(e?.message ?? e));
+
+/** Chạy một thao tác tab; trình duyệt đang bận thì chờ rồi thử lại (mặc định khoảng 15 giây). Lỗi khác thì ném ngay. */
+export async function retryTabsBusy(fn, { tries = 30, wait = 500, pause = sleep } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!isTabsBusy(e)) throw e;
+      if (i >= tries) throw new TabsBusy('Trình duyệt đang bận (có thể bạn đang kéo hoặc giữ chuột trên một tab) nên không đổi tab được. Thả chuột ra rồi chạy lại.');
+      await pause(wait);
+    }
+  }
+}
+
 /** J&T đá về trang đăng nhập giữa chừng (phiên cũ: trang vẫn hiện như đã đăng nhập tới khi tra cứu). */
 export class JtLoggedOut extends Error {}
 
