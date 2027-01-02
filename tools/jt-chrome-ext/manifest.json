@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ADH: nhập đơn J&T",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lấy file Excel đơn hàng và đối soát từ cửa sổ J&T đã đăng nhập rồi nhập vào adh sau khi bạn xác nhận.",
   "minimum_chrome_version": "110",
   "incognito": "spanning",

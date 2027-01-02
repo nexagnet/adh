@@ -7,7 +7,7 @@ import { awaitJtOutcome, waitForNewOtp } from './lib/otp-flow.js';
 import {
   DEFAULT_ADH_URL, JT_ORIGIN, JT_ORDERS_URL, JT_CASHFLOW_URL, JT_MAX_ROWS, SETTLE_DEFAULT_FROM, SETTLE_BATCH_FILES, SETTLEMENT_FILE, DEFAULT_GMAIL_QUERY, DEFAULT_DAILY_TIME, gmailSearchUrl, gmailAccountState,
   fmtVnDate, fromIsoDay, toIsoDay, splitRange, splitRangeOverlap, periodsMissing, halveRange, basename, base64ToBytes, sleep, retryDelayMs, pickNewOtp, autoCommitVerdict, nextRunAt,
-  JtLoggedOut, retryAfterLogout, retryTabsBusy, TabsBusy,
+  JtLoggedOut, JtTabLeft, tabLeftMessage, pickNewExportRow, vnStamp, retryAfterLogout, retryTabsBusy, TabsBusy,
 } from './lib/util.js';
 
 const AUTO = new URLSearchParams(location.search).get('auto') === '1';
@@ -115,8 +115,18 @@ async function run(tabId, func, args = []) {
     return r?.result;
   } catch (e) {
     if (/No tab with id/i.test(e.message)) throw new Error('Tab J&T (hoặc Gmail) đã bị đóng giữa chừng. Giữ tab mở rồi bấm lại.');
+    if (/Cannot access contents of url/i.test(e.message)) throw new JtTabLeft('Tab đang làm việc đã chuyển sang một trang khác (không phải J&T hoặc Gmail) nên extension dừng, không xin thêm quyền. Đóng các tab lạ, để tab ở yên rồi chạy lại.');
     throw e;
   }
+}
+
+/** Như run(), nhưng trước mỗi lần đọc kiểm tab còn ở J&T. Tab đã sang trang khác thì dừng và nói rõ đang ở tên miền nào. */
+async function runJt(tabId, func, args = []) {
+  let t;
+  try { t = await chrome.tabs.get(tabId); } catch { throw new Error('Tab J&T đã bị đóng giữa chừng. Giữ tab mở rồi bấm lại.'); }
+  const url = t.pendingUrl || t.url || '';
+  if (!url.startsWith(`${JT_ORIGIN}/`)) throw new JtTabLeft(tabLeftMessage(url));
+  return run(tabId, func, args);
 }
 
 /** Mọi thao tác ĐỔI tab đi qua đây: trình duyệt đang bận (người dùng kéo tab) thì chờ rồi thử lại, không làm hỏng cả lần chạy. */
@@ -156,7 +166,7 @@ async function jtTab({ needOrders }) {
 
 async function ordersPageReady(tabId) {
   for (let i = 0; i < 40; i++) {
-    const s = await run(tabId, jt.jtState);
+    const s = await runJt(tabId, jt.jtState);
     if (s.loginPage) throw new JtLoggedOut('J&T đang ở trang đăng nhập. Hãy đăng nhập J&T trong tab đó (kể cả OTP) rồi bấm lại.');
     if (s.hasFilter) {
       if (s.filterLabel && !/Thời gian tạo/.test(s.filterLabel)) {
@@ -177,7 +187,7 @@ async function readStable(tabId, from, to) {
   for (;;) {
     checkCancel();
     await sleep(800);
-    const s = await run(tabId, jt.jtState);
+    const s = await runJt(tabId, jt.jtState);
     if (s.loginPage) throw new JtLoggedOut('J&T đã đưa về trang đăng nhập. Hãy đăng nhập lại rồi chạy lại.');
     const ok = s.d0 === f && s.d1 === t && s.count !== null;
     if (ok && last && last.count === s.count) return s;
@@ -221,27 +231,74 @@ async function fetchBytes(url) {
   return new Uint8Array(await r.arrayBuffer());
 }
 
+/**
+ * Lấy file xuất đơn hàng. Từ 02/01/2027 J&T xuất theo hai bước: "Tải xuống (N)" chỉ gửi yêu cầu, file làm xong
+ * hiện ở "Trung tâm tải xuống" và phải bấm "Tải về". Extension bấm đúng dòng MỚI (giờ chưa có trước khi bấm),
+ * chặn việc tải thật và lấy file ngay trong trang J&T (link có chữ ký, chỉ đọc, không ghi ra nhật ký).
+ */
 async function exportOne(tabId, count, from, to) {
-  await run(tabId, jt.jtInstall);
-  await run(tabId, jt.jtDrain); // bỏ file cũ còn sót
-  const watch = watchDownloads();
+  await runJt(tabId, jt.jtInstall, [true]); // true: file bắt được không rơi xuống thư mục Tải xuống
+  await runJt(tabId, jt.jtDrain); // bỏ file cũ còn sót
+  const name = `jt_${fmtVnDate(from).replaceAll('/', '-')}_${fmtVnDate(to).replaceAll('/', '-')}.xlsx`;
+  const centerRows = async () => (await runJt(tabId, jt.jtDownloadCenterState)).rows;
+  /** Đọc bảng khi đã tải xong và hai lần đọc liền nhau giống nhau (tránh chụp "trước khi bấm" lúc bảng còn trống). */
+  const settledRows = async () => {
+    let last = '';
+    for (let i = 0; i < 16; i++) {
+      const st = await runJt(tabId, jt.jtDownloadCenterState);
+      const key = JSON.stringify(st.rows.map((r) => [r.time, r.status]));
+      if (st.open && !st.loading && key === last) return st.rows;
+      last = key;
+      await sleep(500);
+    }
+    return centerRows();
+  };
   try {
-    const r = await run(tabId, jt.jtExport, [count]);
+    const opened = await runJt(tabId, jt.jtOpenDownloadCenter);
+    if (!opened.ok) throw new Error(opened.reason);
+    const before = new Set((await settledRows()).map((r) => r.time));
+    const notBefore = vnStamp(new Date(), 3 * 60 * 1000); // dòng mới phải tạo sau lúc này (lệch đồng hồ tối đa 3 phút)
+    await runJt(tabId, jt.jtCloseDownloadCenter); // ngăn mở thì che nút Tải xuống
+    await sleep(600);
+    const r = await runJt(tabId, jt.jtExport, [count]);
     if (!r.ok) throw new Error(`${r.reason} Dừng để tránh xuất thiếu.`);
-    log(`Đã bấm "${r.label}", đang chờ file...`);
+    log(`Đã bấm "${r.label}", chờ J&T làm file ở Trung tâm tải xuống...`);
+    await sleep(1500);
+    const box = await runJt(tabId, jt.jtDismissExportBox);
+    if (box.box) log(`J&T báo: "${box.text}" (đã bấm "${box.clicked}").`);
+    const open2 = await runJt(tabId, jt.jtOpenDownloadCenter);
+    if (!open2.ok) throw new Error(open2.reason);
     const started = Date.now();
-    const name = `jt_${fmtVnDate(from).replaceAll('/', '-')}_${fmtVnDate(to).replaceAll('/', '-')}.xlsx`;
+    let row = null;
+    for (;;) {
+      checkCancel();
+      row = pickNewExportRow(await centerRows(), before, notBefore);
+      if (row?.status === 'failed') throw new Error(`J&T báo lỗi khi làm file xuất đơn (dòng ${row.time}). Hãy thử lại sau ít phút.`);
+      if (row?.status === 'done' && row.canDownload) break;
+      if (Date.now() - started > 240000) throw new Error(row ? 'J&T làm file quá 4 phút chưa xong.' : 'Không thấy dòng xuất đơn mới trong Trung tâm tải xuống.');
+      await runJt(tabId, jt.jtRefreshDownloads);
+      await sleep(3000);
+    }
+    log(`File J&T đã sẵn sàng (${row.time}), bấm "Tải về".`);
+    // Trang J&T xin link file bằng một lời gọi rồi MỚI tạo thẻ a và click, nên phải giữ bộ bắt link bật suốt lúc chờ, tắt sau khi xong.
+    await runJt(tabId, jt.jtArmLinks, [true]);
+    const clicked = await runJt(tabId, jt.jtDownloadCenterDownload, [row.time]);
+    if (!clicked) throw new Error(`Không bấm được nút "Tải về" của dòng ${row.time}.`);
+    const got0 = Date.now();
     for (;;) {
       checkCancel();
       await sleep(700);
-      const got = await run(tabId, jt.jtDrain);
-      if (got.length) return { name, bytes: base64ToBytes(got[got.length - 1].b64) };
-      const httpItem = Date.now() - started > 5000 ? watch.items.find((i) => /^https?:/.test(i.finalUrl || i.url)) : null;
-      if (httpItem) return { name, bytes: await fetchBytes(httpItem.finalUrl || httpItem.url) };
-      if (Date.now() - started > 120000) throw new Error('J&T không trả file trong 2 phút.');
+      const got = await runJt(tabId, jt.jtDrain);
+      const bad = got.find((g) => g.blockedHost || g.error);
+      if (bad?.blockedHost) throw new Error(`J&T đưa link file ở tên miền ${bad.blockedHost} (không phải jtexpress.vn). Extension không tự tải, dừng để bạn kiểm tra.`);
+      if (bad) throw new Error(bad.error);
+      const ok = got.filter((g) => g.b64);
+      if (ok.length) return { name, bytes: base64ToBytes(ok[ok.length - 1].b64) };
+      if (Date.now() - got0 > 60000) throw new Error('Bấm "Tải về" nhưng J&T không đưa file trong 1 phút.');
     }
   } finally {
-    await watch.cleanup();
+    await runJt(tabId, jt.jtArmLinks, [false]).catch(() => {});
+    await runJt(tabId, jt.jtCloseDownloadCenter).catch(() => {});
   }
 }
 
@@ -249,9 +306,9 @@ async function exportRange(tabId, from, to, files) {
   checkCancel();
   const f = fmtVnDate(from); const t = fmtVnDate(to);
   log(`J&T: lọc ${f} đến ${t}...`);
-  await run(tabId, jt.jtSetDates, [f, t]);
+  await runJt(tabId, jt.jtSetDates, [f, t]);
   await sleep(300);
-  await run(tabId, jt.jtSearch);
+  await runJt(tabId, jt.jtSearch);
   await sleep(2500);
   const s = await readStable(tabId, from, to);
   if (s.filterLabel && !/Thời gian tạo/.test(s.filterLabel)) throw new Error(`Bộ lọc ngày đang là "${s.filterLabel}", không phải "Thời gian tạo".`);
