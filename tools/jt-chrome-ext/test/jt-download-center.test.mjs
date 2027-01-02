@@ -194,3 +194,16 @@ test('câu báo tab đã đi nơi khác chỉ nêu tên miền, không nêu đư
   assert.doesNotMatch(m, /login|token|abc/);
   assert.match(tabLeftMessage('not a url'), /một trang khác/);
 });
+
+test('panel.js: bộ bắt link bật trước khi bấm Tải về và chỉ tắt sau vòng chờ file (trang J&T tạo thẻ a sau khi xin link)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../panel.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const body = src.slice(src.indexOf('async function exportOne'), src.indexOf('async function exportRange'));
+  const arm = body.indexOf('jt.jtArmLinks, [true]');
+  const click = body.indexOf('jt.jtDownloadCenterDownload');
+  const drain = body.lastIndexOf('jt.jtDrain');
+  const disarm = body.indexOf('jt.jtArmLinks, [false]');
+  assert.ok(arm > 0 && arm < click, 'bật bắt link trước khi bấm');
+  assert.ok(disarm > drain, 'chỉ tắt bắt link sau vòng chờ file');
+  assert.doesNotMatch(body, /jtInstall, \[false\]/, 'không để file rơi xuống thư mục Tải xuống / mở thẻ xem file');
+});

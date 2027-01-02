@@ -280,9 +280,9 @@ async function exportOne(tabId, count, from, to) {
       await sleep(3000);
     }
     log(`File J&T đã sẵn sàng (${row.time}), bấm "Tải về".`);
+    // Trang J&T xin link file bằng một lời gọi rồi MỚI tạo thẻ a và click, nên phải giữ bộ bắt link bật suốt lúc chờ, tắt sau khi xong.
     await runJt(tabId, jt.jtArmLinks, [true]);
-    let clicked;
-    try { clicked = await runJt(tabId, jt.jtDownloadCenterDownload, [row.time]); } finally { await runJt(tabId, jt.jtArmLinks, [false]).catch(() => {}); }
+    const clicked = await runJt(tabId, jt.jtDownloadCenterDownload, [row.time]);
     if (!clicked) throw new Error(`Không bấm được nút "Tải về" của dòng ${row.time}.`);
     const got0 = Date.now();
     for (;;) {
@@ -297,6 +297,7 @@ async function exportOne(tabId, count, from, to) {
       if (Date.now() - got0 > 60000) throw new Error('Bấm "Tải về" nhưng J&T không đưa file trong 1 phút.');
     }
   } finally {
+    await runJt(tabId, jt.jtArmLinks, [false]).catch(() => {});
     await runJt(tabId, jt.jtCloseDownloadCenter).catch(() => {});
   }
 }
