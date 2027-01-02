@@ -3,13 +3,17 @@
 // Extension chỉ: đọc trạng thái, gõ hai ô ngày, bấm "Tra cứu" (trước là "Tìm kiếm") và bấm "Tải xuống" (trước là "Xuất"). Không đăng nhập, không sửa/hủy/in đơn.
 
 /**
- * Cài bộ bắt file: ghi lại các Blob mà trang J&T tạo ra khi tải file về (xuất đơn, tải đối soát).
- * noSave = true: file bắt được KHÔNG rơi xuống thư mục Tải xuống (dùng khi extension tự bấm "Tải về" hàng loạt);
+ * Cài bộ bắt file: ghi lại file mà trang J&T đưa cho trình duyệt tải về. Có hai kiểu:
+ * 1. Blob do trang tự tạo (cách cũ của J&T: xuất đơn, tải đối soát).
+ * 2. Link http(s) của file đã làm sẵn (cách mới từ 02/01/2027: "Trung tâm tải xuống" > "Tải về" tạo thẻ a target=_blank rồi click).
+ *    Kiểu này chỉ được ghi khi đã gọi jtArmLinks(true), để các thẻ a khác của trang không bị bắt nhầm.
+ * noSave = true: file bắt được KHÔNG rơi xuống thư mục Tải xuống và không mở thẻ mới;
  * mặc định false (hành vi cũ: bắt và vẫn để trình duyệt tải xuống). Gọi lại hàm này để đổi chế độ.
  */
 export function jtInstall(noSave) {
-  if (window.__adhCap) { window.__adhCap.noSave = !!noSave; return true; }
-  const cap = { items: [], blobs: new Map(), noSave: !!noSave };
+  const VERSION = 2;
+  if (window.__adhCap && window.__adhCap.v === VERSION) { window.__adhCap.noSave = !!noSave; return true; }
+  const cap = { v: VERSION, items: [], links: [], blobs: new Map(), noSave: !!noSave, armed: false };
   window.__adhCap = cap;
   const origCreate = URL.createObjectURL;
   URL.createObjectURL = function (obj) {
@@ -20,9 +24,15 @@ export function jtInstall(noSave) {
   const rec = (a) => {
     try {
       const blob = cap.blobs.get(a.href);
-      if (!blob) return false;
-      if (!cap.items.some((i) => i.blob === blob)) cap.items.push({ name: a.download || '', blob, taken: false });
-      return true;
+      if (blob) {
+        if (!cap.items.some((i) => i.blob === blob)) cap.items.push({ name: a.download || '', blob, taken: false });
+        return true;
+      }
+      if (cap.armed && /^https?:/i.test(a.href || '') && (a.target === '_blank' || a.download)) {
+        if (!cap.links.some((l) => l.href === a.href)) cap.links.push({ href: a.href, name: a.download || '', taken: false });
+        return true;
+      }
+      return false;
     } catch (e) { return false; }
   };
   const origClick = HTMLAnchorElement.prototype.click;
@@ -42,21 +52,52 @@ export function jtInstall(noSave) {
   return true;
 }
 
-/** Lấy các file mới bắt được (mỗi file một lần): [{ name, size, b64 }]. */
+/** Bật/tắt việc ghi link file (kiểu mới). Chỉ bật đúng lúc bấm "Tải về". */
+export function jtArmLinks(on) {
+  const cap = window.__adhCap;
+  if (!cap || cap.v !== 2) return false;
+  cap.armed = !!on;
+  return true;
+}
+
+/**
+ * Lấy các file mới bắt được (mỗi file một lần): [{ name, size, b64 }].
+ * File kiểu link được tải ngay trong trang J&T (credentials 'omit': link đã có chữ ký, gửi kèm cookie thì bị chặn).
+ * Chỉ tải link của tên miền jtexpress.vn; tên miền khác thì trả { blockedHost } và KHÔNG tải.
+ * Link có chữ ký và hạn dùng: không đưa link ra ngoài hàm này, không ghi vào nhật ký.
+ * Lỗi tải thì trả { error } (không chứa link).
+ */
 export async function jtDrain() {
   const cap = window.__adhCap;
   if (!cap) return [];
+  const toB64 = (blob) => new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(blob);
+  });
   const out = [];
   for (const it of cap.items) {
     if (it.taken) continue;
     it.taken = true;
-    const b64 = await new Promise((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
-      fr.onerror = () => reject(fr.error);
-      fr.readAsDataURL(it.blob);
-    });
-    out.push({ name: it.name, size: it.blob.size, b64 });
+    out.push({ name: it.name, size: it.blob.size, b64: await toB64(it.blob) });
+  }
+  for (const l of cap.links || []) {
+    if (l.taken) continue;
+    l.taken = true;
+    let host = '';
+    try { host = new URL(l.href).hostname; } catch (e) { out.push({ error: 'Link file của J&T không đọc được.' }); continue; }
+    if (!/(^|\.)jtexpress\.vn$/i.test(host)) { out.push({ blockedHost: host }); continue; }
+    try {
+      const r = await fetch(l.href, { credentials: 'omit' });
+      if (!r.ok) { out.push({ error: `Tải file từ J&T lỗi (mã ${r.status}).` }); continue; }
+      const blob = await r.blob();
+      const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+      if (head[0] !== 0x50 || head[1] !== 0x4b) { out.push({ error: 'File J&T trả về không phải file Excel (.xlsx).' }); continue; }
+      out.push({ name: l.name, size: blob.size, b64: await toB64(blob) });
+    } catch (e) {
+      out.push({ error: `Tải file từ J&T lỗi (${e && e.name ? e.name : 'không rõ'}).` });
+    }
   }
   return out;
 }
@@ -121,6 +162,115 @@ export function jtExport(expected) {
   if (!btn) return { ok: false, reason: `Nút "${label(exports[0])}" không khớp ${expected} đơn.` };
   btn.click();
   return { ok: true, label: label(btn) };
+}
+
+// ---------- "Trung tâm tải xuống" (từ 02/01/2027 J&T xuất file theo hai bước) ----------
+// Bấm "Tải xuống (N)" chỉ gửi yêu cầu. File làm xong hiện ở ngăn "Trung tâm tải xuống" (giữ 3 ngày), dòng nào xong có nút "Tải về".
+// Extension chỉ: mở/đóng ngăn, bấm "Làm mới" và "Tải về" của đúng dòng mới. Tuyệt đối không bấm "Xóa".
+
+/** Sau khi bấm "Tải xuống (N)" J&T hiện hộp báo thành công. Nút chính của hộp mở Trung tâm tải xuống; nút khác chỉ đóng hộp. */
+export function jtDismissExportBox() {
+  const vis = (el) => !!el && (el.offsetParent !== null || (typeof el.getClientRects === 'function' && el.getClientRects().length > 0));
+  const box = [...document.querySelectorAll('.el-message-box')].find(vis);
+  if (!box) return { box: false };
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().normalize('NFC');
+  const text = norm(box.querySelector('.el-message-box__message')?.textContent).slice(0, 160);
+  const buttons = [...box.querySelectorAll('.el-message-box__btns button')];
+  const primary = buttons.find((b) => /el-button--primary|ccmvn-button--primary/.test(b.className));
+  const safe = /trung tâm|tải xuống|xem/i.test(`${text} ${primary ? norm(primary.textContent) : ''}`) && !/xóa|hủy/i.test(text);
+  const btn = safe && primary ? primary : buttons.find((b) => b !== primary) || buttons[0];
+  if (!btn) return { box: true, text, clicked: '' };
+  btn.click();
+  return { box: true, text, clicked: norm(btn.textContent) };
+}
+
+/** Đọc ngăn Trung tâm tải xuống: { open, loading, rows: [{ time, name, status: 'done'|'pending'|'failed', canDownload }] }. */
+export function jtDownloadCenterState() {
+  const vis = (el) => !!el && el.offsetParent !== null;
+  const drawer = [...document.querySelectorAll('.download-center-drawer')].find(vis);
+  if (!drawer) return { open: false, loading: false, rows: [] };
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().normalize('NFC');
+  const TIME = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/;
+  // Bảng có hai bản: bản chính có chữ ngày, bản cố định bên phải có nút. Gộp theo giờ đề xuất.
+  const byTime = new Map();
+  for (const tr of drawer.querySelectorAll('tr.ccmvn-table__row, tbody tr')) {
+    const text = norm(tr.textContent);
+    const t = TIME.exec(text);
+    if (!t) continue;
+    const cur = byTime.get(t[0]) || { time: t[0], name: '', status: '', canDownload: false };
+    const tds = [...tr.querySelectorAll('td')];
+    const name = norm(tds[1]?.textContent);
+    if (name && !TIME.test(name) && !cur.name) cur.name = name;
+    const tag = tr.querySelector('.download-center__status, .el-tag');
+    if (tag && !cur.status) {
+      if (/el-tag--danger/.test(tag.className) || /lỗi|thất bại/i.test(tag.textContent)) cur.status = 'failed';
+      else if (/el-tag--success/.test(tag.className) || /hoàn thành/i.test(tag.textContent)) cur.status = 'done';
+      else cur.status = 'pending';
+    }
+    if (tr.querySelector('.el-icon-loading') && !cur.status) cur.status = 'pending';
+    if ([...tr.querySelectorAll('button')].some((b) => !/download-center__delete/.test(b.className) && norm(b.textContent) === 'Tải về')) cur.canDownload = true;
+    byTime.set(t[0], cur);
+  }
+  const rows = [...byTime.values()].map((r) => ({ ...r, status: r.status || 'pending' }));
+  const loading = [...drawer.querySelectorAll('.el-loading-mask')].some((m) => m.style.display !== 'none' && m.offsetParent !== null);
+  return { open: true, loading, rows };
+}
+
+/** Mở ngăn Trung tâm tải xuống nếu chưa mở (bấm nút "Trung tâm tải xuống"), chờ tối đa vài giây. */
+export async function jtOpenDownloadCenter() {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isOpen = () => [...document.querySelectorAll('.download-center-drawer')].some((d) => d.offsetParent !== null);
+  if (!isOpen()) {
+    const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().normalize('NFC');
+    const btn = document.querySelector('button.download-center__button')
+      || [...document.querySelectorAll('button')].find((b) => norm(b.textContent) === 'Trung tâm tải xuống');
+    if (!btn) return { ok: false, reason: 'Không thấy nút "Trung tâm tải xuống" (giao diện J&T có thể đã đổi).' };
+    btn.click();
+  }
+  for (let i = 0; i < 20 && !isOpen(); i++) await wait(250);
+  if (!isOpen()) return { ok: false, reason: 'Ngăn "Trung tâm tải xuống" không mở ra.' };
+  await wait(600);
+  return { ok: true };
+}
+
+/** Bấm "Làm mới" trong ngăn (trang cũng tự làm mới 5 giây một lần khi còn dòng đang xử lý). */
+export function jtRefreshDownloads() {
+  const drawer = [...document.querySelectorAll('.download-center-drawer')].find((d) => d.offsetParent !== null);
+  const btn = drawer && [...drawer.querySelectorAll('button')].find((b) => /^\s*Làm mới\s*$/.test(b.textContent));
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+
+/** Đóng ngăn để không che các nút của trang đơn hàng. */
+export function jtCloseDownloadCenter() {
+  const drawer = [...document.querySelectorAll('.download-center-drawer')].find((d) => d.offsetParent !== null);
+  const btn = drawer && drawer.querySelector('.el-drawer__close-btn');
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+
+/** Bấm "Tải về" của dòng có giờ đề xuất `time`. Không bao giờ bấm "Xóa". */
+export function jtDownloadCenterDownload(time) {
+  const drawer = [...document.querySelectorAll('.download-center-drawer')].find((d) => d.offsetParent !== null);
+  if (!drawer) return false;
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().normalize('NFC');
+  for (const tr of drawer.querySelectorAll('tr.ccmvn-table__row, tbody tr')) {
+    const btn = [...tr.querySelectorAll('button')].find((b) => !/download-center__delete/.test(b.className) && norm(b.textContent) === 'Tải về');
+    if (btn && norm(tr.textContent).includes(time)) { btn.click(); return true; }
+  }
+  // Bản bảng có nút (cố định bên phải) có thể không chứa chữ ngày: bấm nút cùng vị trí dòng với bản có ngày.
+  const all = [...drawer.querySelectorAll('tr.ccmvn-table__row, tbody tr')];
+  const withTime = all.filter((tr) => norm(tr.textContent).includes(time) && tr.closest('.ccmvn-table__body-wrapper, .ccmvn-table__body'));
+  for (const tr of withTime) {
+    const idx = [...tr.parentElement.children].indexOf(tr);
+    const fixed = drawer.querySelector('.ccmvn-table__fixed-right tbody');
+    const tr2 = fixed && fixed.children[idx];
+    const btn = tr2 && [...tr2.querySelectorAll('button')].find((b) => !/download-center__delete/.test(b.className) && norm(b.textContent) === 'Tải về');
+    if (btn) { btn.click(); return true; }
+  }
+  return false;
 }
 
 // ---------- Trang "Dòng tiền" > "Lịch sử đối soát" (mỗi kỳ có nút Tải về) ----------

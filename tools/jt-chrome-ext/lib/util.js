@@ -265,6 +265,34 @@ export async function retryTabsBusy(fn, { tries = 30, wait = 500, pause = sleep 
 /** J&T đá về trang đăng nhập giữa chừng (phiên cũ: trang vẫn hiện như đã đăng nhập tới khi tra cứu). */
 export class JtLoggedOut extends Error {}
 
+/** Giờ Việt Nam dạng "yyyy-MM-dd HH:mm:ss" (cùng dạng cột "Ngày đề xuất" của J&T), lùi `backMs` mili giây. */
+export function vnStamp(date = new Date(), backMs = 0) {
+  return new Date(date.getTime() - backMs).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+}
+
+/** Tab J&T đã chuyển sang trang khác (không phải J&T) trong lúc extension đang chờ. */
+export class JtTabLeft extends Error {}
+
+/** Câu báo khi tab J&T đã đi nơi khác. Chỉ ghi tên miền, không ghi đường dẫn hay tham số (có thể chứa mã ký). */
+export function tabLeftMessage(url) {
+  let host = '';
+  try { host = new URL(url).hostname; } catch { host = ''; }
+  const where = host ? `sang ${host}` : 'sang một trang khác';
+  return `Tab J&T đã chuyển ${where} trong lúc extension đang chờ, nên dừng để tránh đọc nhầm trang. Hãy đóng các tab lạ, để tab J&T ở yên trên J&T rồi chạy lại.`;
+}
+
+/**
+ * Trong ngăn "Trung tâm tải xuống": dòng xuất đơn hàng MỚI do lần bấm vừa rồi tạo ra.
+ * Dòng mới = giờ đề xuất chưa có trước khi bấm (DOM không có id bản ghi). Nhiều dòng mới thì lấy dòng muộn nhất.
+ * rows: [{ time, name, status, canDownload }]; beforeTimes: Set các giờ đã có trước khi bấm.
+ * notBefore: giờ Việt Nam "yyyy-MM-dd HH:mm:ss" sớm nhất chấp nhận (chặn nhận nhầm dòng cũ nếu bảng chưa tải xong lúc chụp trước khi bấm).
+ */
+export function pickNewExportRow(rows, beforeTimes, notBefore = '') {
+  const fresh = rows.filter((r) => !beforeTimes.has(r.time) && r.time >= notBefore && /đơn/i.test(r.name || ''));
+  fresh.sort((a, b) => b.time.localeCompare(a.time));
+  return fresh[0] ?? null;
+}
+
 /** Chạy step(); nếu bị J&T đăng xuất giữa chừng thì đăng nhập lại rồi chạy lại, tối đa `max` lần. */
 export async function retryAfterLogout(step, relogin, max = 2) {
   for (let tried = 0; ; tried++) {
